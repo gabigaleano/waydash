@@ -36,7 +36,7 @@ import com.recon.dash.ui.theme.*
 @Composable
 fun ManagePlacesScreen(
     onBack: () -> Unit,
-    onSetPlace: (FavoriteSlot) -> Unit,
+    onSetPlace: (FavoriteSlot, relocate: Boolean) -> Unit,
     viewModel: SavedPlacesViewModel = hiltViewModel(),
 ) {
     val places by viewModel.allPlaces.collectAsStateWithLifecycle()
@@ -71,8 +71,8 @@ fun ManagePlacesScreen(
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(DarkSurface).padding(vertical = 4.dp),
         ) {
-            PlaceRow(FavoriteSlot.HOME, places, onSetPlace, viewModel::clear) { editing = it }
-            PlaceRow(FavoriteSlot.OFFICE, places, onSetPlace, viewModel::clear) { editing = it }
+            PlaceRow(FavoriteSlot.HOME, places, { onSetPlace(it, false) }, viewModel::clear) { editing = it }
+            PlaceRow(FavoriteSlot.OFFICE, places, { onSetPlace(it, false) }, viewModel::clear) { editing = it }
         }
 
         Spacer(Modifier.height(20.dp))
@@ -83,7 +83,7 @@ fun ManagePlacesScreen(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(DarkSurface).padding(vertical = 4.dp),
         ) {
             for (slot in CUSTOM_SLOTS) {
-                PlaceRow(slot, places, onSetPlace, viewModel::clear) { editing = it }
+                PlaceRow(slot, places, { onSetPlace(it, false) }, viewModel::clear) { editing = it }
             }
         }
 
@@ -95,11 +95,14 @@ fun ManagePlacesScreen(
         if (place != null) {
             EditPlaceDialog(
                 place = place,
+                places = places,
                 onDismiss = { editing = null },
-                onSave = { name, icon ->
-                    viewModel.updateNameAndIcon(slot, name, icon)
+                onSave = { name, icon, type ->
+                    viewModel.update(slot, name, icon, type)
                     editing = null
                 },
+                onChangeLocation = { editing = null; onSetPlace(slot, true) },
+                onDelete = { viewModel.clear(slot); editing = null },
             )
         } else {
             editing = null // nothing to edit until a location is set
@@ -120,7 +123,7 @@ private fun PlaceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onSetPlace(slot) }
+            .clickable { if (place != null) onEdit(slot) else onSetPlace(slot) }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -153,64 +156,4 @@ private fun PlaceRow(
             )
         }
     }
-}
-
-@Composable
-private fun EditPlaceDialog(
-    place: FavoritePlace,
-    onDismiss: () -> Unit,
-    onSave: (name: String, iconKey: String) -> Unit,
-) {
-    var name by remember { mutableStateOf(place.name) }
-    var iconKey by remember { mutableStateOf(place.icon.ifBlank { place.slot.defaultIconKey() }) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { onSave(name.trim(), iconKey) }) {
-                Text("Save", color = GoldAccent)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurface.copy(alpha = 0.6f)) } },
-        title = { Text("Edit place", color = OnSurface) },
-        containerColor = DarkSurface,
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(16.dp))
-                Text("Icon", color = OnSurface.copy(alpha = 0.6f), fontSize = 13.sp)
-                Spacer(Modifier.height(8.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(6),
-                    modifier = Modifier.fillMaxWidth().height(180.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(PlaceIcons.all) { (key, vector) ->
-                        val selected = key == iconKey
-                        Box(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .clip(CircleShape)
-                                .background(if (selected) GoldAccent.copy(alpha = 0.25f) else DarkBackground)
-                                .clickable { iconKey = key },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                vector, contentDescription = key,
-                                tint = if (selected) GoldAccent else OnSurface.copy(alpha = 0.7f),
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        },
-    )
 }

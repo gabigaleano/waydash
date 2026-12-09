@@ -1,6 +1,9 @@
 package com.recon.dash.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +42,7 @@ fun RideHistoryScreen(
 ) {
     val rides by viewModel.rides.collectAsStateWithLifecycle()
     val totalKm by viewModel.totalKm.collectAsStateWithLifecycle()
+    val startNames by viewModel.startNames.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -104,7 +108,7 @@ fun RideHistoryScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(rides, key = { it.id }) { ride ->
-                    RideCard(ride, onClick = { onRideTap(ride.id) })
+                    RideCard(ride, startNames[ride.id], onClick = { onRideTap(ride.id) })
                 }
             }
         }
@@ -120,8 +124,8 @@ private fun StatBlock(value: String, label: String) {
 }
 
 @Composable
-private fun RideCard(ride: RideRecord, onClick: () -> Unit) {
-    val dateFormat = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
+private fun RideCard(ride: RideRecord, startName: String?, onClick: () -> Unit) {
+    val dateFormat = remember { SimpleDateFormat("EEE dd MMM · HH:mm", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
@@ -131,27 +135,54 @@ private fun RideCard(ride: RideRecord, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = ride.destinationName.ifBlank { "Ride" },
-                color = OnSurface,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = dateFormat.format(Date(ride.startTime)),
-                color = OnSurface.copy(alpha = 0.4f),
-                fontSize = 12.sp,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+        Text(
+            text = dateFormat.format(Date(ride.startTime)).replaceFirstChar { it.uppercase() },
+            color = OnSurface.copy(alpha = 0.45f),
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        RouteEnds(from = startName, to = ride.destinationName.ifBlank { null })
+        Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
             MiniStat(formatDuration(ride.durationSeconds))
             MiniStat("%.0f km/h avg".format(ride.avgSpeedKmh))
+            MiniStat("%.0f max".format(ride.maxSpeedKmh))
+        }
+    }
+}
+
+/** "From → To" as two stacked lines joined by a dotted rail, each wrapping up to two lines. */
+@Composable
+internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14) {
+    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        Column(
+            modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, OnSurface.copy(alpha = 0.6f), CircleShape))
+            Box(Modifier.weight(1f).width(2.dp).padding(vertical = 3.dp).background(OnSurface.copy(alpha = 0.2f)))
+            Box(Modifier.size(9.dp).clip(CircleShape).background(GoldAccent))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = from ?: "Start unknown",
+                color = OnSurface.copy(alpha = if (from != null) 0.75f else 0.35f),
+                fontSize = fontSize.sp,
+                lineHeight = (fontSize + 4).sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = to ?: "Free ride (no destination)",
+                color = OnSurface,
+                fontSize = fontSize.sp,
+                lineHeight = (fontSize + 4).sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

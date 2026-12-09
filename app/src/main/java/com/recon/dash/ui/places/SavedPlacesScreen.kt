@@ -14,9 +14,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.recon.dash.data.CUSTOM_SLOTS
+import com.recon.dash.data.presetName
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.ui.theme.*
@@ -40,10 +40,12 @@ import com.recon.dash.ui.theme.*
 fun SavedPlacesScreen(
     onBack: () -> Unit,
     onPlaceTap: (FavoritePlace) -> Unit,
-    onAddTap: (FavoriteSlot) -> Unit,
+    onSetPlace: (FavoriteSlot, relocate: Boolean) -> Unit,
     viewModel: SavedPlacesViewModel = hiltViewModel(),
 ) {
-    val places by viewModel.customPlaces.collectAsStateWithLifecycle()
+    val places by viewModel.allPlaces.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<FavoriteSlot?>(null) }
+    var choosingType by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -79,28 +81,52 @@ fun SavedPlacesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            val filledSlots = CUSTOM_SLOTS.filter { places.containsKey(it) }
+            val filledSlots = ALL_PLACE_TYPES.filter { places.containsKey(it) }
             items(filledSlots, key = { it.name }) { slot ->
                 val place = places[slot]!!
                 PlaceTile(
                     label = place.name,
-                    subtitle = place.label,
+                    subtitle = slot.presetName(),
                     icon = com.recon.dash.data.PlaceIcons.forPlace(place),
                     color = slotColor(slot),
                     onClick = { onPlaceTap(place) },
+                    onEdit = { editing = slot },
                 )
             }
-
-            val nextEmpty = CUSTOM_SLOTS.firstOrNull { !places.containsKey(it) }
-            if (nextEmpty != null) {
-                item {
-                    AddPlaceTile(onClick = { onAddTap(nextEmpty) })
-                }
+            item {
+                AddPlaceTile(onClick = { choosingType = true })
             }
         }
     }
+
+    editing?.let { slot ->
+        val place = places[slot]
+        if (place == null) {
+            editing = null
+        } else {
+            EditPlaceDialog(
+                place = place,
+                places = places,
+                onDismiss = { editing = null },
+                onSave = { name, icon, type ->
+                    viewModel.update(slot, name, icon, type)
+                    editing = null
+                },
+                onChangeLocation = { editing = null; onSetPlace(slot, true) },
+                onDelete = { viewModel.clear(slot); editing = null },
+            )
+        }
+    }
+    if (choosingType) {
+        ChoosePlaceTypeDialog(
+            places = places,
+            onDismiss = { choosingType = false },
+            onChoose = { choosingType = false; onSetPlace(it, false) },
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlaceTile(
     label: String,
@@ -108,6 +134,7 @@ private fun PlaceTile(
     icon: ImageVector,
     color: Color,
     onClick: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -117,7 +144,7 @@ private fun PlaceTile(
         label = "tileScale",
     )
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
@@ -125,7 +152,15 @@ private fun PlaceTile(
             .shadow(8.dp, RoundedCornerShape(22.dp), spotColor = color.copy(alpha = 0.3f))
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.75f))))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .combinedClickable(interactionSource = interactionSource, indication = null,
+                onClick = onClick, onLongClick = onEdit),
+    ) {
+    IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(36.dp)) {
+        Icon(Icons.Rounded.Edit, "Edit", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -142,7 +177,8 @@ private fun PlaceTile(
             color = Color.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
@@ -152,6 +188,7 @@ private fun PlaceTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
     }
 }
 
@@ -189,6 +226,8 @@ private fun AddPlaceTile(onClick: () -> Unit) {
 }
 
 private fun slotColor(slot: FavoriteSlot): Color = when (slot) {
+    FavoriteSlot.HOME -> TileBlue
+    FavoriteSlot.OFFICE -> Color(0xFF8E8E93)
     FavoriteSlot.GYM -> TileOrange
     FavoriteSlot.FRIEND_1 -> TilePink
     FavoriteSlot.FRIEND_2 -> TileTeal

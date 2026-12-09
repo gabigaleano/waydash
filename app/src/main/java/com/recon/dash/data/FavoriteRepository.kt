@@ -18,6 +18,26 @@ class FavoriteRepository @Inject constructor(
         dao.upsert(place)
     }
 
+    /**
+     * Put a search / map result in [slot]. [keepIdentity] ("Change location") keeps the place's
+     * name and icon and only moves it; otherwise the result's name is used.
+     */
+    suspend fun saveLocation(slot: FavoriteSlot, result: com.recon.dash.search.SearchResult,
+                             keepIdentity: Boolean): Result<Unit> = runCatching {
+        val existing = if (keepIdentity) dao.getBySlot(slot) else null
+        dao.upsert(
+            FavoritePlace(
+                slot = slot,
+                name = existing?.name ?: result.name,
+                label = slot.presetName(),
+                lat = result.location.lat,
+                lng = result.location.lng,
+                address = result.address,
+                icon = existing?.icon ?: "",
+            )
+        )
+    }
+
     suspend fun delete(slot: FavoriteSlot): Result<Unit> = runCatching {
         dao.deleteBySlot(slot)
     }

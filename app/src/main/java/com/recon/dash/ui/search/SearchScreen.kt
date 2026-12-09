@@ -43,7 +43,7 @@ import com.recon.dash.ui.theme.*
 fun SearchScreen(
     onResultTap: (SearchResult) -> Unit,
     onBack: () -> Unit,
-    onPickOnMap: (saveSlot: FavoriteSlot?) -> Unit = {},
+    onPickOnMap: (saveSlot: FavoriteSlot?, relocate: Boolean) -> Unit = { _, _ -> },
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -71,7 +71,7 @@ fun SearchScreen(
 
         if (saveSlot != null) {
             Text(
-                text = "Saving to: ${slotLabel(saveSlot)}",
+                text = if (viewModel.relocate) "New location for: ${slotLabel(saveSlot)}" else "Saving as: ${slotLabel(saveSlot)}",
                 color = GoldAccent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -146,7 +146,7 @@ fun SearchScreen(
         ) {
             // Always available: for when the address isn't known, pick the spot on the map.
             item(key = "pick-on-map") {
-                PickOnMapRow(onClick = { onPickOnMap(saveSlot) })
+                PickOnMapRow(onClick = { onPickOnMap(saveSlot, viewModel.relocate) })
             }
             itemsIndexed(displayList, key = { index, it -> "$index-${it.location.lat},${it.location.lng}" }) { index, result ->
                 AnimatedVisibility(
@@ -163,7 +163,7 @@ fun SearchScreen(
                         distance = here?.let { formatDistance(GeoPoint.distMeters(it, result.location)) },
                         onClick = {
                             if (saveSlot != null) {
-                                viewModel.saveAsFavorite(result, saveSlot, slotLabel(saveSlot))
+                                viewModel.saveAsFavorite(result, saveSlot)
                                 onBack()
                             } else {
                                 viewModel.recordSelection(result)
