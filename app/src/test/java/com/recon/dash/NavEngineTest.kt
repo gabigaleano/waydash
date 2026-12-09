@@ -79,10 +79,17 @@ class NavEngineTest {
     }
 
     @Test
-    fun `ETA uses GPS speed when available`() {
-        val fast = NavEngine(straightRoute(), tick).fix(GeoPoint(0.0, 0.0), speed = 20f)
-        val slow = NavEngine(straightRoute(), tick).fix(GeoPoint(0.0, 0.0), speed = 5f)
-        assertTrue(fast.etaSeconds < slow.etaSeconds)
+    fun `ETA follows the route time model, not momentary GPS speed`() {
+        val route = straightRoute()
+        val crawling = NavEngine(route, tick).fix(GeoPoint(0.0, 0.0), speed = 0.8f)
+        val fast = NavEngine(route, tick).fix(GeoPoint(0.0, 0.0), speed = 25f)
+        assertEquals(route.totalSeconds, crawling.etaSeconds, 1.0)
+        assertEquals(route.totalSeconds, fast.etaSeconds, 1.0)
+        // Halfway along → about half the route time left.
+        val eng = NavEngine(route, tick)
+        eng.fix(GeoPoint(0.0, 0.0))
+        val mid = eng.fix(GeoPoint(0.005, 0.0))
+        assertEquals(route.totalSeconds / 2, mid.etaSeconds, route.totalSeconds * 0.05)
     }
 
     @Test

@@ -223,6 +223,39 @@ class Router(private val context: Context) {
  * Pure parser for a Valhalla `/route` response → [Route] list. Extracted from [Router] (no
  * Android Context / instance state) so the distance-axis correctness is unit-testable in JVM.
  */
+/**
+ * Turns Valhalla's free-flow per-maneuver times into realistic riding times.
+ *
+ * Valhalla (without traffic data) assumes every edge is driven at its speed limit with no
+ * traffic lights or congestion, so city ETAs came out ~2x too short (Lanús→Obelisco 13 km in
+ * 14 min) and highway ETAs assumed 120-130 km/h sustained. Calibrated against typical
+ * Google Maps times for Argentine routes (CABA, Córdoba, La Plata, Rosario, Ruta 40):
+ *  - Urban segment (short maneuver, or slow road): about half the free-flow speed.
+ *  - Open road (long maneuver, ≥ 8 km): free-flow capped at a sane bike cruise, ×0.9 for
+ *    overtaking, towns and fuel/traffic slow-downs.
+ */
+internal object EtaModel {
+    private const val OPEN_ROAD_MIN_LENGTH_M = 8_000.0
+    private const val URBAN_MAX_KMH = 75.0
+    private const val URBAN_FACTOR = 0.5
+    private const val CRUISE_CAP_KMH = 110.0
+    private const val OPEN_ROAD_FACTOR = 0.9
+    private const val MIN_KMH = 8.0
+
+    fun segmentSeconds(lengthM: Double, valhallaSeconds: Double): Double {
+        if (lengthM <= 0.0 || valhallaSeconds <= 0.0) return valhallaSeconds.coerceAtLeast(0.0)
+        val freeFlowKmh = (lengthM / 1000.0) / (valhallaSeconds / 3600.0)
+        val openRoad = lengthM >= OPEN_ROAD_MIN_LENGTH_M || freeFlowKmh > URBAN_MAX_KMH
+        val kmh = if (openRoad) {
+            freeFlowKmh.coerceAtMost(CRUISE_CAP_KMH) * OPEN_ROAD_FACTOR
+        } else {
+            freeFlowKmh * URBAN_FACTOR
+        }.coerceAtLeast(MIN_KMH)
+        // Never faster than Valhalla's own free-flow estimate.
+        return maxOf(valhallaSeconds, (lengthM / 1000.0) / kmh * 3600.0)
+    }
+}
+
 internal object ValhallaTripParser {
 
     fun parse(json: String): List<Route> {
@@ -252,6 +285,7 @@ internal object ValhallaTripParser {
                                val beginIdx: Int, val exitCount: Int, val valhallaLengthM: Double,
                                val streetName: String)
         val raw = ArrayList<RawManeuver>()
+        var realisticSeconds = 0.0
 
         for (li in 0 until legs.length()) {
             val leg = legs.getJSONObject(li)
@@ -280,6 +314,7 @@ internal object ValhallaTripParser {
                         if (arr.length() > 0) arr.optString(0, "") else ""
                     } ?: ""
                     raw.add(RawManeuver(type, instruction, beginIdx, exitCount, lengthM, streetName))
+                    realisticSeconds += EtaModel.segmentSeconds(lengthM, m.optDouble("time", 0.0))
                 }
             }
         }
@@ -307,7 +342,10 @@ internal object ValhallaTripParser {
         }
 
         val summary = trip.optJSONObject("summary")
-        val totalSeconds = summary?.optDouble("time", 0.0) ?: 0.0
+        val valhallaSeconds = summary?.optDouble("time", 0.0) ?: 0.0
+        // Valhalla's time is free-flow (speed limit, no lights/traffic) — far too optimistic.
+        // Re-estimate per maneuver; fall back to Valhalla's number if maneuvers had no times.
+        val totalSeconds = if (realisticSeconds > 0) realisticSeconds else valhallaSeconds
         // Use the haversine cumulative total (same axis as snapping) so remaining-distance and
         // arrival math are consistent. Valhalla's summary.length is road-distance (different axis).
         val totalMeters = cumulative.last()

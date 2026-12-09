@@ -28,21 +28,45 @@ sealed class SearchOutcome {
 }
 
 /**
- * Unified search: tries Photon (free, OSM) first, falls back to
- * Google Places Autocomplete if Photon returns empty. This gives
- * good coverage for Indian local businesses that aren't in OSM.
+ * Unified search: the downloaded offline index ([OfflineSearch]) first, then online — Google Places
+ * when a key is configured, else Photon (free, OSM). Also reverse geocoding for map picks.
  */
 object PhotonClient {
     private const val TAG = "PhotonClient"
     private const val PHOTON_URL = "https://photon.komoot.io/api/"
+    private const val PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse"
     private const val GOOGLE_URL = "https://places.googleapis.com/v1/places:searchText"
     private const val LIMIT = 8
-    private const val TIMEOUT_MS = 8_000
+    private const val TIMEOUT_MS = 4_000
     private const val LOCAL_RADIUS_KM = 150.0
 
     var googleApiKey: String = ""
 
     suspend fun search(
+        query: String,
+        biasLat: Double? = null,
+        biasLng: Double? = null,
+    ): SearchOutcome = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return@withContext SearchOutcome.Failure(SearchError.EmptyQuery)
+
+        // The downloaded offline index answers in milliseconds and knows every named OSM place in
+        // the region; use it first and only go online when it has nothing (or isn't installed).
+        if (OfflineSearch.isAvailable) {
+            val offline = OfflineSearch.search(trimmed, biasLat, biasLng, LIMIT)
+            if (offline.isNotEmpty() || !OfflineSearch.hasInternet()) {
+                return@withContext SearchOutcome.Success(offline)
+            }
+        }
+        searchOnline(trimmed, biasLat, biasLng)
+    }
+
+    /**
+     * Online-only search: Google Places when a key is configured, else Photon. Results farther than
+     * [LOCAL_RADIUS_KM] from the bias point are dropped (Photon happily returns Nevada for "unicenter").
+     * The search screen calls this AFTER showing offline results, and merges.
+     */
+    suspend fun searchOnline(
         query: String,
         biasLat: Double? = null,
         biasLng: Double? = null,
@@ -61,8 +85,46 @@ object PhotonClient {
             }
         }
 
-        // Fallback to Photon (offline geocoding / no key / Google returned nothing).
-        searchPhoton(trimmed, biasLat, biasLng)
+        val online = searchPhoton(trimmed, biasLat, biasLng)
+        if (online is SearchOutcome.Success && biasLat != null && biasLng != null) {
+            SearchOutcome.Success(online.results.filter {
+                haversineKm(biasLat, biasLng, it.location.lat, it.location.lng) <= LOCAL_RADIUS_KM
+            })
+        } else online
+    }
+
+    /**
+     * Name for a point picked on the map: offline index first, then Photon's reverse geocoder, else
+     * a plain "Dropped pin" with the coordinates. Never fails; the location is always [lat],[lng].
+     */
+    suspend fun reverseGeocode(lat: Double, lng: Double): SearchResult = withContext(Dispatchers.IO) {
+        OfflineSearch.reverse(lat, lng)?.let { return@withContext it }
+        if (OfflineSearch.hasInternet()) reversePhoton(lat, lng)?.let { return@withContext it }
+        droppedPin(lat, lng)
+    }
+
+    fun droppedPin(lat: Double, lng: Double) = SearchResult(
+        name = "Dropped pin",
+        address = String.format(java.util.Locale.US, "%.5f, %.5f", lat, lng),
+        location = GeoPoint(lat, lng),
+        type = "pin",
+    )
+
+    private fun reversePhoton(lat: Double, lng: Double): SearchResult? = try {
+        val conn = (URL("$PHOTON_REVERSE_URL?lat=$lat&lon=$lng&limit=1&lang=default").openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", "ReconDash/1.0 (motorcycle-nav)")
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
+        }
+        val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        conn.disconnect()
+        parsePhoton(body).firstOrNull()?.let { r ->
+            val name = if (r.name == "Unknown") r.address.substringBefore(',') else r.name
+            r.copy(name = name.ifBlank { "Dropped pin" }, location = GeoPoint(lat, lng))
+        }
+    } catch (e: Exception) {
+        DebugLog.w(TAG) { "Photon reverse failed: ${e.message}" }
+        null
     }
 
     private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -83,7 +145,7 @@ object PhotonClient {
         val params = buildString {
             append("q=").append(URLEncoder.encode(query, "UTF-8"))
             append("&limit=").append(LIMIT)
-            append("&lang=en")
+            append("&lang=default")   // local (Spanish) names, not English translations
             if (biasLat != null && biasLng != null) {
                 append("&lat=").append(biasLat)
                 append("&lon=").append(biasLng)
@@ -116,6 +178,7 @@ object PhotonClient {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("X-Goog-Api-Key", googleApiKey)
+                com.recon.dash.util.GoogleApiHeaders.apply(this)
                 setRequestProperty("X-Goog-FieldMask", "places.displayName,places.formattedAddress,places.location")
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
@@ -203,7 +266,9 @@ object PhotonClient {
 
     private fun buildAddress(props: JSONObject): String {
         val parts = listOfNotNull(
-            props.optString("street").takeIf { it.isNotBlank() },
+            props.optString("street").takeIf { it.isNotBlank() }?.let { st ->
+                props.optString("housenumber").takeIf { it.isNotBlank() }?.let { "$st $it" } ?: st
+            },
             props.optString("city").takeIf { it.isNotBlank() },
             props.optString("state").takeIf { it.isNotBlank() },
             props.optString("country").takeIf { it.isNotBlank() },

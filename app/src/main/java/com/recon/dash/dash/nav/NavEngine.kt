@@ -57,7 +57,12 @@ class NavEngine(
         private const val OFF_ROUTE_M_SLOW = 50.0     // <30 km/h (city, roundabouts)
         private const val OFF_ROUTE_M_URBAN = 70.0    // 30-60 km/h
         private const val OFF_ROUTE_M_HIGHWAY = 90.0  // >60 km/h
-        private const val OFF_ROUTE_CONFIRM_MS = 4_000L // continuously off this long → off-route
+        private const val OFF_ROUTE_CONFIRM_MS = 3_000L // off + wrong heading (or very far) this long → off-route
+        // Off but heading the SAME way as the route = a parallel street one block over (Buenos Aires
+        // blocks put it ~85-100 m away, under the old "2x threshold" rule, so it NEVER rerouted —
+        // 2026-12-08 drive: 2+ min on Los Patos parallel to Dardo Rocha at snap≈85 m). Needs longer
+        // than a wrong turn (GPS lag on curves, wide roundabouts) but must still fire within a block.
+        private const val PARALLEL_CONFIRM_MS = 8_000L
         private const val OFF_ROUTE_MIN_FIXES = 3       // …and at least this many off fixes (no confirm across a GPS gap)
         // Marker (puck) snapping, with hysteresis so it doesn't flicker between line and raw GPS.
         private const val PUCK_LEAVE_M = 20.0         // leave the line beyond this (or the fix accuracy, capped)
@@ -88,6 +93,7 @@ class NavEngine(
     private var goodAccuracyStreak = 0     // consecutive fixes with accuracy under the gate
     private var offSinceMs = -1L           // start of the current continuous off-route suspicion (-1 = none)
     private var offFixes = 0               // fixes in the current suspicion
+    private var strongOff = false          // current suspicion saw a wrong heading / very-far fix
     private var puckOnRoute = true
     private var acquired = false           // false until the first successful snap
 
@@ -153,19 +159,23 @@ class NavEngine(
         // Heading disagrees with the route direction? (Only trust heading when actually moving.)
         val headingDisagrees = bearingDeg != null && speedMps > 2.0f &&
             angleDiff(bearingDeg.toDouble(), best.bearing) > HEADING_AGREE_DEG
-        // Suspect only when MOVING AND far AND reliable AND (heading disagrees OR very far = 2x threshold).
+        // Suspect when MOVING AND far AND reliable. A wrong heading (or very far = 2x threshold)
+        // confirms fast; far-but-parallel (heading agrees) confirms after PARALLEL_CONFIRM_MS.
         val farEnough = best.dist > distThreshold
         val veryFar = best.dist > distThreshold * 2
         val now = clock()
-        if (moving && fixReliable && farEnough && (headingDisagrees || veryFar || bearingDeg == null)) {
+        if (moving && fixReliable && farEnough) {
             if (offSinceMs < 0) offSinceMs = now
             offFixes++
+            if (headingDisagrees || veryFar || bearingDeg == null) strongOff = true
         } else {
             offSinceMs = -1L
             offFixes = 0
+            strongOff = false
         }
+        val confirmMs = if (strongOff) OFF_ROUTE_CONFIRM_MS else PARALLEL_CONFIRM_MS
         val offRoute = offSinceMs >= 0 && offFixes >= OFF_ROUTE_MIN_FIXES &&
-            now - offSinceMs >= OFF_ROUTE_CONFIRM_MS
+            now - offSinceMs >= confirmMs
         val offRouteSuspect = offSinceMs >= 0 && !offRoute
 
         // 3b. Marker placement. Unreliable fixes keep the previous state (a noisy raw point would
@@ -204,12 +214,19 @@ class NavEngine(
         val destDist = route.destination?.let { GeoPoint.distMeters(pos, it) } ?: Double.MAX_VALUE
         val arrived = remaining <= ARRIVE_M && destDist <= ARRIVE_M * 2
 
-        val speed = if (speedMps > 0.5f) speedMps.toDouble() else DEFAULT_SPEED_MPS
-        val eta = remaining / speed
+        // ETA from the router's own time model (speed limits, road class, turn costs), scaled by
+        // the fraction of the route still ahead — like Google/Waze. Dividing by instantaneous GPS
+        // speed was wildly wrong while stopped, walking to the bike or crawling in traffic
+        // (40 min route at 1.5 m/s → 8 h).
+        val eta = if (route.totalSeconds > 0 && route.totalMeters > 0) {
+            route.totalSeconds * (remaining / route.totalMeters)
+        } else {
+            remaining / DEFAULT_SPEED_MPS
+        }
 
         // NavSessionManager emits the user-facing NAVFIX line; here we keep only the internal
         // matcher detail (cursor + off-route vote count) that isn't in the snapshot.
-        DebugLog.d(TAG) { "match cur=$cursor offFixes=$offFixes offMs=${if (offSinceMs < 0) 0 else now - offSinceMs} puck=${if (puckOnRoute) "route" else "raw"} reacq=${best.index}" }
+        DebugLog.d(TAG) { "match cur=$cursor offFixes=$offFixes strong=$strongOff offMs=${if (offSinceMs < 0) 0 else now - offSinceMs} puck=${if (puckOnRoute) "route" else "raw"} reacq=${best.index}" }
 
         return Progress(
             snapped = best.snap,

@@ -44,6 +44,7 @@ object Routes {
     const val SAVED_PLACES = "saved_places"
     const val MANAGE_PLACES = "manage_places"
     const val TELEMETRY_LAB = "telemetry_lab"
+    const val PICK_ON_MAP = "pick_on_map"
 }
 
 @Composable
@@ -60,7 +61,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         val origin = LocationHelper.getLastKnown(context)
         val oLat = origin?.lat ?: 0.0
         val oLng = origin?.lng ?: 0.0
-        return "${Routes.ROUTE_PREVIEW}/$name/$lat/$lng/$oLat/$oLng"
+        // Encode: place names can contain "/", "?" or "%" ("YPF Full / Shop"), which break the route.
+        return "${Routes.ROUTE_PREVIEW}/${android.net.Uri.encode(name)}/$lat/$lng/$oLat/$oLng"
     }
 
     NavHost(
@@ -113,12 +115,36 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                     }
                 },
                 onBack = { navController.popBackStack() },
+                onPickOnMap = { slot -> navController.navigate("${Routes.PICK_ON_MAP}?saveSlot=${slot?.name ?: ""}") },
+            )
+        }
+        composable(
+            route = "${Routes.PICK_ON_MAP}?saveSlot={saveSlot}",
+            arguments = listOf(
+                navArgument("saveSlot") { type = NavType.StringType; defaultValue = "" },
+            ),
+        ) {
+            com.recon.dash.ui.map.PickOnMapScreen(
+                onPicked = { place, saved ->
+                    if (saved) {
+                        // Favorite saved: close the map AND the search screen that opened it.
+                        navController.popBackStack("${Routes.SEARCH}?saveSlot={saveSlot}", inclusive = true)
+                    } else {
+                        navController.navigate(routePreviewPath(place.name, place.location.lat, place.location.lng)) {
+                            popUpTo(Routes.HOME)
+                        }
+                    }
+                },
+                onBack = { navController.popBackStack() },
             )
         }
         composable(Routes.NAV_MAP) {
             com.recon.dash.ui.map.NavMapScreen(
                 onSearchTap = { navController.navigate("${Routes.SEARCH}?saveSlot=") },
                 onBack = { navController.popBackStack() },
+                onGoTo = { place ->
+                    navController.navigate(routePreviewPath(place.name, place.location.lat, place.location.lng))
+                },
             )
         }
         composable(Routes.CLUSTER) {
@@ -140,7 +166,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             RoutePreviewScreen(
                 onStartNav = {
                     navController.navigate(
-                        "${Routes.ACTIVE_NAV}/$destName/$destLat/$destLng"
+                        "${Routes.ACTIVE_NAV}/${android.net.Uri.encode(destName)}/$destLat/$destLng"
                     )
                 },
                 onBack = { navController.popBackStack() },

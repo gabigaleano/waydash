@@ -73,6 +73,20 @@ class NavSessionManager @Inject constructor() {
 
     private var engine: NavEngine? = null
 
+    // Live-traffic correction on the offline ETA (1.0 = no traffic data). Kept across reroutes —
+    // traffic doesn't change because we took a different street.
+    @Volatile private var trafficFactor = 1.0
+    @Volatile private var lastOfflineEtaS = 0.0
+
+    /** Offline ETA (no traffic factor) for the remaining trip, for comparison with Google. */
+    val offlineEtaSeconds: Double get() = lastOfflineEtaS.takeIf { it > 0 } ?: (_activeRoute.value?.totalSeconds ?: 0.0)
+
+    /** Apply a traffic factor from [com.recon.dash.dash.nav.TrafficEta]; null clears it. */
+    fun setTrafficFactor(factor: Double?) {
+        trafficFactor = factor ?: 1.0
+        NavLog.event("traffic_factor", "f=${"%.2f".format(java.util.Locale.US, trafficFactor)}")
+    }
+
     // After a reroute we suppress off-route detection for a short grace window so the fresh
     // NavEngine (cursor at 0 on the new route) can acquire the rider's position — otherwise the
     // very next fix re-trips off-route and we feedback-loop into a reroute storm.
@@ -90,6 +104,8 @@ class NavSessionManager @Inject constructor() {
         _isNavigating.value = true
         engine = NavEngine(route)          // fresh progress cursor for the new route
         _progress.value = null
+        trafficFactor = 1.0
+        lastOfflineEtaS = 0.0
         offRouteSuppressedUntilMs = System.currentTimeMillis() + graceMs
         NavLog.event("nav_start", "dest=$destination m=${route.totalMeters.toInt()} man=${route.maneuvers.size}")
     }
@@ -111,6 +127,7 @@ class NavSessionManager @Inject constructor() {
         _latestPosition.value = NavUpdate(lat, lng, speedMps, System.currentTimeMillis())
         val eng = engine ?: return null
         val p = eng.update(GeoPoint(lat, lng), speedMps, accuracyM, bearingDeg)
+        lastOfflineEtaS = p.etaSeconds
         val (traveled, ahead) = eng.split(p)
         // Honor the post-reroute grace window: don't surface off-route while the new route settles.
         val offRoute = p.offRoute && System.currentTimeMillis() >= offRouteSuppressedUntilMs
@@ -131,7 +148,7 @@ class NavSessionManager @Inject constructor() {
             nextManeuver = p.nextManeuver,
             secondManeuver = p.secondManeuver,
             remainingMeters = p.remainingMeters,
-            etaSeconds = p.etaSeconds,
+            etaSeconds = p.etaSeconds * trafficFactor,
             offRoute = offRoute,
             offRouteSuspect = p.offRouteSuspect || (p.offRoute && !offRoute),
             arrived = p.arrived,
@@ -159,6 +176,8 @@ class NavSessionManager @Inject constructor() {
         _latestPosition.value = null
         _progress.value = null
         engine = null
+        trafficFactor = 1.0
+        lastOfflineEtaS = 0.0
         NavLog.event("nav_stop")
     }
 }

@@ -92,6 +92,18 @@ class DashConfig private constructor(context: Context) {
         prefs.edit().putString(KEY_GROUTES_MONTH, "$monthKey:${current + 1}").apply()
     }
 
+    /** Same scheme as above, for live-traffic ETA calls (a separate Google SKU and free tier). */
+    fun googleTrafficCallsThisMonth(monthKey: String): Int {
+        val raw = prefs.getString(KEY_GTRAFFIC_MONTH, "") ?: ""
+        val parts = raw.split(":", limit = 2)
+        return if (parts.size == 2 && parts[0] == monthKey) parts[1].toIntOrNull() ?: 0 else 0
+    }
+
+    fun recordGoogleTrafficCall(monthKey: String) {
+        val current = googleTrafficCallsThisMonth(monthKey)
+        prefs.edit().putString(KEY_GTRAFFIC_MONTH, "$monthKey:${current + 1}").apply()
+    }
+
     /** True until a specific dash has been identified — connect by prefix discovery. */
     val needsDiscovery: Boolean get() = ssid.isBlank()
 
@@ -154,6 +166,7 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_GOOGLE_PLACES = "google_places_key"
         private const val KEY_PROJECT_IDLE = "project_when_idle"
         private const val KEY_GROUTES_MONTH = "groutes_month_count"
+        private const val KEY_GTRAFFIC_MONTH = "gtraffic_month_count"
         const val DEFAULT_PREFIX   = "RE_"
         const val DEFAULT_PASSWORD = "12345678"
 

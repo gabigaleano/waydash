@@ -65,6 +65,7 @@ class ActiveNavViewModel @Inject constructor(
     private val rideRecorder: RideRecorder,
     private val dashConfig: DashConfig,
     private val divergenceCapture: com.recon.dash.dash.nav.DivergenceCapture,
+    private val trafficEta: com.recon.dash.dash.nav.TrafficEta,
     private val router: Router,
     @com.recon.dash.di.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
 ) : ViewModel() {
@@ -185,6 +186,7 @@ class ActiveNavViewModel @Inject constructor(
 
             startLocationUpdates()
             startDivergenceTicker()
+            startTrafficTicker()
         }
     }
 
@@ -493,6 +495,8 @@ class ActiveNavViewModel @Inject constructor(
         unregisterScreenStateLogging()
         divergenceTickJob?.cancel()
         divergenceTickJob = null
+        trafficTickJob?.cancel()
+        trafficTickJob = null
         voiceManager?.resetTrip()
         // Save on the app scope, NOT viewModelScope: the nav screen often finishes right after
         // arrival, cancelling viewModelScope before the DB insert runs and silently losing the ride.
@@ -500,6 +504,36 @@ class ActiveNavViewModel @Inject constructor(
         // Deliberately DO NOT call navSessionManager.stopNavigation() here — keeping the nav session
         // alive holds the route geometry + destination on-screen so the arrival view isn't blank.
         // stopNavigation() runs when the rider taps End Navigation (dismisses the arrival screen).
+    }
+
+    // ── Live-traffic ETA (Google Routes, budgeted; route stays Valhalla's) ──
+    private var trafficTickJob: Job? = null
+
+    /** Every [TrafficEta.INTERVAL_MS] while navigating with mobile data, ask Google for the
+     *  traffic-aware time to the destination and scale the offline ETA by it. Silent no-op
+     *  without a key, data or budget — the offline ETA then stands. */
+    private fun startTrafficTicker() {
+        if (!trafficEta.enabled) return
+        trafficTickJob?.cancel()
+        trafficTickJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(5_000) // let the first GPS fixes land on the route
+            while (true) {
+                val here = _riderPosition.value ?: getLastKnownLocation()
+                val p = navSessionManager.progress.value
+                if (here != null && route != null && p?.arrived != true &&
+                    com.recon.dash.search.OfflineSearch.hasInternet()
+                ) {
+                    val offline = navSessionManager.offlineEtaSeconds
+                    val google = runCatching { trafficEta.query(here, GeoPoint(destLat, destLng)) }.getOrNull()
+                    val f = google?.let { com.recon.dash.dash.nav.TrafficEta.factor(it, offline) }
+                    if (f != null) {
+                        navSessionManager.setTrafficFactor(f)
+                        DebugLog.i(TAG) { "Traffic ETA: google=${(google / 60).toInt()}min offline=${(offline / 60).toInt()}min factor=${"%.2f".format(java.util.Locale.US, f)}" }
+                    }
+                }
+                kotlinx.coroutines.delay(com.recon.dash.dash.nav.TrafficEta.INTERVAL_MS)
+            }
+        }
     }
 
     // ── Google divergence capture (debug-only tuning data) ──
@@ -585,6 +619,8 @@ class ActiveNavViewModel @Inject constructor(
         navTickJob?.cancel()
         divergenceTickJob?.cancel()
         divergenceTickJob = null
+        trafficTickJob?.cancel()
+        trafficTickJob = null
         stopLocationUpdates()
         // Release nav's hold on the keep-alive service (only actually stops it if the dash also
         // no longer needs it — see KeepAliveReasons).

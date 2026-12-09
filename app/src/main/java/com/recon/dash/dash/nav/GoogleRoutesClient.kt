@@ -10,10 +10,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Google Routes API (Directions v2 `computeRoutes`) client — used ONLY to capture a
- * reference route for offline divergence analysis against on-device Valhalla. It is NOT in
- * the live navigation path: the shipped app never calls this (guarded at the call site by
- * BuildConfig.DEBUG). The goal is a tuning dataset — "where does Valhalla pick a different
+ * Google Routes API (Directions v2 `computeRoutes`) client. Two uses:
+ *  - [trafficDurationSeconds]: live-traffic ETA correction during navigation (all builds,
+ *    budgeted in [TrafficEta]). Never changes the route.
+ *  - [route]: debug-only reference route for divergence analysis against on-device Valhalla
+ *    (guarded at the call site by BuildConfig.DEBUG). The goal is a tuning dataset — "where does Valhalla pick a different
  * road than Google?" — that we read offline to tune Valhalla's costing. No ML, no runtime
  * decision reads the comparison.
  *
@@ -52,6 +53,7 @@ object GoogleRoutesClient {
                 readTimeout = TIMEOUT_MS
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("X-Goog-Api-Key", apiKey)
+                com.recon.dash.util.GoogleApiHeaders.apply(this)
                 setRequestProperty("X-Goog-FieldMask", FIELD_MASK)
             }
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -70,6 +72,58 @@ object GoogleRoutesClient {
             DebugLog.w(TAG) { "Google route failed: ${e.message}" }
             RouterResult.Failure(RouterError.RoutingFailed(e))
         }
+    }
+
+    /**
+     * Live-traffic travel time [from]→[to] in seconds, or null on any failure. Used to correct
+     * the offline ETA while riding (the route itself stays Valhalla's). Billed as the Routes
+     * "Compute Routes Pro" SKU (TRAFFIC_AWARE) — callers must enforce the monthly budget.
+     * Tries TWO_WHEELER first; falls back to DRIVE where two-wheeler mode isn't offered.
+     */
+    suspend fun trafficDurationSeconds(from: GeoPoint, to: GeoPoint): Double? = withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext null
+        for (mode in listOf("TWO_WHEELER", "DRIVE")) {
+            val body = JSONObject(buildRequest(from, to))
+                .put("travelMode", mode)
+                .put("routingPreference", "TRAFFIC_AWARE")
+                .toString()
+            val text = post(body, "routes.duration") ?: continue
+            val dur = runCatching {
+                JSONObject(text).optJSONArray("routes")?.optJSONObject(0)
+                    ?.optString("duration")?.removeSuffix("s")?.toDoubleOrNull()
+            }.getOrNull()
+            if (dur != null && dur > 0) {
+                DebugLog.i(TAG) { "Traffic ETA ($mode): ${(dur / 60).toInt()} min" }
+                return@withContext dur
+            }
+        }
+        null
+    }
+
+    /** POST to computeRoutes; returns the body on 2xx, null otherwise (logged). */
+    private fun post(body: String, fieldMask: String): String? = try {
+        val conn = (URL(URL_STR).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-Goog-Api-Key", apiKey)
+            com.recon.dash.util.GoogleApiHeaders.apply(this)
+            setRequestProperty("X-Goog-FieldMask", fieldMask)
+        }
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+        conn.disconnect()
+        if (code in 200..299) text else {
+            DebugLog.w(TAG) { "Routes API HTTP $code: ${text.take(300)}" }
+            null
+        }
+    } catch (e: Exception) {
+        DebugLog.w(TAG) { "Routes API call failed: ${e.message}" }
+        null
     }
 
     private fun buildRequest(from: GeoPoint, to: GeoPoint): String {

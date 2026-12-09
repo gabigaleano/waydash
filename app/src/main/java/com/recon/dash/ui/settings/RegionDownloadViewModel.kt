@@ -2,13 +2,17 @@ package com.recon.dash.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.recon.dash.data.DownloadState
+import com.recon.dash.data.RegionAsset
 import com.recon.dash.data.RegionManager
-import com.recon.dash.data.RoutingManifest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** Install status of one region asset, for the UI. */
+data class AssetStatus(val installed: Boolean, val updateAvailable: Boolean)
 
 @HiltViewModel
 class RegionDownloadViewModel @Inject constructor(
@@ -17,45 +21,48 @@ class RegionDownloadViewModel @Inject constructor(
 
     val downloadState = regionManager.downloadState
 
-    // The manifest (single India map + single India routing entry). Fetched from R2 on open.
-    private val _manifest = MutableStateFlow<RoutingManifest?>(null)
+    private val _manifest = MutableStateFlow(regionManager.cachedManifest())
     val manifest = _manifest.asStateFlow()
+
+    private val _manifestError = MutableStateFlow(false)
+    val manifestError = _manifestError.asStateFlow()
 
     private val _installedSizeMb = MutableStateFlow(regionManager.installedSizeMb())
     val installedSizeMb = _installedSizeMb.asStateFlow()
 
-    // All-India routing extract (one download).
-    private val _routingInstalled = MutableStateFlow(regionManager.isRoutingInstalled())
-    val routingInstalled = _routingInstalled.asStateFlow()
-    private val _routingUpdateAvailable = MutableStateFlow(false)
-    val routingUpdateAvailable = _routingUpdateAvailable.asStateFlow()
-    val routingSizeMb: Int get() = _manifest.value?.routing?.sizeMb ?: RegionManager.INDIA_ROUTING_SIZE_MB
+    private val _status = MutableStateFlow(statusMap())
+    val status = _status.asStateFlow()
 
-    // All-India display map (one download) — separate from routing.
-    private val _indiaMapInstalled = MutableStateFlow(regionManager.isIndiaMapInstalled())
-    val indiaMapInstalled = _indiaMapInstalled.asStateFlow()
-    val indiaMapSizeMb: Int get() = _manifest.value?.map?.sizeMb ?: RegionManager.INDIA_MAP_SIZE_MB
-    private val _mapUpdateAvailable = MutableStateFlow(false)
-    val mapUpdateAvailable = _mapUpdateAvailable.asStateFlow()
+    private val _metered = MutableStateFlow(regionManager.isMetered())
+    val metered = _metered.asStateFlow()
 
     init {
+        loadManifest()
+        // Refresh install state whenever a download finishes / fails.
         viewModelScope.launch {
-            _manifest.value = regionManager.manifest()
-            refresh()
+            regionManager.downloadState.collect { if (it !is DownloadState.Downloading) refresh() }
         }
     }
 
-    fun downloadIndiaRouting() = viewModelScope.launch { regionManager.downloadIndiaRouting(); refresh() }
-    fun clearRouting() { regionManager.clearRouting(); refresh() }
+    fun loadManifest() = viewModelScope.launch {
+        val m = regionManager.manifest(forceRefresh = true)
+        _manifest.value = m ?: _manifest.value
+        _manifestError.value = m == null
+        refresh()
+    }
 
-    fun downloadIndiaMap() = viewModelScope.launch { regionManager.downloadIndiaMap(); refresh() }
-    fun clearIndiaMap() { regionManager.clearIndiaMap(); refresh() }
+    fun downloadAll() = regionManager.download(null)
+    fun download(kind: RegionAsset) = regionManager.download(kind)
+    fun cancel() = regionManager.cancelDownload()
+    fun delete(kind: RegionAsset) = viewModelScope.launch { regionManager.clear(kind); refresh() }
+
+    private fun statusMap() = RegionAsset.entries.associateWith {
+        AssetStatus(regionManager.isInstalled(it), regionManager.updateAvailable(it))
+    }
 
     private fun refresh() {
         _installedSizeMb.value = regionManager.installedSizeMb()
-        _routingInstalled.value = regionManager.isRoutingInstalled()
-        _routingUpdateAvailable.value = regionManager.routingUpdateAvailable()
-        _indiaMapInstalled.value = regionManager.isIndiaMapInstalled()
-        _mapUpdateAvailable.value = regionManager.mapUpdateAvailable()
+        _status.value = statusMap()
+        _metered.value = regionManager.isMetered()
     }
 }

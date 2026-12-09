@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.search.OfflineSearch
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.RecentSearchStore
 import com.recon.dash.search.SearchError
@@ -84,27 +86,50 @@ class SearchViewModel @Inject constructor(
         }
 
         searchJob = viewModelScope.launch {
-            delay(400) // debounce
+            delay(300) // debounce
             _isLoading.value = true
             val loc = LocationHelper.getLastKnown(context)
-            val outcome = PhotonClient.search(value, loc?.lat, loc?.lng)
-            // Guard against stale responses: only apply if the query still matches.
+
+            // Phase 1 — offline index: ~20 ms, shown right away. Before, search waited on Photon
+            // (often an 8 s timeout) and every keystroke cancelled the job before the offline
+            // fallback ran, so places like "Unicenter" never showed up.
+            val offline = if (OfflineSearch.isAvailable) {
+                OfflineSearch.search(value, loc?.lat, loc?.lng, limit = 10)
+            } else emptyList()
             if (_query.value != value) return@launch
-            when (outcome) {
-                is SearchOutcome.Success -> {
-                    _results.value = outcome.results
-                    _error.value = null
-                }
-                is SearchOutcome.Failure -> {
-                    _results.value = emptyList()
-                    _error.value = when (outcome.error) {
-                        is SearchError.NetworkFailed -> "Network error, check connection"
-                        is SearchError.ParseFailed -> "Unexpected response"
-                        SearchError.EmptyQuery -> null
+            _results.value = offline
+
+            // Phase 2 — online (Photon / Google), merged in below the offline hits.
+            if (!OfflineSearch.isAvailable || OfflineSearch.hasInternet()) {
+                val outcome = PhotonClient.searchOnline(value, loc?.lat, loc?.lng)
+                if (_query.value != value) return@launch
+                when (outcome) {
+                    is SearchOutcome.Success -> _results.value = merge(offline, outcome.results)
+                    is SearchOutcome.Failure -> if (offline.isEmpty()) {
+                        _error.value = when (outcome.error) {
+                            is SearchError.NetworkFailed ->
+                                if (OfflineSearch.isAvailable) null else "Network error, check connection"
+                            is SearchError.ParseFailed -> "Unexpected response"
+                            SearchError.EmptyQuery -> null
+                        }
                     }
                 }
             }
             _isLoading.value = false
         }
+    }
+
+    /** Offline first; an online hit is added only if it isn't the same place (same name within
+     *  ~300 m, or anything within ~30 m). */
+    private fun merge(offline: List<SearchResult>, online: List<SearchResult>): List<SearchResult> {
+        val out = offline.toMutableList()
+        for (r in online) {
+            val dup = out.any { o ->
+                val m = GeoPoint.distMeters(o.location, r.location)
+                m < 30 || (m < 300 && OfflineSearch.normalize(o.name) == OfflineSearch.normalize(r.name))
+            }
+            if (!dup) out += r
+        }
+        return out.take(14)
     }
 }

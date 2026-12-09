@@ -3,15 +3,17 @@ package com.recon.dash.ui.map
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.search.SearchResult
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,28 +31,41 @@ import com.recon.dash.util.LocationHelper
 /**
  * Full-screen interactive map with a floating search bar (Google-Maps-style). The map is free-pan
  * (no rider-follow); tapping the search bar opens the existing search flow, which routes into
- * route-preview → active nav. The nav tile on Home opens this.
+ * route-preview → active nav. Long-press anywhere drops a pin; its card offers "Go".
  */
 @Composable
 fun NavMapScreen(
     onSearchTap: () -> Unit,
     onBack: () -> Unit,
+    onGoTo: (SearchResult) -> Unit = {},
 ) {
     val context = LocalContext.current
-    // Center on the rider's last-known location if we have one, else the India default.
+    // Center on the rider's last-known location if we have one, else Buenos Aires.
     val here = remember { LocationHelper.getLastKnown(context) }
-    val centerLat = here?.lat ?: 20.5937
-    val centerLng = here?.lng ?: 78.9629
+    val centerLat = here?.lat ?: -34.6037
+    val centerLng = here?.lng ?: -58.3816
     val myLocation = here?.let { GeoPoint(it.lat, it.lng) }
+    val scope = rememberCoroutineScope()
+    val lookup = remember { PlaceLookup(scope) }
+    val place by lookup.place.collectAsStateWithLifecycle()
+    val loading by lookup.loading.collectAsStateWithLifecycle()
+    var pin by remember { mutableStateOf<GeoPoint?>(null) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         MapViewComposable(
             modifier = Modifier.fillMaxSize(),
             centerLat = centerLat,
             centerLng = centerLng,
-            zoom = if (here != null) 15.0 else 4.0,
+            zoom = if (here != null) 15.0 else 11.0,
             followRider = false,
             riderLocation = myLocation,   // show a marker at the rider, but don't follow
+            onMapReady = { map = it },
+            pickedPoint = pin,
+            onLongPress = { p ->
+                pin = p
+                lookup.lookup(p)
+            },
         )
 
         // Floating search bar at the top — tap to open search.
@@ -75,21 +90,33 @@ fun NavMapScreen(
             Text("Where to?", color = OnSurface.copy(alpha = 0.6f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
 
-        // Recenter-on-me button (bottom-right).
-        if (myLocation != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(20.dp)
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(DarkSurface),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Recenter is a visual affordance; the map already opens centered on the rider.
-                // (A live recenter would need a camera handle from MapViewComposable — later.)
-                Icon(Icons.Rounded.MyLocation, "My location", tint = GoldAccent, modifier = Modifier.size(24.dp))
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            if (myLocation != null) {
+                RecenterButton {
+                    map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(myLocation.lat, myLocation.lng), 15.0))
+                }
+            }
+            if (pin != null) {
+                Spacer(Modifier.height(12.dp))
+                PickedPlaceCard(
+                    place = place,
+                    loading = loading,
+                    actionLabel = "Go",
+                    onAction = { place?.let(onGoTo) },
+                    onClose = { pin = null; lookup.clear() },
+                )
+            } else {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Long-press the map to drop a pin",
+                    color = OnSurface.copy(alpha = 0.75f), fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(12.dp)).background(DarkSurface.copy(alpha = 0.85f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
         }
     }

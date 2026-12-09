@@ -1,31 +1,77 @@
 package com.recon.dash.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import com.recon.dash.BuildConfig
+import com.recon.dash.dash.nav.Router
+import com.recon.dash.search.OfflineSearch
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
 
-/** The all-India routing extract (one pre-assembled valhalla_tiles.tar), versioned via manifest. */
-data class RoutingInfo(val version: String, val url: String, val sizeMb: Int)
+/** The three downloadable pieces of a region. */
+enum class RegionAsset(val label: String) { ROUTING("routing"), MAP("map"), SEARCH("search") }
 
-/** The all-India display map (pmtiles), versioned independently of routing. */
-data class MapInfo(val version: String, val url: String, val sizeMb: Int)
-
-/** Parsed manifest: display map + one all-India routing extract. From R2, cached. */
-data class RoutingManifest(
-    val map: MapInfo,
-    val routing: RoutingInfo,
+/** One downloadable file of the region, as described by the manifest. [url] is already absolute. */
+data class AssetInfo(
+    val version: String,
+    val url: String,
+    val bytes: Long,
+    val sizeMb: Int,
+    val sha256: String?,
+    val gzip: Boolean = false,
+    /** Size on disk after install (differs from [sizeMb] for gzip assets). */
+    val installedMb: Int = sizeMb,
 )
+
+/** Bounding box of the region: [minLon, minLat, maxLon, maxLat]. */
+data class RegionBounds(val minLon: Double, val minLat: Double, val maxLon: Double, val maxLat: Double) {
+    fun contains(lat: Double, lng: Double) = lat in minLat..maxLat && lng in minLon..maxLon
+}
+
+/**
+ * Parsed region manifest (schema 4) — written by tools/region-build/make_manifest.py:
+ *   { schema, region: {id, name, bounds}, version, routing: {...}, map: {...}, search: {...}, attribution }
+ * Asset urls may be relative to the manifest url.
+ */
+data class RegionManifest(
+    val id: String,
+    val name: String,
+    val bounds: RegionBounds?,
+    val version: String,
+    val routing: AssetInfo,
+    val map: AssetInfo,
+    val search: AssetInfo?,
+    val attribution: String,
+) {
+    fun asset(kind: RegionAsset): AssetInfo? = when (kind) {
+        RegionAsset.ROUTING -> routing
+        RegionAsset.MAP -> map
+        RegionAsset.SEARCH -> search
+    }
+    val totalDownloadMb: Int get() = routing.sizeMb + map.sizeMb + (search?.sizeMb ?: 0)
+    val totalInstalledMb: Int get() = routing.installedMb + map.installedMb + (search?.installedMb ?: 0)
+}
 
 sealed class DownloadState {
     object Idle : DownloadState()
@@ -34,218 +80,294 @@ sealed class DownloadState {
     data class Failed(val message: String) : DownloadState()
 }
 
+/**
+ * Offline data for ONE region (e.g. Argentina): Valhalla routing extract, PMTiles display map and
+ * the offline search index. What to download comes from a manifest (BuildConfig.REGION_MANIFEST_URL,
+ * overridable at runtime via [setManifestUrl]); bumping data is a manifest edit, no app update.
+ *
+ * Downloads run in a process-lifetime scope (leaving the screen doesn't cancel them), go to a
+ * `.part` file next to the target (resumable with HTTP Range), are SHA-256 verified, then renamed
+ * into place so a failed download never corrupts an installed asset.
+ */
 @Singleton
 class RegionManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val geocoder: RegionGeocoder,
+    private val router: Router,
 ) {
     companion object {
         private const val TAG = "RegionManager"
-        private const val VALHALLA_DIR = "valhalla"
-        private const val BUFFER_SIZE = 8192
-        private const val BASE_URL = "https://pub-10f8e863c0f544798593ccdb61ffd2a9.r2.dev/"
-        private const val MANIFEST_URL = "${BASE_URL}routing/v1/manifest.json"
-
-        // One all-India routing extract (~4 GB) — pre-assembled server-side, downloaded straight to
-        // the routable tar (no untar, no on-device assembly). Fallbacks if the manifest can't load.
-        const val INDIA_ROUTING_URL = "${BASE_URL}routing/v1/india-routing.tar"
-        const val INDIA_ROUTING_SIZE_MB = 4200
-
-        // One all-India vector map for DISPLAY (~2 GB). Downloaded once, covers the whole country.
-        const val INDIA_MAP_URL = "${BASE_URL}india/india.pmtiles"
-        const val INDIA_MAP_SIZE_MB = 2018
+        private const val BUFFER_SIZE = 64 * 1024
         private const val PMTILES_DIR = "pmtiles"
         private const val PMTILES_FILE = "region.pmtiles"  // TileSource reads this exact name
+        private const val MANIFEST_CACHE = "region_manifest.json"
+
+        /** Parses a schema-4 manifest; relative asset urls resolve against [baseUrl]. */
+        internal fun parseManifest(json: String, baseUrl: String): RegionManifest {
+            val o = JSONObject(json)
+            require(o.optInt("schema", 0) >= 4) { "unsupported manifest schema ${o.optInt("schema")}" }
+            fun asset(a: JSONObject) = AssetInfo(
+                version = a.optString("version", o.optString("version", "?")),
+                url = URL(URL(baseUrl), a.getString("url")).toString(),
+                bytes = a.optLong("bytes", 0L),
+                sizeMb = a.optInt("sizeMb", 0),
+                sha256 = a.optString("sha256").takeIf { it.length == 64 },
+                gzip = a.optBoolean("gzip", false),
+                installedMb = a.optInt("installedMb", a.optInt("sizeMb", 0)),
+            )
+            val r = o.getJSONObject("region")
+            val b = r.optJSONArray("bounds")
+            return RegionManifest(
+                id = r.getString("id"),
+                name = r.optString("name", r.getString("id")),
+                bounds = b?.takeIf { it.length() == 4 }?.let {
+                    RegionBounds(it.getDouble(0), it.getDouble(1), it.getDouble(2), it.getDouble(3))
+                },
+                version = o.optString("version", "?"),
+                routing = asset(o.getJSONObject("routing")),
+                map = asset(o.getJSONObject("map")),
+                search = o.optJSONObject("search")?.let(::asset),
+                attribution = o.optString("attribution", "© OpenStreetMap contributors"),
+            )
+        }
     }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var downloadJob: Job? = null
 
     private val _downloadState = MutableStateFlow<DownloadState>(DownloadState.Idle)
     val downloadState = _downloadState.asStateFlow()
 
-    private val valhallaDir = File(context.filesDir, VALHALLA_DIR)
-    // The routable extract the .so mmaps. We download the pre-assembled tar straight here — no loose
-    // tile_dir, no on-device assembly, so routing data lives on disk exactly ONCE.
-    private val tileExtractFile = File(valhallaDir, "valhalla_tiles.tar")
     private val prefs = context.getSharedPreferences("region_manager", Context.MODE_PRIVATE)
 
-    // ── Manifest (single map + single routing entry) ────────────────────────
+    private fun fileFor(kind: RegionAsset): File = when (kind) {
+        RegionAsset.ROUTING -> router.tileExtractFile
+        RegionAsset.MAP -> File(File(context.filesDir, PMTILES_DIR), PMTILES_FILE)
+        RegionAsset.SEARCH -> OfflineSearch.file(context)
+    }
 
-    @Volatile private var cachedManifest: RoutingManifest? = null
+    // ── Manifest ────────────────────────────────────────────────────────────
 
-    /**
-     * Fetch the manifest (display map + India routing) from R2, cached in memory + on disk. The
-     * manifest is the single source of truth — bumping a map or routing version is a manifest edit
-     * on R2, NO app update needed.
-     */
-    suspend fun manifest(forceRefresh: Boolean = false): RoutingManifest? = withContext(Dispatchers.IO) {
+    @Volatile private var cachedManifest: RegionManifest? = null
+    private val manifestCacheFile: File get() = File(context.filesDir, MANIFEST_CACHE)
+
+    val manifestUrl: String
+        get() = prefs.getString("manifest_url", null)?.takeIf { it.isNotBlank() } ?: BuildConfig.REGION_MANIFEST_URL
+
+    /** Point the app at another region's manifest (e.g. a local test server). Blank = default. */
+    fun setManifestUrl(url: String?) {
+        prefs.edit().putString("manifest_url", url?.trim()).apply()
+        cachedManifest = null
+    }
+
+    /** Manifest from the network (cached in memory + disk so prompts work offline). */
+    suspend fun manifest(forceRefresh: Boolean = false): RegionManifest? = withContext(Dispatchers.IO) {
         if (!forceRefresh) cachedManifest?.let { return@withContext it }
+        val base = manifestUrl
         val json = runCatching {
-            val conn = (URL(MANIFEST_URL).openConnection() as HttpURLConnection).apply {
+            if (base.isBlank()) error("no manifest url configured")
+            val conn = (URL(base).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000; readTimeout = 30_000
             }
             conn.inputStream.bufferedReader().use { it.readText() }.also { conn.disconnect() }
         }.getOrElse { e ->
-            DebugLog.w(TAG) { "Manifest fetch failed: ${e.message}; trying disk cache" }
-            manifestCacheFile.takeIf { it.exists() }?.readText()
-        } ?: return@withContext null
-
+            DebugLog.w(TAG) { "Manifest fetch failed (${e.message}); using disk cache" }
+            null
+        }
+        val text = json ?: manifestCacheFile.takeIf { it.exists() }?.readText() ?: return@withContext null
         runCatching {
-            manifestCacheFile.writeText(json)   // cache for offline
-            parseManifest(json).also { cachedManifest = it }
+            parseManifest(text, prefs.getString("manifest_base", null).takeIf { json == null } ?: base)
+                .also {
+                    cachedManifest = it
+                    if (json != null) {
+                        manifestCacheFile.writeText(json)
+                        prefs.edit().putString("manifest_base", base).apply()
+                    }
+                }
         }.getOrElse { e -> DebugLog.e(TAG, { "Manifest parse failed: ${e.message}" }, e); null }
     }
 
-    private val manifestCacheFile: File get() = File(context.filesDir, "routing_manifest.json")
+    /** Last known manifest without touching the network (null if never fetched). */
+    fun cachedManifest(): RegionManifest? = cachedManifest ?: runCatching {
+        manifestCacheFile.takeIf { it.exists() }?.readText()?.let {
+            parseManifest(it, prefs.getString("manifest_base", manifestUrl) ?: manifestUrl)
+        }?.also { cachedManifest = it }
+    }.getOrNull()
 
-    private fun parseManifest(json: String): RoutingManifest {
-        val o = JSONObject(json)
-        val mo = o.getJSONObject("map")
-        val map = MapInfo(mo.optString("version", "?"), mo.getString("url"), mo.getInt("sizeMb"))
-        val ro = o.getJSONObject("routing")
-        val routing = RoutingInfo(ro.optString("version", "?"), ro.getString("url"), ro.getInt("sizeMb"))
-        return RoutingManifest(map, routing)
+    // ── Coverage ────────────────────────────────────────────────────────────
+
+    /** Name of the configured region (for prompts), from the cached manifest. */
+    fun regionName(): String? = cachedManifest()?.name
+
+    /** True when the coordinate is inside the configured region's bounding box. */
+    fun isInRegion(lat: Double, lng: Double): Boolean = cachedManifest()?.bounds?.contains(lat, lng) ?: false
+
+    // ── Install state ───────────────────────────────────────────────────────
+
+    fun isInstalled(kind: RegionAsset): Boolean = fileFor(kind).let { it.exists() && it.length() > 0 }
+    fun isRoutingInstalled(): Boolean = isInstalled(RegionAsset.ROUTING)
+
+    fun installedVersion(kind: RegionAsset): String? = prefs.getString("installed_${kind.label}_version", null)
+
+    /** True when installed and the manifest offers a different version. */
+    fun updateAvailable(kind: RegionAsset): Boolean {
+        val installed = installedVersion(kind) ?: return false
+        val latest = cachedManifest?.asset(kind)?.version ?: return false
+        return isInstalled(kind) && installed != latest
     }
 
-    // ── Location → India check (for "you need India routing" prompts) ────────
+    fun installedSizeMb(): Int =
+        (RegionAsset.entries.sumOf { k -> fileFor(k).takeIf { it.exists() }?.length() ?: 0L } / (1024 * 1024)).toInt()
 
-    /** True when a coordinate falls inside India (a known state/UT), i.e. our routing covers it. */
-    fun isInIndia(lat: Double, lng: Double): Boolean =
-        geocoder.regionIdForLocation(lat, lng) != null
+    /** True on a metered connection (mobile data) — the UI warns before a ~1.5 GB download. */
+    fun isMetered(): Boolean =
+        context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
 
-    // ── India routing extract (single download, streamed straight to the tar) ─
+    // ── Downloads ───────────────────────────────────────────────────────────
 
-    /** True when the routable extract exists on disk. */
-    fun isRoutingInstalled(): Boolean = tileExtractFile.exists() && tileExtractFile.length() > 0
+    val isDownloading: Boolean get() = downloadJob?.isActive == true
 
-    fun installedRoutingVersion(): String? = prefs.getString("installed_routing_version", null)
-
-    /** True if the manifest's routing version differs from what's installed (update available). */
-    fun routingUpdateAvailable(): Boolean {
-        val installed = installedRoutingVersion() ?: return false
-        val latest = cachedManifest?.routing?.version ?: return false
-        return isRoutingInstalled() && installed != latest
-    }
-
-    /**
-     * Download the all-India routing extract straight to [tileExtractFile]. It's pre-assembled
-     * server-side, so we stream the .tar directly with no untar and no on-device assembly — the
-     * routing data occupies disk exactly ONCE (~4 GB). Downloads to a temp file first, then renames
-     * over the live tar so a failed/partial download never corrupts a working extract.
-     */
-    suspend fun downloadIndiaRouting(): Result<Unit> = withContext(Dispatchers.IO) {
-        _downloadState.value = DownloadState.Downloading(0f, "India routing")
-        try {
-            val info = manifest()?.routing
-            val url = info?.url ?: INDIA_ROUTING_URL
-            val sizeMb = info?.sizeMb ?: INDIA_ROUTING_SIZE_MB
-            valhallaDir.mkdirs()
-            val tmp = File(context.cacheDir, "india-routing.tar.part")
-            downloadFile(url, tmp, sizeMb * 1024L * 1024L, "India routing", 0f, 1f)
-            if (tileExtractFile.exists()) tileExtractFile.delete()
-            // Rename within the same filesystem is atomic; fall back to copy if it crosses stores.
-            if (!tmp.renameTo(tileExtractFile)) {
-                tmp.copyTo(tileExtractFile, overwrite = true); tmp.delete()
+    /** Download one asset (or every asset when [kind] is null) in the background. */
+    fun download(kind: RegionAsset? = null) {
+        if (isDownloading) return
+        downloadJob = scope.launch {
+            val manifest = manifest(forceRefresh = true) ?: run {
+                _downloadState.value = DownloadState.Failed("Couldn't load the region manifest — check the connection")
+                return@launch
             }
-            info?.version?.let { prefs.edit().putString("installed_routing_version", it).apply() }
-            DebugLog.i(TAG) { "India routing installed (${tileExtractFile.length() / 1024 / 1024}MB, v${info?.version})" }
-            _downloadState.value = DownloadState.Complete("India routing")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            _downloadState.value = DownloadState.Failed("India routing download failed: ${e.message}")
-            DebugLog.e(TAG, { "India routing download failed: ${e.message}" }, e)
-            Result.failure(e)
-        }
-    }
-
-    /** Delete the routing extract. Leaves the India display map intact. */
-    fun clearRouting() {
-        tileExtractFile.delete()
-        prefs.edit().remove("installed_routing_version").apply()
-        _downloadState.value = DownloadState.Idle
-    }
-
-    // ── India display map ────────────────────────────────────────────────────
-
-    private val pmtilesFile: File get() = File(File(context.filesDir, PMTILES_DIR), PMTILES_FILE)
-    fun isIndiaMapInstalled(): Boolean = pmtilesFile.exists() && pmtilesFile.length() > 0
-    fun indiaMapSizeMb(): Int = if (pmtilesFile.exists()) (pmtilesFile.length() / (1024 * 1024)).toInt() else 0
-
-    suspend fun downloadIndiaMap(): Result<Unit> = withContext(Dispatchers.IO) {
-        _downloadState.value = DownloadState.Downloading(0f, "India map")
-        try {
-            // Prefer the manifest's map url/size/version (code-free updates); fall back to the
-            // baked-in constant if the manifest can't be fetched.
-            val mapInfo = manifest()?.map
-            val url = mapInfo?.url ?: INDIA_MAP_URL
-            val sizeMb = mapInfo?.sizeMb ?: INDIA_MAP_SIZE_MB
-            val pmtilesDir = File(context.filesDir, PMTILES_DIR).apply { mkdirs() }
-            val dest = File(pmtilesDir, PMTILES_FILE)
-            val tmp = File(context.cacheDir, "india.pmtiles.part")
-            downloadFile(url, tmp, sizeMb * 1024L * 1024L, "India map", 0f, 1f)
-            if (dest.exists()) dest.delete()
-            tmp.copyTo(dest, overwrite = true)
-            tmp.delete()
-            // Record the installed map version so we can later show "map update available".
-            mapInfo?.version?.let { prefs.edit().putString("installed_map_version", it).apply() }
-            DebugLog.i(TAG) { "India map installed (${dest.length() / 1024 / 1024}MB, v${mapInfo?.version})" }
-            _downloadState.value = DownloadState.Complete("India map")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            _downloadState.value = DownloadState.Failed("India map download failed: ${e.message}")
-            Result.failure(e)
-        }
-    }
-
-    /** Installed display-map version, or null if never downloaded. */
-    fun installedMapVersion(): String? = prefs.getString("installed_map_version", null)
-
-    /** True if the manifest's map version differs from what's installed (an update is available). */
-    fun mapUpdateAvailable(): Boolean {
-        val installed = installedMapVersion() ?: return false  // not installed = "download", not "update"
-        val latest = cachedManifest?.map?.version ?: return false
-        return isIndiaMapInstalled() && installed != latest
-    }
-
-    // ── Sizes / clearing ────────────────────────────────────────────────────
-
-    /** On-disk size of everything installed (India map + routing extract), in MB. */
-    fun installedSizeMb(): Int {
-        var bytes = 0L
-        if (tileExtractFile.exists()) bytes += tileExtractFile.length()
-        if (pmtilesFile.exists()) bytes += pmtilesFile.length()
-        return (bytes / (1024 * 1024)).toInt()
-    }
-
-    fun clearIndiaMap() {
-        pmtilesFile.parentFile?.deleteRecursively()
-        _downloadState.value = DownloadState.Idle
-    }
-
-    fun clearAll() { clearRouting(); clearIndiaMap() }
-
-    // ── Download plumbing ────────────────────────────────────────────────────
-
-    private fun downloadFile(
-        url: String, destFile: File, totalEstimate: Long,
-        regionName: String, progressStart: Float, progressEnd: Float,
-    ) {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000; readTimeout = 60_000
-        }
-        val fileSize = conn.contentLengthLong.takeIf { it > 0 } ?: (totalEstimate / 2)
-        conn.inputStream.use { input ->
-            FileOutputStream(destFile).use { output ->
-                val buffer = ByteArray(BUFFER_SIZE)
-                var downloaded = 0L
-                var read: Int
-                while (input.read(buffer).also { read = it } != -1) {
-                    output.write(buffer, 0, read)
-                    downloaded += read
-                    val fileProgress = (downloaded.toFloat() / fileSize).coerceIn(0f, 1f)
-                    val overall = progressStart + fileProgress * (progressEnd - progressStart)
-                    _downloadState.value = DownloadState.Downloading(overall, regionName)
+            val kinds = (kind?.let { listOf(it) } ?: RegionAsset.entries).filter { manifest.asset(it) != null }
+            val total = kinds.sumOf { manifest.asset(it)!!.bytes.coerceAtLeast(1) }.toFloat()
+            var done = 0L
+            for (k in kinds) {
+                val info = manifest.asset(k)!!
+                val title = "${manifest.name} ${k.label}"
+                try {
+                    install(k, info, title) { bytes ->
+                        _downloadState.value = DownloadState.Downloading(((done + bytes) / total).coerceIn(0f, 1f), title)
+                    }
+                    done += info.bytes
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    DebugLog.e(TAG, { "$title download failed: ${e.message}" }, e)
+                    _downloadState.value = DownloadState.Failed("$title download failed: ${e.message}")
+                    return@launch
                 }
             }
+            _downloadState.value = DownloadState.Complete(
+                if (kind == null) manifest.name else "${manifest.name} ${kind.label}")
         }
-        conn.disconnect()
     }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+        _downloadState.value = DownloadState.Idle
+    }
+
+    private suspend fun install(kind: RegionAsset, info: AssetInfo, title: String, onProgress: (Long) -> Unit) {
+        val dest = fileFor(kind)
+        dest.parentFile?.mkdirs()
+        // .part lives next to the destination so the final rename is atomic (same filesystem).
+        val part = File(dest.parentFile, dest.name + ".part")
+        _downloadState.value = DownloadState.Downloading(0f, title)
+
+        if (info.gzip) {
+            // Compressed asset: always a fresh download (no resume), inflated on the fly, the
+            // checksum covers the compressed bytes as published.
+            part.delete()
+            val digest = MessageDigest.getInstance("SHA-256")
+            val conn = open(info.url, 0)
+            CountingInputStream(conn.inputStream, 0, onProgress).use { raw ->
+                GZIPInputStream(DigestInputStream(raw, digest), BUFFER_SIZE).use { input ->
+                    FileOutputStream(part).use { out -> copy(input, out) }
+                }
+            }
+            conn.disconnect()
+            verify(info, digest, part)
+        } else {
+            // Plain asset: resume a previous partial download with an HTTP Range request.
+            val digest = MessageDigest.getInstance("SHA-256")
+            var have = if (part.exists()) part.length() else 0L
+            if (have > info.bytes && info.bytes > 0) { part.delete(); have = 0L }
+            val conn = open(info.url, have)
+            val resumed = have > 0 && conn.responseCode == HttpURLConnection.HTTP_PARTIAL
+            if (resumed) {
+                part.inputStream().use { copyToDigest(it, digest) }
+                DebugLog.i(TAG) { "$title: resuming at ${have / 1024 / 1024} MB" }
+            } else have = 0L
+            CountingInputStream(conn.inputStream, have, onProgress).use { input ->
+                FileOutputStream(part, resumed).use { out -> copy(DigestInputStream(input, digest), out) }
+            }
+            conn.disconnect()
+            verify(info, digest, part)
+        }
+
+        // Swap in the new file. Release whatever holds the old one first.
+        if (kind == RegionAsset.SEARCH) OfflineSearch.close()
+        if (dest.exists()) dest.delete()
+        if (!part.renameTo(dest)) { part.copyTo(dest, overwrite = true); part.delete() }
+        prefs.edit().putString("installed_${kind.label}_version", info.version).apply()
+        if (kind == RegionAsset.ROUTING) router.reload()
+        DebugLog.i(TAG) { "$title installed (${dest.length() / 1024 / 1024} MB, v${info.version})" }
+    }
+
+    private fun open(url: String, from: Long): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000; readTimeout = 60_000
+            instanceFollowRedirects = true
+            setRequestProperty("Accept-Encoding", "identity")
+            if (from > 0) setRequestProperty("Range", "bytes=$from-")
+            if (responseCode !in 200..299) throw java.io.IOException("HTTP $responseCode for $url")
+        }
+
+    private suspend fun copy(input: InputStream, out: FileOutputStream) {
+        val buf = ByteArray(BUFFER_SIZE)
+        while (true) {
+            coroutineContext.ensureActive()
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+    }
+
+    private fun copyToDigest(input: InputStream, digest: MessageDigest) {
+        val buf = ByteArray(BUFFER_SIZE)
+        while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+    }
+
+    private fun verify(info: AssetInfo, digest: MessageDigest, part: File) {
+        val expected = info.sha256 ?: return
+        val got = digest.digest().joinToString("") { "%02x".format(it) }
+        if (!got.equals(expected, ignoreCase = true)) {
+            part.delete()
+            throw java.io.IOException("checksum mismatch (got ${got.take(12)}…, expected ${expected.take(12)}…)")
+        }
+    }
+
+    /** Reports total bytes read (starting at [start]) at most every 256 KB. */
+    private class CountingInputStream(
+        private val inner: InputStream, start: Long, private val onProgress: (Long) -> Unit,
+    ) : InputStream() {
+        private var count = start
+        private var lastReport = start
+        override fun read(): Int = inner.read().also { if (it >= 0) bump(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = inner.read(b, off, len).also { if (it > 0) bump(it) }
+        private fun bump(n: Int) {
+            count += n
+            if (count - lastReport >= 256 * 1024) { lastReport = count; onProgress(count) }
+        }
+        override fun close() = inner.close()
+    }
+
+    // ── Deleting ────────────────────────────────────────────────────────────
+
+    suspend fun clear(kind: RegionAsset) = withContext(Dispatchers.IO) {
+        if (kind == RegionAsset.SEARCH) OfflineSearch.close()
+        fileFor(kind).delete()
+        File(fileFor(kind).parentFile, fileFor(kind).name + ".part").delete()
+        // Drop the loaded engine; with the file gone load() fails cleanly → online fallback.
+        if (kind == RegionAsset.ROUTING) router.reload()
+        prefs.edit().remove("installed_${kind.label}_version").apply()
+        _downloadState.value = DownloadState.Idle
+    }
+
+    suspend fun clearAll() = RegionAsset.entries.forEach { clear(it) }
 }

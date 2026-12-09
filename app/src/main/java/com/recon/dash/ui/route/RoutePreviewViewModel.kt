@@ -141,14 +141,14 @@ class RoutePreviewViewModel @Inject constructor(
                 }
                 is RouterResult.Failure -> {
                     allRoutes = emptyList()
-                    // Both offline AND online failed. If the origin is in India but the India routing
-                    // extract isn't installed, offer to download it (the durable offline fix).
-                    if (regionManager.isInIndia(originLat, originLng) && !regionManager.isRoutingInstalled()) {
+                    // Both offline AND online failed. If the origin is inside the configured region
+                    // but its offline data isn't installed, offer to download it (the durable fix).
+                    val manifest = regionManager.manifest()
+                    if (manifest != null && regionManager.isInRegion(originLat, originLng) && !regionManager.isRoutingInstalled()) {
                         _state.value = RoutePreviewState.RegionMissing(
-                            regionId = "india",
-                            regionName = "India",
-                            sizeMb = regionManager.manifest()?.routing?.sizeMb
-                                ?: com.recon.dash.data.RegionManager.INDIA_ROUTING_SIZE_MB,
+                            regionId = manifest.id,
+                            regionName = manifest.name,
+                            sizeMb = manifest.totalDownloadMb,
                             available = true,
                         )
                     } else {
@@ -194,9 +194,10 @@ class RoutePreviewViewModel @Inject constructor(
             avoidTolls = avoidTolls,
             mode = mode,
             isOnlineRoute = usedOnlineRouting,
-            // Offer the offline download when routing isn't installed but this route is in India —
-            // "you could have this offline."
-            downloadableRegionName = if (regionManager.isInIndia(originLat, originLng) && !regionManager.isRoutingInstalled()) "India" else null,
+            // Offer the offline download when routing isn't installed but this route is inside the
+            // configured region — "you could have this offline."
+            downloadableRegionName = if (regionManager.isInRegion(originLat, originLng) && !regionManager.isRoutingInstalled())
+                regionManager.regionName() else null,
         )
     }
 

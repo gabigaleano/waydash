@@ -1,0 +1,40 @@
+{
+  "schema": 4,
+  "region": {
+    "id": "argentina",
+    "name": "Argentina",
+    "bounds": [
+      -73.614525,
+      -55.682956,
+      -53.63534,
+      -21.725753
+    ]
+  },
+  "version": "20261206",
+  "routing": {
+    "version": "20261206",
+    "url": "valhalla_tiles.tar",
+    "bytes": 741580800,
+    "sizeMb": 707,
+    "sha256": "bd00519a49bf24c052b8a5cf40aa66b91df311d7b8305c03692193e55fc7e6da",
+    "valhalla": "3.5.1"
+  },
+  "map": {
+    "version": "20261206",
+    "url": "argentina.pmtiles",
+    "bytes": 678065397,
+    "sizeMb": 647,
+    "sha256": "3dfd637cc0ba900d97350c9fc381dd2bacad4125895af7b2e9b3d3d99266e46c"
+  },
+  "search": {
+    "version": "20261206",
+    "url": "argentina-search.sqlite.gz",
+    "bytes": 64941507,
+    "sizeMb": 62,
+    "sha256": "8c2dc4a64e29b0af3dbc21be9f8d17f5a4ef1ad62c9566574ec8156494614eda",
+    "gzip": true,
+    "schemaVersion": "3",
+    "installedMb": 142
+  },
+  "attribution": "© OpenStreetMap contributors, © OpenMapTiles"
+}

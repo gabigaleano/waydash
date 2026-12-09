@@ -74,4 +74,37 @@ class NavEngineRerouteGuardTest {
         }
         assertTrue("A moving, well-located, genuinely-off rider must still reroute", offRoute)
     }
+
+    // ── Parallel street (2026-12-08 Lanús drive) ────────────────────────────────────────────────
+    // Driving one block over, SAME direction as the route (heading agrees), ~85 m off. Before, the
+    // heading rule required >2x threshold (100-140 m) so this never rerouted.
+
+    /** ~85 m north of the route line, advancing east like the route. */
+    private fun parallelPoint(i: Int) = GeoPoint(17.44077, 78.3775 + i * 0.00008)
+
+    @Test fun parallelStreetSameHeading_reroutesWithinAboutABlock() {
+        val eng = NavEngine(straightRoute(), tick)
+        repeat(4) { eng.update(GeoPoint(17.4400, 78.3773), speedMps = 8f, accuracyM = 5f, bearingDeg = 90f) }
+        var firstOffAt = -1
+        for (i in 0 until 15) {
+            val p = eng.update(parallelPoint(i), speedMps = 8f, accuracyM = 5f, bearingDeg = 90f)
+            if (p.offRoute && firstOffAt < 0) firstOffAt = i
+        }
+        assertTrue("Parallel street must reroute (got none)", firstOffAt >= 0)
+        assertTrue("Parallel street must reroute within ~10 s (at fix $firstOffAt)", firstOffAt <= 10)
+    }
+
+    @Test fun briefParallelExcursion_doesNotReroute() {
+        // A few seconds wide (GPS lag on a curve, wide roundabout) with the right heading: no reroute.
+        val eng = NavEngine(straightRoute(), tick)
+        repeat(4) { eng.update(GeoPoint(17.4400, 78.3773), speedMps = 8f, accuracyM = 5f, bearingDeg = 90f) }
+        var offRoute = false
+        for (i in 0 until 5) {
+            offRoute = offRoute || eng.update(parallelPoint(i), speedMps = 8f, accuracyM = 5f, bearingDeg = 90f).offRoute
+        }
+        for (i in 0 until 5) {
+            offRoute = offRoute || eng.update(GeoPoint(17.4400, 78.3790 + i * 0.0001), speedMps = 8f, accuracyM = 5f, bearingDeg = 90f).offRoute
+        }
+        assertFalse("A 5 s parallel excursion must not reroute", offRoute)
+    }
 }

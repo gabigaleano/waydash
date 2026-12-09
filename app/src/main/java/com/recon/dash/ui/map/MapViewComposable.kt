@@ -10,8 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.recon.dash.dash.nav.GeoPoint
 import org.maplibre.android.MapLibre
@@ -28,6 +33,7 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
@@ -44,6 +50,8 @@ private const val ORIGIN_ICON = "origin-dot"
 private const val RIDER_SOURCE = "rider-source"
 private const val RIDER_LAYER = "rider-layer"
 private const val RIDER_ICON = "rider-arrow"
+private const val PICK_SOURCE = "pick-source"
+private const val PICK_LAYER = "pick-layer"
 
 /**
  * MapLibre map wrapper. The MapView + style are created ONCE and reused; the
@@ -66,11 +74,24 @@ fun MapViewComposable(
     riderLocation: GeoPoint? = null,
     riderBearing: Float = 0f,
     onMapReady: ((MapLibreMap) -> Unit)? = null,
+    // Map-pick support. The picked pin has its own layer (NOT [destination], which re-centres the
+    // camera), long-press reports a point, and camera-idle reports the centre after a pan/zoom.
+    pickedPoint: GeoPoint? = null,
+    onLongPress: ((GeoPoint) -> Unit)? = null,
+    onCameraIdle: ((GeoPoint) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val mapView = remember { MapLibre.getInstance(context); MapView(context) }
     val mapRef = remember { arrayOfNulls<MapLibreMap>(1) }
     val styleRef = remember { arrayOfNulls<Style>(1) }
+    val longPress = rememberUpdatedState(onLongPress)
+    val cameraIdle = rememberUpdatedState(onCameraIdle)
+    val picked = rememberUpdatedState(pickedPoint)
+    // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
+    // clock/battery icons (edge-to-edge app). Push it below the status bar.
+    val density = LocalDensity.current
+    val statusBarPx = WindowInsets.statusBars.getTop(density)
+    val compassMarginPx = with(density) { 12.dp.roundToPx() }
 
     DisposableEffect(mapView) {
         mapView.onCreate(null)
@@ -80,6 +101,7 @@ fun MapViewComposable(
                 styleRef[0] = style
                 map.uiSettings.isLogoEnabled = false
                 map.uiSettings.isAttributionEnabled = false
+                map.uiSettings.setCompassMargins(0, statusBarPx + compassMarginPx, compassMarginPx, 0)
                 style.addImage(DEST_ICON, buildPinBitmap())
                 style.addImage(ORIGIN_ICON, buildOriginBitmap())
                 style.addImage(RIDER_ICON, buildRiderArrowBitmap())
@@ -89,6 +111,15 @@ fun MapViewComposable(
 
                 applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
                     followRider, destination, riderLocation, riderBearing)
+                setPickedPin(style, picked.value)
+                map.addOnMapLongClickListener { ll ->
+                    val cb = longPress.value ?: return@addOnMapLongClickListener false
+                    cb(GeoPoint(ll.latitude, ll.longitude)); true
+                }
+                map.addOnCameraIdleListener {
+                    val t = map.cameraPosition.target ?: return@addOnCameraIdleListener
+                    cameraIdle.value?.invoke(GeoPoint(t.latitude, t.longitude))
+                }
                 onMapReady?.invoke(map)
             }
         }
@@ -103,6 +134,11 @@ fun MapViewComposable(
             applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
                 followRider, destination, riderLocation, riderBearing)
         }
+    }
+
+    LaunchedEffect(pickedPoint) {
+        val style = styleRef[0]
+        if (style != null && style.isFullyLoaded) setPickedPin(style, pickedPoint)
     }
 
     // Smoothing animator (live nav only): GPS arrives at 1 Hz, which makes the marker + camera
@@ -273,6 +309,24 @@ private fun baseStyleJson(context: android.content.Context): String {
       "layers": [ { "id": "osm", "type": "raster", "source": "osm" } ]
     }
     """.trimIndent()
+}
+
+/** Show/move/hide the map-pick pin (same red pin as the destination, separate source). */
+private fun setPickedPin(style: Style, point: GeoPoint?) {
+    val geo = if (point != null) FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(point.lng, point.lat)))
+              else FeatureCollection.fromFeatures(emptyList<Feature>())
+    val existing = style.getSourceAs<GeoJsonSource>(PICK_SOURCE)
+    if (existing != null) { existing.setGeoJson(geo); return }
+    if (point == null) return
+    style.addSource(GeoJsonSource(PICK_SOURCE, geo))
+    style.addLayer(
+        SymbolLayer(PICK_LAYER, PICK_SOURCE).withProperties(
+            PropertyFactory.iconImage(DEST_ICON),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        )
+    )
 }
 
 /** Create/update a line layer's geometry in place; optionally insert below another layer. */

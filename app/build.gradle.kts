@@ -23,18 +23,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val localProps = rootProject.file("local.properties")
-        val placesKey = if (localProps.exists()) {
-            localProps.readLines()
-                .firstOrNull { it.startsWith("GOOGLE_PLACES_KEY=") }
-                ?.substringAfter("=")?.trim() ?: ""
-        } else ""
-        buildConfigField("String", "GOOGLE_PLACES_KEY", "\"$placesKey\"")
+        fun localProp(key: String): String? = if (localProps.exists()) {
+            localProps.readLines().firstOrNull { it.startsWith("$key=") }?.substringAfter("=")?.trim()
+        } else null
+        buildConfigField("String", "GOOGLE_PLACES_KEY", "\"${localProp("GOOGLE_PLACES_KEY") ?: ""}\"")
+        // Routes API key (live-traffic ETA). Optional; falls back to GOOGLE_PLACES_KEY when blank.
+        buildConfigField("String", "GOOGLE_ROUTES_KEY", "\"${localProp("GOOGLE_ROUTES_KEY") ?: ""}\"")
+        // Offline region data (routing + map + search) — see tools/region-build. Override in
+        // local.properties, e.g. REGION_MANIFEST_URL=http://127.0.0.1:8765/manifest.json for a local test server.
+        val manifestUrl = localProp("REGION_MANIFEST_URL")
+            ?: "https://github.com/gabigaleano/recon-dash-data-ar/releases/latest/download/manifest.json"
+        buildConfigField("String", "REGION_MANIFEST_URL", "\"$manifestUrl\"")
 
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
         }
-        // Match the ABIs the Valhalla .so ships for, so both native libs cover the same targets.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // 64-bit ARM only: every current phone, and it keeps the APK ~1/3 the size (the Valhalla
+        // .so is ~130 MB per ABI). Add "armeabi-v7a" / "x86_64" back for old phones / emulators.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     buildTypes {

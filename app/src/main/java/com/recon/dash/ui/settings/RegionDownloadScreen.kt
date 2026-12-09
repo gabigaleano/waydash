@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.DownloadState
+import com.recon.dash.data.RegionAsset
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
@@ -37,12 +38,13 @@ fun RegionDownloadScreen(
 ) {
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
     val installedSizeMb by viewModel.installedSizeMb.collectAsStateWithLifecycle()
-    val routingInstalled by viewModel.routingInstalled.collectAsStateWithLifecycle()
-    val routingUpdateAvailable by viewModel.routingUpdateAvailable.collectAsStateWithLifecycle()
-    val indiaMapInstalled by viewModel.indiaMapInstalled.collectAsStateWithLifecycle()
-    val mapUpdateAvailable by viewModel.mapUpdateAvailable.collectAsStateWithLifecycle()
+    val manifest by viewModel.manifest.collectAsStateWithLifecycle()
+    val manifestError by viewModel.manifestError.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val metered by viewModel.metered.collectAsStateWithLifecycle()
 
     val busy = downloadState is DownloadState.Downloading
+    val region = manifest?.name ?: "Region"
 
     Column(
         modifier = Modifier
@@ -66,17 +68,55 @@ fun RegionDownloadScreen(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "Download India once — the map you see and the routing behind it. Both work fully offline, anywhere in the country.",
+            "Download $region once: the map, the routing and the address search. Everything then works " +
+                "with no signal, airplane mode or the phone on the dash's WiFi.",
             color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
         )
         Spacer(Modifier.height(16.dp))
 
+        if (manifest == null) {
+            StatusCard(
+                if (manifestError) "Couldn't load the list of offline regions. Check the connection and retry."
+                else "Loading offline regions…",
+                if (manifestError) Color(0xFFEF4444) else OnSurfaceDim,
+            )
+            if (manifestError) TextButton(onClick = { viewModel.loadManifest() }) { Text("Retry", color = GoldAccent) }
+            return@Column
+        }
+        val m = manifest!!
+
         // Live download status
         when (val s = downloadState) {
-            is DownloadState.Downloading -> { DownloadProgressCard(s); Spacer(Modifier.height(16.dp)) }
+            is DownloadState.Downloading -> {
+                DownloadProgressCard(s)
+                TextButton(onClick = { viewModel.cancel() }) { Text("Pause", color = OnSurface.copy(alpha = 0.6f)) }
+                Spacer(Modifier.height(8.dp))
+            }
             is DownloadState.Complete -> { StatusCard("${s.regionName} installed", Color(0xFF10B981)); Spacer(Modifier.height(16.dp)) }
             is DownloadState.Failed -> { StatusCard(s.message, Color(0xFFEF4444)); Spacer(Modifier.height(16.dp)) }
             else -> {}
+        }
+
+        val allInstalled = status.values.all { it.installed }
+        val anyUpdate = status.values.any { it.updateAvailable }
+        if (!allInstalled || anyUpdate) {
+            Button(
+                onClick = { viewModel.downloadAll() },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = Color.Black),
+            ) {
+                Text(
+                    if (anyUpdate && allInstalled) "Update $region" else "Download all $region · ${fmtSize(m.totalDownloadMb)}",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                (if (metered) "You're on mobile data — WiFi recommended. " else "") +
+                    "Uses ${fmtSize(m.totalInstalledMb)} on the phone. Interrupted downloads resume.",
+                color = if (metered) GoldAccent else OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(20.dp))
         }
 
         // Total installed
@@ -87,38 +127,54 @@ fun RegionDownloadScreen(
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(fmtSize(installedSizeMb) + " on device", color = Color(0xFF10B981), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("data ${m.version}", color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp)
             }
             Spacer(Modifier.height(16.dp))
         }
 
-        // India map (display)
         SectionLabel("Map (what you see)")
         AssetCard(
-            title = "India map",
-            subtitle = "~${fmtSize(viewModel.indiaMapSizeMb)} · shown on the dash everywhere",
-            installed = indiaMapInstalled,
-            updateAvailable = mapUpdateAvailable,
+            title = "$region map",
+            subtitle = "~${fmtSize(m.map.sizeMb)} · phone and dash map",
+            installed = status[RegionAsset.MAP]?.installed == true,
+            updateAvailable = status[RegionAsset.MAP]?.updateAvailable == true,
             busy = busy,
-            deleteTitle = "Delete India map?",
-            deleteBody = "Removes the ~2 GB base map. The dash map falls back to online tiles until you re-download.",
-            onDownload = { viewModel.downloadIndiaMap() },
-            onDelete = { viewModel.clearIndiaMap() },
+            deleteTitle = "Delete $region map?",
+            deleteBody = "The map falls back to online tiles until you download it again.",
+            onDownload = { viewModel.download(RegionAsset.MAP) },
+            onDelete = { viewModel.delete(RegionAsset.MAP) },
         )
         Spacer(Modifier.height(20.dp))
 
-        // India routing
         SectionLabel("Routing (how routes are found)")
         AssetCard(
-            title = "India routing",
-            subtitle = "~${fmtSize(viewModel.routingSizeMb)} · route anywhere in India offline",
-            installed = routingInstalled,
-            updateAvailable = routingUpdateAvailable,
+            title = "$region routing",
+            subtitle = "~${fmtSize(m.routing.sizeMb)} · motorcycle routes anywhere in $region",
+            installed = status[RegionAsset.ROUTING]?.installed == true,
+            updateAvailable = status[RegionAsset.ROUTING]?.updateAvailable == true,
             busy = busy,
-            deleteTitle = "Delete India routing?",
-            deleteBody = "Removes the ~4 GB routing data. Navigation falls back to online routing until you re-download.",
-            onDownload = { viewModel.downloadIndiaRouting() },
-            onDelete = { viewModel.clearRouting() },
+            deleteTitle = "Delete $region routing?",
+            deleteBody = "Navigation falls back to online routing until you download it again.",
+            onDownload = { viewModel.download(RegionAsset.ROUTING) },
+            onDelete = { viewModel.delete(RegionAsset.ROUTING) },
         )
+        m.search?.let { s ->
+            Spacer(Modifier.height(20.dp))
+            SectionLabel("Search (find addresses offline)")
+            AssetCard(
+                title = "$region addresses & places",
+                subtitle = "~${fmtSize(s.sizeMb)} download · ${fmtSize(s.installedMb)} on device · \"Street 1234, Town\"",
+                installed = status[RegionAsset.SEARCH]?.installed == true,
+                updateAvailable = status[RegionAsset.SEARCH]?.updateAvailable == true,
+                busy = busy,
+                deleteTitle = "Delete offline search?",
+                deleteBody = "Search will only work with an internet connection.",
+                onDownload = { viewModel.download(RegionAsset.SEARCH) },
+                onDelete = { viewModel.delete(RegionAsset.SEARCH) },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(m.attribution, color = OnSurface.copy(alpha = 0.3f), fontSize = 11.sp)
         Spacer(Modifier.height(24.dp))
     }
 }

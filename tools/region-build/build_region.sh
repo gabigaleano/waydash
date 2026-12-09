@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Builds the offline data for one region (default: Argentina) for Recon Dash:
+#   - valhalla_tiles.tar : Valhalla routing graph (tile_extract), built with Valhalla 3.5.1 —
+#                          the SAME version the original India extract was built with, which is
+#                          proven to load in the app's valhalla-mobile 0.5.1 .so.
+#   - <region>.pmtiles   : vector map in the OpenMapTiles schema (what VectorTileRasterizer and
+#                          style_dark.json expect), built with Planetiler.
+#   - <region>-search.sqlite(.gz) : offline address / place search index (build_search_index.py).
+#   - manifest.json      : what the app downloads (make_manifest.py). URLs are relative.
+#
+# Run inside WSL Ubuntu (needs docker, osmium-tool, curl, python3-venv):
+#   bash build_region.sh [geofabrik-path] [region-id] [region-name]
+#   e.g. bash build_region.sh south-america/argentina argentina Argentina
+# To rebuild one artifact, delete it from $WORK/out and re-run (existing ones are kept).
+#
+# Output: $WORK/out/  (and copied to $COPY_TO if set)
+set -euo pipefail
+
+GEOFABRIK_PATH="${1:-south-america/argentina}"
+REGION="${2:-argentina}"
+REGION_NAME="${3:-Argentina}"
+SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+PYVENV="${PYVENV:-/opt/osmvenv}"
+WORK="${WORK:-$HOME/recon-data/$REGION}"
+VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.5.1"
+PLANETILER_IMAGE="ghcr.io/onthegomap/planetiler:latest"
+JAVA_XMX="${JAVA_XMX:-8g}"
+
+mkdir -p "$WORK"/{valhalla,planetiler,out}
+cd "$WORK"
+log() { echo "[$(date +%H:%M:%S)] $*"; }
+
+# ── 1. OSM extract ───────────────────────────────────────────────────────────
+PBF="$WORK/$REGION-latest.osm.pbf"
+if [ ! -s "$PBF" ]; then
+  log "Downloading $GEOFABRIK_PATH from Geofabrik…"
+  curl -fL --retry 3 -o "$PBF.part" "https://download.geofabrik.de/$GEOFABRIK_PATH-latest.osm.pbf"
+  mv "$PBF.part" "$PBF"
+fi
+log "PBF: $(du -h "$PBF" | cut -f1)"
+OSM_DATE=$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$PBF" 2>/dev/null | cut -c1-10 || date +%F)
+VERSION="${OSM_DATE//-/}"
+log "Data version: $VERSION"
+
+# ── 2. Valhalla routing graph ────────────────────────────────────────────────
+if [ ! -s "$WORK/out/valhalla_tiles.tar" ]; then
+  log "Building Valhalla graph with $VALHALLA_IMAGE…"
+  cp -f "$PBF" "$WORK/valhalla/input.osm.pbf"
+  docker run --rm -v "$WORK/valhalla:/data" "$VALHALLA_IMAGE" bash -euc '
+    cd /data
+    rm -rf tiles && mkdir -p tiles
+    valhalla_build_config \
+      --mjolnir-tile-dir /data/tiles \
+      --mjolnir-tile-extract /data/valhalla_tiles.tar \
+      --mjolnir-admin /data/admins.sqlite \
+      --mjolnir-timezone /data/timezones.sqlite \
+      > /data/valhalla.json
+    echo "== timezones"; valhalla_build_timezones > /data/timezones.sqlite
+    echo "== admins";    valhalla_build_admins -c /data/valhalla.json /data/input.osm.pbf
+    echo "== tiles";     valhalla_build_tiles  -c /data/valhalla.json /data/input.osm.pbf
+    echo "== extract";   valhalla_build_extract -c /data/valhalla.json -v
+  '
+  mv "$WORK/valhalla/valhalla_tiles.tar" "$WORK/out/valhalla_tiles.tar"
+  rm -f "$WORK/valhalla/input.osm.pbf"
+fi
+log "Routing tar: $(du -h "$WORK/out/valhalla_tiles.tar" | cut -f1)"
+
+# ── 3. Vector map (OpenMapTiles schema) ──────────────────────────────────────
+if [ ! -s "$WORK/out/$REGION.pmtiles" ]; then
+  log "Building PMTiles with Planetiler ($PLANETILER_IMAGE)…"
+  # The Docker image ships its own JVM (latest Planetiler needs Java 25+).
+  # Layers the app never draws are dropped to save space (poi, housenumber, labels for
+  # aerodromes / peaks). building is kept (rasterizer draws it at z>=15).
+  cp -f "$PBF" "$WORK/planetiler/input.osm.pbf"
+  docker run --rm -e JAVA_TOOL_OPTIONS="-Xmx$JAVA_XMX" -v "$WORK/planetiler:/data" "$PLANETILER_IMAGE" \
+      --osm-path=/data/input.osm.pbf \
+      --output="/data/$REGION.pmtiles" \
+      --download \
+      --exclude-layers=poi,housenumber,aerodrome_label,mountain_peak \
+      --force
+  mv "$WORK/planetiler/$REGION.pmtiles" "$WORK/out/$REGION.pmtiles"
+  rm -f "$WORK/planetiler/input.osm.pbf"
+fi
+log "Map pmtiles: $(du -h "$WORK/out/$REGION.pmtiles" | cut -f1)"
+
+# ── 4. Offline search index ──────────────────────────────────────────────────
+if [ ! -s "$WORK/out/$REGION-search.sqlite.gz" ]; then
+  if [ ! -x "$PYVENV/bin/python" ]; then
+    log "Creating Python venv $PYVENV (osmium, shapely)…"
+    python3 -m venv "$PYVENV" && "$PYVENV/bin/pip" install -q osmium shapely
+  fi
+  log "Building search index…"
+  osmium tags-filter -O -o "$WORK/admin.osm.pbf" "$PBF" r/boundary=administrative
+  tr -d '\r' < "$SCRIPT_DIR/build_search_index.py" > "$WORK/build_search_index.py"
+  "$PYVENV/bin/python" "$WORK/build_search_index.py" "$PBF" "$WORK/admin.osm.pbf" \
+      "$WORK/out/$REGION-search.sqlite" "$REGION"
+  gzip -kf -6 "$WORK/out/$REGION-search.sqlite"
+fi
+log "Search index: $(du -h "$WORK/out/$REGION-search.sqlite.gz" | cut -f1) (gz)"
+
+# ── 5. Manifest + checksums ──────────────────────────────────────────────────
+tr -d '\r' < "$SCRIPT_DIR/make_manifest.py" > "$WORK/make_manifest.py"
+"$PYVENV/bin/python" "$WORK/make_manifest.py" "$WORK/out" "$REGION" "$REGION_NAME" "$VERSION" > /dev/null
+( cd "$WORK/out" && sha256sum valhalla_tiles.tar "$REGION.pmtiles" "$REGION-search.sqlite.gz" > SHA256SUMS && echo "$VERSION" > VERSION )
+log "Done. Output in $WORK/out:"
+ls -la "$WORK/out"
+
+if [ -n "${COPY_TO:-}" ]; then
+  mkdir -p "$COPY_TO"
+  # The raw .sqlite stays in WSL (the app downloads the .gz).
+  for f in valhalla_tiles.tar "$REGION.pmtiles" "$REGION-search.sqlite.gz" manifest.json SHA256SUMS VERSION; do
+    cp -f "$WORK/out/$f" "$COPY_TO/"
+  done
+  log "Copied to $COPY_TO"
+fi

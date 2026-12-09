@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.platform.LocalContext
+import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.util.LocationHelper
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.data.presetName
@@ -39,6 +43,7 @@ import com.recon.dash.ui.theme.*
 fun SearchScreen(
     onResultTap: (SearchResult) -> Unit,
     onBack: () -> Unit,
+    onPickOnMap: (saveSlot: FavoriteSlot?) -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -49,6 +54,8 @@ fun SearchScreen(
     val saveSlot = viewModel.saveToSlot
 
     val focusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+    val here = remember { LocationHelper.getLastKnown(context)?.let { GeoPoint(it.lat, it.lng) } }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -112,7 +119,7 @@ fun SearchScreen(
         // Empty query → show recent searches. Otherwise show live results.
         val showRecents = query.isBlank() && recents.isNotEmpty()
 
-        if (results.isEmpty() && query.isNotBlank() && !isLoading) {
+        if (results.isEmpty() && query.trim().length >= 2 && !isLoading) {
             Box(
                 modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                 contentAlignment = Alignment.Center,
@@ -137,6 +144,10 @@ fun SearchScreen(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
+            // Always available: for when the address isn't known, pick the spot on the map.
+            item(key = "pick-on-map") {
+                PickOnMapRow(onClick = { onPickOnMap(saveSlot) })
+            }
             itemsIndexed(displayList, key = { index, it -> "$index-${it.location.lat},${it.location.lng}" }) { index, result ->
                 AnimatedVisibility(
                     visible = true,
@@ -149,6 +160,7 @@ fun SearchScreen(
                         result = result,
                         saveMode = saveSlot != null,
                         recent = showRecents,
+                        distance = here?.let { formatDistance(GeoPoint.distMeters(it, result.location)) },
                         onClick = {
                             if (saveSlot != null) {
                                 viewModel.saveAsFavorite(result, saveSlot, slotLabel(saveSlot))
@@ -210,7 +222,26 @@ private fun SearchField(
 }
 
 @Composable
-private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean = false, onClick: () -> Unit) {
+private fun PickOnMapRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Map, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Choose on map", color = OnSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("Move the map to set the point", color = OnSurfaceDim, fontSize = 13.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean = false, distance: String? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -233,9 +264,10 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             )
-            if (result.address.isNotBlank()) {
+            val sub = listOfNotNull(distance, result.address.ifBlank { null }).joinToString(" · ")
+            if (sub.isNotBlank()) {
                 Text(
-                    text = result.address,
+                    text = sub,
                     color = OnSurfaceDim,
                     fontSize = 13.sp,
                     maxLines = 1,
@@ -254,3 +286,10 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
 }
 
 private fun slotLabel(slot: FavoriteSlot): String = slot.presetName()
+
+/** "350 m", "1.3 km", "24 km" — straight-line distance from the rider. */
+private fun formatDistance(m: Double): String = when {
+    m < 1000 -> "${(Math.round(m / 10) * 10)} m"
+    m < 10_000 -> String.format(java.util.Locale.US, "%.1f km", m / 1000)
+    else -> "${Math.round(m / 1000)} km"
+}
