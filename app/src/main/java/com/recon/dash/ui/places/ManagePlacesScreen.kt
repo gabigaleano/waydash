@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.CUSTOM_SLOTS
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.data.isOther
 import com.recon.dash.data.PlaceIcons
 import com.recon.dash.data.defaultIconKey
 import com.recon.dash.data.presetName
@@ -82,7 +83,8 @@ fun ManagePlacesScreen(
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(DarkSurface).padding(vertical = 4.dp),
         ) {
-            for (slot in CUSTOM_SLOTS) {
+            val firstFreeOther = com.recon.dash.data.OTHER_SLOTS.firstOrNull { it !in places }
+            for (slot in CUSTOM_SLOTS.filter { !it.isOther || it in places || it == firstFreeOther }) {
                 PlaceRow(slot, places, { onSetPlace(it, false) }, viewModel::clear) { editing = it }
             }
         }
@@ -97,8 +99,8 @@ fun ManagePlacesScreen(
                 place = place,
                 places = places,
                 onDismiss = { editing = null },
-                onSave = { name, icon, type ->
-                    viewModel.update(slot, name, icon, type)
+                onSave = { edit ->
+                    viewModel.update(slot, edit)
                     editing = null
                 },
                 onChangeLocation = { editing = null; onSetPlace(slot, true) },
@@ -136,8 +138,9 @@ private fun PlaceRow(
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = place?.name ?: slot.presetName(), color = OnSurface, fontSize = 15.sp)
+            if (place != null) Text(place.typeName, color = GoldAccent.copy(alpha = 0.7f), fontSize = 12.sp)
             Text(
-                text = place?.address?.ifBlank { "Tap to set" } ?: "Tap to set",
+                text = place?.address?.let { com.recon.dash.search.AreaFormat.forList(it) }?.ifBlank { "Tap to set" } ?: "Tap to set",
                 color = OnSurface.copy(alpha = 0.45f),
                 fontSize = 13.sp,
                 maxLines = 1,

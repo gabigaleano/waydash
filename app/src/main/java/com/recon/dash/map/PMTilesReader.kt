@@ -128,6 +128,13 @@ class PMTilesReader(private val file: File) {
         } else entry
     }
 
+    /**
+     * The spec's findTile: exact id match, else the last entry before [tileId] if it is a leaf
+     * pointer (runLength 0) or a run that covers [tileId]. The old version returned the first leaf
+     * pointer it probed below [tileId] even when a later leaf was the right one, so on archives
+     * with leaf directories (the Argentina map) nearly every lookup failed and the dash silently
+     * fell back to online OSM raster tiles.
+     */
     private fun findInEntries(entries: List<TileEntry>, tileId: Long): TileEntry? {
         var lo = 0
         var hi = entries.size - 1
@@ -135,14 +142,14 @@ class PMTilesReader(private val file: File) {
             val mid = (lo + hi) ushr 1
             val e = entries[mid]
             when {
+                tileId > e.tileId -> lo = mid + 1
                 tileId < e.tileId -> hi = mid - 1
-                e.runLength != 0L && tileId >= e.tileId + e.runLength -> lo = mid + 1
                 else -> return e
             }
         }
         if (hi >= 0) {
             val e = entries[hi]
-            if (e.runLength == 0L) return e
+            if (e.runLength == 0L || tileId - e.tileId < e.runLength) return e
         }
         return null
     }

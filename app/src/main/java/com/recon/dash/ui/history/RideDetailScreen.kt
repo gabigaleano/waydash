@@ -26,7 +26,7 @@ fun RideDetailScreen(
     viewModel: RideDetailViewModel = hiltViewModel(),
 ) {
     val ride by viewModel.ride.collectAsStateWithLifecycle()
-    val startName by viewModel.startName.collectAsStateWithLifecycle()
+    val ends by viewModel.ends.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -77,7 +77,11 @@ fun RideDetailScreen(
             fontSize = 13.sp,
         )
         Spacer(Modifier.height(12.dp))
-        RouteEnds(from = startName, to = r.destinationName.ifBlank { null }, fontSize = 17)
+        RouteEnds(
+            from = ends.first?.name, fromDetail = ends.first?.full,
+            to = ends.second?.name ?: r.destinationName.ifBlank { null }, toDetail = ends.second?.full,
+            fontSize = 17,
+        )
 
         Spacer(Modifier.height(24.dp))
 

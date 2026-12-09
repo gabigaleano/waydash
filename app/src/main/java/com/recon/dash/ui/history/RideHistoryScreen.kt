@@ -42,7 +42,7 @@ fun RideHistoryScreen(
 ) {
     val rides by viewModel.rides.collectAsStateWithLifecycle()
     val totalKm by viewModel.totalKm.collectAsStateWithLifecycle()
-    val startNames by viewModel.startNames.collectAsStateWithLifecycle()
+    val ends by viewModel.ends.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -108,7 +108,7 @@ fun RideHistoryScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(rides, key = { it.id }) { ride ->
-                    RideCard(ride, startNames[ride.id], onClick = { onRideTap(ride.id) })
+                    RideCard(ride, ends[ride.id], onClick = { onRideTap(ride.id) })
                 }
             }
         }
@@ -124,7 +124,7 @@ private fun StatBlock(value: String, label: String) {
 }
 
 @Composable
-private fun RideCard(ride: RideRecord, startName: String?, onClick: () -> Unit) {
+private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onClick: () -> Unit) {
     val dateFormat = remember { SimpleDateFormat("EEE dd MMM · HH:mm", Locale.getDefault()) }
 
     Column(
@@ -141,7 +141,10 @@ private fun RideCard(ride: RideRecord, startName: String?, onClick: () -> Unit) 
             fontSize = 12.sp,
         )
         Spacer(Modifier.height(10.dp))
-        RouteEnds(from = startName, to = ride.destinationName.ifBlank { null })
+        RouteEnds(
+            from = ends?.first?.cardLine(),
+            to = ends?.second?.cardLine() ?: ride.destinationName.ifBlank { null },
+        )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
@@ -154,7 +157,8 @@ private fun RideCard(ride: RideRecord, startName: String?, onClick: () -> Unit) 
 
 /** "From → To" as two stacked lines joined by a dotted rail, each wrapping up to two lines. */
 @Composable
-internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14) {
+internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
+                       fromDetail: String? = null, toDetail: String? = null) {
     Row(modifier = Modifier.height(IntrinsicSize.Min)) {
         Column(
             modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = 5.dp),
@@ -166,23 +170,29 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14) {
         }
         Spacer(Modifier.width(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = from ?: "Start unknown",
-                color = OnSurface.copy(alpha = if (from != null) 0.75f else 0.35f),
-                fontSize = fontSize.sp,
-                lineHeight = (fontSize + 4).sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = to ?: "Free ride (no destination)",
-                color = OnSurface,
-                fontSize = fontSize.sp,
-                lineHeight = (fontSize + 4).sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column {
+                Text(
+                    text = from ?: "Start unknown",
+                    color = OnSurface.copy(alpha = if (from != null) 0.75f else 0.35f),
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize + 4).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                fromDetail?.let { Text(it, color = OnSurface.copy(alpha = 0.4f), fontSize = (fontSize - 3).sp) }
+            }
+            Column {
+                Text(
+                    text = to ?: "Free ride (no destination)",
+                    color = OnSurface,
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize + 4).sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                toDetail?.let { Text(it, color = OnSurface.copy(alpha = 0.4f), fontSize = (fontSize - 3).sp) }
+            }
         }
     }
 }

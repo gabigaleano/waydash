@@ -29,11 +29,12 @@ class FavoriteRepository @Inject constructor(
             FavoritePlace(
                 slot = slot,
                 name = existing?.name ?: result.name,
-                label = slot.presetName(),
+                label = existing?.label ?: slot.presetName(),
                 lat = result.location.lat,
                 lng = result.location.lng,
                 address = result.address,
                 icon = existing?.icon ?: "",
+                color = existing?.color ?: 0,
             )
         )
     }

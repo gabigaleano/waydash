@@ -264,7 +264,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             )
-            val sub = listOfNotNull(distance, result.address.ifBlank { null }).joinToString(" · ")
+            val sub = listOfNotNull(distance, com.recon.dash.search.AreaFormat.forList(result.address).ifBlank { null }).joinToString(" · ")
             if (sub.isNotBlank()) {
                 Text(
                     text = sub,

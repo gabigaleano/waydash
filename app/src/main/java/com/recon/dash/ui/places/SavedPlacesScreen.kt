@@ -81,14 +81,14 @@ fun SavedPlacesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            val filledSlots = ALL_PLACE_TYPES.filter { places.containsKey(it) }
+            val filledSlots = FavoriteSlot.entries.filter { places.containsKey(it) }
             items(filledSlots, key = { it.name }) { slot ->
                 val place = places[slot]!!
                 PlaceTile(
                     label = place.name,
-                    subtitle = slot.presetName(),
+                    subtitle = place.typeName,
                     icon = com.recon.dash.data.PlaceIcons.forPlace(place),
-                    color = slotColor(slot),
+                    color = placeColor(place),
                     onClick = { onPlaceTap(place) },
                     onEdit = { editing = slot },
                 )
@@ -108,8 +108,8 @@ fun SavedPlacesScreen(
                 place = place,
                 places = places,
                 onDismiss = { editing = null },
-                onSave = { name, icon, type ->
-                    viewModel.update(slot, name, icon, type)
+                onSave = { edit ->
+                    viewModel.update(slot, edit)
                     editing = null
                 },
                 onChangeLocation = { editing = null; onSetPlace(slot, true) },
@@ -225,13 +225,3 @@ private fun AddPlaceTile(onClick: () -> Unit) {
     }
 }
 
-private fun slotColor(slot: FavoriteSlot): Color = when (slot) {
-    FavoriteSlot.HOME -> TileBlue
-    FavoriteSlot.OFFICE -> Color(0xFF8E8E93)
-    FavoriteSlot.GYM -> TileOrange
-    FavoriteSlot.FRIEND_1 -> TilePink
-    FavoriteSlot.FRIEND_2 -> TileTeal
-    FavoriteSlot.FUEL -> Color(0xFF5E5CE6)
-    FavoriteSlot.FOOD -> TileGreen
-    else -> TileBlue
-}
