@@ -48,4 +48,16 @@ class OfflineSearchParseTest {
         assertEquals(300, q.number)
         assertEquals(listOf("25", "de", "mayo"), q.nameTokens)
     }
+
+    @Test
+    fun streetNameMatchQuality() {
+        val full = OfflineSearch.parse("gobernador ugarte 3476").nameTokens
+        assertEquals(0, OfflineSearch.nameMatch("Gobernador Ugarte", full))
+        assertEquals(1, OfflineSearch.nameMatch("Gobernador Marcelino Ugarte", full))
+        val short = OfflineSearch.parse("ugarte 3476").nameTokens
+        assertEquals(1, OfflineSearch.nameMatch("Manuel Ugarte", short))
+        assertEquals(2, OfflineSearch.nameMatch("Ugarteche", short))
+        // Street-type words don't count against an exact match.
+        assertEquals(0, OfflineSearch.nameMatch("Avenida Hipólito Yrigoyen", OfflineSearch.parse("hipolito yrigoyen 4200").nameTokens))
+    }
 }

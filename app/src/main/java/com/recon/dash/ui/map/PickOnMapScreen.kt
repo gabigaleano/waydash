@@ -90,6 +90,8 @@ class PickOnMapViewModel @Inject constructor(
     val saveToSlot: FavoriteSlot? = savedStateHandle.get<String>("saveSlot")
         ?.let { runCatching { FavoriteSlot.valueOf(it) }.getOrNull() }
 
+    private val relocate: Boolean = savedStateHandle.get<Boolean>("relocate") ?: false
+
     val lookup = PlaceLookup(viewModelScope)
 
     /** Save to the favorite slot (save mode) or record as a recent search; returns the place. */
@@ -102,12 +104,7 @@ class PickOnMapViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            favoriteRepo.save(
-                FavoritePlace(
-                    slot = slot, name = place.name, label = slot.presetName(),
-                    lat = place.location.lat, lng = place.location.lng, address = place.address,
-                )
-            )
+            favoriteRepo.saveLocation(slot, place, relocate)
             onDone(place)
         }
     }

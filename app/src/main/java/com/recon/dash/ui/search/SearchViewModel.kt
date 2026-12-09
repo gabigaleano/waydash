@@ -45,19 +45,11 @@ class SearchViewModel @Inject constructor(
         _recents.value = recentStore.get()
     }
 
-    fun saveAsFavorite(result: SearchResult, slot: FavoriteSlot, label: String) {
-        viewModelScope.launch {
-            favoriteRepo.save(
-                FavoritePlace(
-                    slot = slot,
-                    name = result.name,
-                    label = label,
-                    lat = result.location.lat,
-                    lng = result.location.lng,
-                    address = result.address,
-                )
-            )
-        }
+    /** "Change location" of an existing place: keep its name and icon, only move it. */
+    val relocate: Boolean = savedStateHandle.get<Boolean>("relocate") ?: false
+
+    fun saveAsFavorite(result: SearchResult, slot: FavoriteSlot) {
+        viewModelScope.launch { favoriteRepo.saveLocation(slot, result, relocate) }
     }
 
     private val _query = MutableStateFlow("")

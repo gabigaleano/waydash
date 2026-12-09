@@ -26,6 +26,7 @@ fun RideDetailScreen(
     viewModel: RideDetailViewModel = hiltViewModel(),
 ) {
     val ride by viewModel.ride.collectAsStateWithLifecycle()
+    val startName by viewModel.startName.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -68,20 +69,15 @@ fun RideDetailScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Destination + date
+        // Date, then where from → where to
+        val dateFormat = SimpleDateFormat("EEEE dd MMM yyyy · HH:mm", Locale.getDefault())
         Text(
-            text = r.destinationName.ifBlank { "Ride" },
-            color = OnSurface,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(4.dp))
-        val dateFormat = SimpleDateFormat("EEEE, dd MMM yyyy 'at' HH:mm", Locale.getDefault())
-        Text(
-            text = dateFormat.format(Date(r.startTime)),
+            text = dateFormat.format(Date(r.startTime)).replaceFirstChar { it.uppercase() },
             color = OnSurfaceDim,
             fontSize = 13.sp,
         )
+        Spacer(Modifier.height(12.dp))
+        RouteEnds(from = startName, to = r.destinationName.ifBlank { null }, fontSize = 17)
 
         Spacer(Modifier.height(24.dp))
 

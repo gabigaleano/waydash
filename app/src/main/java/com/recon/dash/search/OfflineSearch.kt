@@ -111,7 +111,8 @@ object OfflineSearch {
         db = null
     }
 
-    private fun open(): SQLiteDatabase? = synchronized(lock) {
+    /** The shared read-only connection (also used by [com.recon.dash.speed.SpeedLimits]). */
+    internal fun open(): SQLiteDatabase? = synchronized(lock) {
         db?.let { if (it.isOpen) return it }
         if (!isAvailable) return null
         return runCatching {
@@ -212,7 +213,13 @@ object OfflineSearch {
             if (q.nameTokens.isEmpty()) return@withContext emptyList()
             val t0 = System.currentTimeMillis()
             runCatching { searchIn(d, q, biasLat, biasLng, limit) }
-                .onSuccess { DebugLog.i(TAG) { "'$query' -> ${it.size} results in ${System.currentTimeMillis() - t0} ms" } }
+                .onSuccess { r ->
+                    DebugLog.i(TAG) {
+                        "'$query' -> ${r.size} results in ${System.currentTimeMillis() - t0} ms " +
+                            "bias=${biasLat?.let { "%.4f,%.4f".format(java.util.Locale.ROOT, it, biasLng) } ?: "none"} " +
+                            "top=${r.take(3).joinToString(" | ") { "${it.name} (${it.address.substringBefore(',')})" }}"
+                    }
+                }
                 .getOrElse { e -> DebugLog.e(TAG, { "search failed: ${e.message}" }, e); emptyList() }
         }
 
@@ -346,7 +353,7 @@ object OfflineSearch {
                 else -> 1
             }
             val shownNumber = pos?.number ?: num
-            ranked += Ranked(tier, 0, dist(lat, lon), SearchResult(
+            ranked += Ranked(tier, nameMatch(g.name, q.nameTokens), dist(lat, lon), SearchResult(
                 name = if (shownNumber != null) "${g.name} $shownNumber" else g.name,
                 address = listOfNotNull(label(locId), label(g.adminId)).joinToString(", "),
                 location = GeoPoint(lat, lon),
@@ -365,6 +372,19 @@ object OfflineSearch {
             .distinctBy { Triple(it.result.name, it.result.address, cellKey(it.result.location)) }
             .take(limit)
             .map { it.result }
+    }
+
+    /**
+     * How well a street name matches what was typed: 0 = the whole name ("gobernador ugarte" →
+     * Gobernador Ugarte), 1 = every typed word is a whole word of it ("ugarte" → Manuel Ugarte),
+     * 2 = only as a prefix ("ugarte" → Ugarteche). Ranks before distance, so typing the full street
+     * name and number finds that street even when another one with the same number is nearer.
+     */
+    internal fun nameMatch(streetName: String, tokens: List<String>): Int {
+        val canon = canonicalStreet(streetName)
+        if (canon == tokens.joinToString(" ")) return 0
+        val words = canon.split(' ').toSet()
+        return if (tokens.all { it in words }) 1 else 2
     }
 
     private fun cellKey(p: GeoPoint) = Math.round(p.lat * 500) to Math.round(p.lng * 500)   // ~200 m
@@ -453,8 +473,10 @@ object OfflineSearch {
             arrayOf(num.toString())).use { c ->
             if (c.moveToFirst()) return NumberHit(num, c.getLong(1) / E6, c.getLong(2) / E6, true)
         }
+        // [num] is inlined, not bound: rawQuery binds arguments as TEXT, and min()/max() have no
+        // column affinity, so "min(n1, n2) <= '3476'" compared INTEGER < TEXT and never matched.
         d.rawQuery("SELECT n1, n2, lat1, lon1, lat2, lon2 FROM interp WHERE street_id IN ($inList) " +
-            "AND min(n1, n2) <= ? AND max(n1, n2) >= ? LIMIT 1", arrayOf(num.toString(), num.toString())).use { c ->
+            "AND min(n1, n2) <= $num AND max(n1, n2) >= $num LIMIT 1", null).use { c ->
             if (c.moveToFirst()) {
                 val n1 = c.getInt(0); val n2 = c.getInt(1)
                 val f = (num - n1).toDouble() / (n2 - n1)
@@ -463,8 +485,8 @@ object OfflineSearch {
                 return NumberHit(num, lat, lon, true)
             }
         }
-        d.rawQuery("SELECT number, lat, lon FROM addr WHERE street_id IN ($inList) ORDER BY abs(number - ?) LIMIT 1",
-            arrayOf(num.toString())).use { c ->
+        d.rawQuery("SELECT number, lat, lon FROM addr WHERE street_id IN ($inList) ORDER BY abs(number - $num) LIMIT 1",
+            null).use { c ->
             if (c.moveToFirst() && abs(c.getInt(0) - num) <= 100) {
                 return NumberHit(c.getInt(0), c.getLong(1) / E6, c.getLong(2) / E6, false)
             }

@@ -101,9 +101,10 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(
-            route = "${Routes.SEARCH}?saveSlot={saveSlot}",
+            route = "${Routes.SEARCH}?saveSlot={saveSlot}&relocate={relocate}",
             arguments = listOf(
                 navArgument("saveSlot") { type = NavType.StringType; defaultValue = "" },
+                navArgument("relocate") { type = NavType.BoolType; defaultValue = false },
             ),
         ) {
             SearchScreen(
@@ -115,20 +116,23 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                     }
                 },
                 onBack = { navController.popBackStack() },
-                onPickOnMap = { slot -> navController.navigate("${Routes.PICK_ON_MAP}?saveSlot=${slot?.name ?: ""}") },
+                onPickOnMap = { slot, relocate ->
+                    navController.navigate("${Routes.PICK_ON_MAP}?saveSlot=${slot?.name ?: ""}&relocate=$relocate")
+                },
             )
         }
         composable(
-            route = "${Routes.PICK_ON_MAP}?saveSlot={saveSlot}",
+            route = "${Routes.PICK_ON_MAP}?saveSlot={saveSlot}&relocate={relocate}",
             arguments = listOf(
                 navArgument("saveSlot") { type = NavType.StringType; defaultValue = "" },
+                navArgument("relocate") { type = NavType.BoolType; defaultValue = false },
             ),
         ) {
             com.recon.dash.ui.map.PickOnMapScreen(
                 onPicked = { place, saved ->
                     if (saved) {
                         // Favorite saved: close the map AND the search screen that opened it.
-                        navController.popBackStack("${Routes.SEARCH}?saveSlot={saveSlot}", inclusive = true)
+                        navController.popBackStack("${Routes.SEARCH}?saveSlot={saveSlot}&relocate={relocate}", inclusive = true)
                     } else {
                         navController.navigate(routePreviewPath(place.name, place.location.lat, place.location.lng)) {
                             popUpTo(Routes.HOME)
@@ -211,8 +215,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         composable(Routes.MANAGE_PLACES) {
             ManagePlacesScreen(
                 onBack = { navController.popBackStack() },
-                onSetPlace = { slot ->
-                    navController.navigate("${Routes.SEARCH}?saveSlot=${slot.name}")
+                onSetPlace = { slot, relocate ->
+                    navController.navigate("${Routes.SEARCH}?saveSlot=${slot.name}&relocate=$relocate")
                 },
             )
         }
@@ -228,8 +232,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onPlaceTap = { place ->
                     navController.navigate(routePreviewPath(place.name, place.lat, place.lng))
                 },
-                onAddTap = { slot ->
-                    navController.navigate("${Routes.SEARCH}?saveSlot=${slot.name}")
+                onSetPlace = { slot, relocate ->
+                    navController.navigate("${Routes.SEARCH}?saveSlot=${slot.name}&relocate=$relocate")
                 },
             )
         }

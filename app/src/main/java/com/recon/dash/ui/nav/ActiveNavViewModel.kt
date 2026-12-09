@@ -49,6 +49,12 @@ data class NavDisplayState(
     /** Off-route confirmed and a new route is being computed — the card shows "Rerouting…". */
     val rerouting: Boolean = false,
     val speedAlertActive: Boolean = false,
+    /** Posted limit for the stretch the rider is on (offline OSM data), null when unknown. */
+    val speedLimit: com.recon.dash.speed.SpeedLimit? = null,
+    /** Current GPS speed in km/h, null while not moving / no fix. */
+    val currentSpeedKmh: Int? = null,
+    /** Riding above [speedLimit] (with a small tolerance). */
+    val overSpeedLimit: Boolean = false,
     /**
      * True when the OS Battery Saver is ON. On Samsung One UI, Battery Saver throttles screen-off
      * GPS delivery to ~20s network-only batches (verified 2026-08-02) — devastating for nav — and
@@ -73,6 +79,8 @@ class ActiveNavViewModel @Inject constructor(
     companion object {
         private const val TAG = "ActiveNavVM"
         private const val MIN_REROUTE_INTERVAL_MS = 6_000L
+        /** km/h above the posted limit before the speed turns red (GPS speed noise). */
+        private const val SPEED_LIMIT_TOLERANCE_KMH = 3f
         private const val REROUTE_ACCURACY_GATE_M = 50f
         private const val MIN_HEADING_SPEED_MPS = 2f  // ~7 km/h; below this GPS bearing is noise
         // If a real GPS fix arrived within this window, ignore NETWORK-provider fixes entirely.
@@ -190,6 +198,17 @@ class ActiveNavViewModel @Inject constructor(
         }
     }
 
+    @Volatile private var speedProfile: com.recon.dash.speed.SpeedLimitProfile? = null
+
+    /** Match the new route against the offline speed-limit data (off the nav path, ~100s of ms). */
+    private fun loadSpeedLimits(r: com.recon.dash.dash.nav.Route) {
+        speedProfile = null
+        viewModelScope.launch {
+            val p = com.recon.dash.speed.SpeedLimits.profileFor(r)
+            if (route?.routeId == r.routeId) speedProfile = p
+        }
+    }
+
     private suspend fun computeRoute(from: GeoPoint, isReroute: Boolean = false, heading: Float? = null) {
         val to = GeoPoint(destLat, destLng)
         // Track which engine actually produced the route (was a static "valhalla/osrm" string that
@@ -207,6 +226,7 @@ class ActiveNavViewModel @Inject constructor(
             is RouterResult.Success -> {
                 route = result.route
                 _routeGeometry.value = result.route.geometry
+                loadSpeedLimits(result.route)
                 voiceManager = VoiceManager.get(context)
                 voiceManager?.resetTrip()
                 // Reroute swaps the route (and resets the progress cursor) WITHOUT re-emitting the
@@ -394,6 +414,13 @@ class ActiveNavViewModel @Inject constructor(
         val threshold = dashConfig.speedAlertKmh
         val speedKmh = speed * 3.6f
         val alertActive = threshold > 0 && speedKmh > threshold
+        // Posted limit by distance along the route (unknown while off it — the old route's limit
+        // would be for a different street).
+        val limit = route?.let { r ->
+            val profile = speedProfile?.takeIf { it.routeId == r.routeId }
+            if (profile == null || progress.offRoute || progress.offRouteSuspect) null
+            else profile.at(r.totalMeters - progress.remainingMeters)
+        }
 
         _navState.value = NavDisplayState(
             etaText = formatEta(progress.etaSeconds),
@@ -407,6 +434,9 @@ class ActiveNavViewModel @Inject constructor(
             rerouting = progress.offRoute || rerouteInFlight,
             speedAlertActive = alertActive,
             batterySaverOn = isBatterySaverOn(),
+            speedLimit = limit,
+            currentSpeedKmh = if (speedKmh >= 3f) Math.round(speedKmh) else null,
+            overSpeedLimit = limit != null && speedKmh > limit.kmh + SPEED_LIMIT_TOLERANCE_KMH,
         )
 
         // Stay quiet about the OLD route's turns while the rider is off it (suspected or

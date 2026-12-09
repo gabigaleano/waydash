@@ -22,9 +22,14 @@ class RideDetailViewModel @Inject constructor(
     private val _ride = MutableStateFlow<RideRecord?>(null)
     val ride = _ride.asStateFlow()
 
+    private val _startName = MutableStateFlow<String?>(null)
+    val startName = _startName.asStateFlow()
+
     init {
         viewModelScope.launch {
-            _ride.value = dao.getById(rideId)
+            val r = dao.getById(rideId)
+            _ride.value = r
+            if (r != null) _startName.value = RidePlaces.nameFor(r.startLat, r.startLng)
         }
     }
 

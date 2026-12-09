@@ -203,6 +203,21 @@ fun ActiveNavScreen(
             }
         }
 
+        // Bottom-left, above End Navigation: posted speed limit + current speed.
+        if (!navState.arrived && (navState.speedLimit != null || navState.currentSpeedKmh != null)) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, bottom = 92.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                navState.speedLimit?.let { SpeedLimitSign(it) }
+                navState.currentSpeedKmh?.let { CurrentSpeed(it, navState.overSpeedLimit) }
+            }
+        }
+
         // Bottom: on arrival this dismisses the summary; while navigating it ends the trip.
         // Green "Done" on arrival (positive completion), red "End Navigation" mid-trip.
         Button(
@@ -224,6 +239,50 @@ fun ActiveNavScreen(
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
         }
+    }
+}
+
+/** Round "maximum speed" sign (white, red ring). Estimated limits (no OSM tag, legal default for
+ *  the road class) get a lighter ring and an "est." caption. */
+@Composable
+private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (limit.estimated) Color(0xFFE57373) else Color(0xFFD32F2F))
+                .padding(6.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = limit.kmh.toString(),
+                color = Color.Black,
+                fontSize = if (limit.kmh >= 100) 21.sp else 24.sp,
+                fontWeight = FontWeight.Black,
+            )
+        }
+        if (limit.estimated) {
+            Text("est.", color = OnSurface.copy(alpha = 0.7f), fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(DarkSurface.copy(alpha = 0.85f))
+                    .padding(horizontal = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun CurrentSpeed(kmh: Int, over: Boolean) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (over) Color(0xFF5A1414).copy(alpha = 0.95f) else DarkSurface.copy(alpha = 0.92f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(kmh.toString(), color = if (over) Color(0xFFFF453A) else OnSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("km/h", color = OnSurface.copy(alpha = 0.6f), fontSize = 11.sp)
     }
 }
 

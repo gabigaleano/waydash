@@ -3,18 +3,21 @@
 Adds the speed-limit table to a region's search index (read by
 app/src/main/java/com/recon/dash/speed/SpeedLimits.kt — keep both in sync):
 
-  speed_seg(cell INT, lat1 INT, lon1 INT, lat2 INT, lon2 INT, fwd INT, bwd INT, flags INT)
-        one row per simplified road segment per grid cell it touches; lat/lon INT microdegrees.
-        fwd / bwd = km/h travelling lat1→lat2 / lat2→lat1 (0 = unknown / no entry).
-        flags bit 0 = estimated (no maxspeed tag: legal default for the road class, Ley 24.449).
+  speed_seg(cell, lat1, lon1, dlat, dlon, fwd, bwd, flags)  WITHOUT ROWID, PK = first 5 columns
+        one row per simplified road segment per grid cell it touches; lat1/lon1 INT microdegrees,
+        end point = (lat1 + dlat, lon1 + dlon). fwd / bwd = km/h travelling start→end / end→start
+        (0 = unknown / no entry). flags bit 0 = estimated (no maxspeed tag: Ley 24.449 default).
+  speed_urban(cell)  cells inside a settlement: a route stretch here that matches no segment is a
+        minor street (residential / unclassified / service) → 40 km/h estimated, without storing
+        the ~1.3 M untagged street segments that would all just say 40.
   cell = (floor(lat / 0.01) + 20000) * 100000 + (floor(lon / 0.01) + 20000)  (~1 km grid)
-  meta('speed_version', '1')
+  meta('speed_version', '2')
 
 Which roads:
   - every road with a maxspeed tag (maxspeed, maxspeed:forward/backward, AR:urban/rural/…);
-  - untagged motorway/trunk/primary/secondary (+ tertiary/residential/unclassified when urban)
-    with an estimated legal limit. Untagged rural minor roads get nothing (110 on a dirt road
-    would be misleading).
+  - untagged motorway/trunk/primary/secondary (+ tertiary when urban) with an estimated legal
+    limit. Untagged minor streets are covered by speed_urban; untagged rural minor roads get
+    nothing (110 on a dirt road would be misleading).
 
 Urban vs rural (for the estimates) = within a radius of a settlement node (city 6 km, town 3 km,
 village / suburb 1.5 km, neighbourhood 0.8 km).
@@ -32,7 +35,7 @@ from collections import defaultdict
 import osmium
 from shapely.geometry import LineString
 
-SPEED_VERSION = "1"
+SPEED_VERSION = "2"
 E6 = 1_000_000
 CELL = 0.01
 SIMPLIFY_DEG = 0.00004   # ~4 m: drops collinear nodes, keeps curves
@@ -43,8 +46,7 @@ ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified"
 # Ley 24.449 art. 51 (motorcycles = cars). (urban, rural); None = don't guess.
 DEFAULTS = {
     "motorway": (130, 130), "trunk": (60, 110), "primary": (60, 110), "secondary": (60, 110),
-    "tertiary": (60, None), "unclassified": (40, None), "residential": (40, None),
-    "living_street": (20, 20),
+    "tertiary": (60, None),
 }
 IMPLICIT = {"ar:urban": 40, "ar:rural": 110, "ar:motorway": 130, "ar:trunk": 120,
             "ar:living_street": 20, "ar:zone30": 30, "ar:zone20": 20}
@@ -153,9 +155,10 @@ class Roads(osmium.SimpleHandler):
             for s in range(1, steps + 1):
                 f = s / (steps + 1)
                 cells.add((math.floor((la1 + (la2 - la1) * f) / CELL), math.floor((lo1 + (lo2 - lo1) * f) / CELL)))
+            a_la, a_lo = round(la1 * E6), round(lo1 * E6)
+            d_la, d_lo = round(la2 * E6) - a_la, round(lo2 * E6) - a_lo
             for cy, cx in cells:
-                self.rows.append(((cy + 20000) * 100000 + (cx + 20000),
-                                  round(la1 * E6), round(lo1 * E6), round(la2 * E6), round(lo2 * E6),
+                self.rows.append(((cy + 20000) * 100000 + (cx + 20000), a_la, a_lo, d_la, d_lo,
                                   fwd or 0, bwd or 0, estimated))
 
 
@@ -167,14 +170,28 @@ def main(pbf, out):
     r = Roads(urban)
     r.apply_file(pbf, locations=True, idx="flex_mem")
     print(f"speed: settlements={len(s.pts)} ways={r.ways} segments={len(r.rows)} ({time.time()-t0:.0f}s)")
+    # Urban cells: cells whose centre is within a settlement radius (+0.5 km).
+    urban_cells = set()
+    for la, lo, rad in s.pts:
+        k = max(math.cos(math.radians(la)), 0.2)
+        span = rad / 111.0 + CELL
+        for cy in range(math.floor((la - span) / CELL), math.floor((la + span) / CELL) + 1):
+            for cx in range(math.floor((lo - span / k) / CELL), math.floor((lo + span / k) / CELL) + 1):
+                clat, clon = (cy + 0.5) * CELL, (cx + 0.5) * CELL
+                if math.hypot((clat - la) * 111.0, (clon - lo) * 111.0 * k) <= rad + 0.5:
+                    urban_cells.add((cy + 20000) * 100000 + (cx + 20000))
+    print(f"speed: urban cells={len(urban_cells)}")
     db = sqlite3.connect(out)
     db.executescript("""
       DROP TABLE IF EXISTS speed_seg;
-      CREATE TABLE speed_seg(cell INT, lat1 INT, lon1 INT, lat2 INT, lon2 INT, fwd INT, bwd INT, flags INT);
+      DROP TABLE IF EXISTS speed_urban;
+      CREATE TABLE speed_seg(cell INT, lat1 INT, lon1 INT, dlat INT, dlon INT, fwd INT, bwd INT, flags INT,
+                             PRIMARY KEY(cell, lat1, lon1, dlat, dlon)) WITHOUT ROWID;
+      CREATE TABLE speed_urban(cell INTEGER PRIMARY KEY);
     """)
     r.rows.sort()
-    db.executemany("INSERT INTO speed_seg VALUES(?,?,?,?,?,?,?,?)", r.rows)
-    db.execute("CREATE INDEX speed_seg_cell ON speed_seg(cell)")
+    db.executemany("INSERT OR IGNORE INTO speed_seg VALUES(?,?,?,?,?,?,?,?)", r.rows)
+    db.executemany("INSERT INTO speed_urban VALUES(?)", [(c,) for c in sorted(urban_cells)])
     db.execute("INSERT OR REPLACE INTO meta VALUES('speed_version', ?)", (SPEED_VERSION,))
     db.commit()
     db.execute("VACUUM")
