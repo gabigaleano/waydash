@@ -16,7 +16,7 @@ class Converters {
 @Database(
     entities = [FavoritePlace::class, RideRecord::class, FuelFillup::class, ServiceItem::class,
         RouteDivergenceRecord::class],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -55,13 +55,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v5→v6: per-place card colour (0 = type default). */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE favorite_places ADD COLUMN color INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "recon_dash.db",
-                ).addMigrations(MIGRATION_4_5)
+                ).addMigrations(MIGRATION_4_5, MIGRATION_5_6)
                 .fallbackToDestructiveMigration()
                 .build().also { instance = it }
             }

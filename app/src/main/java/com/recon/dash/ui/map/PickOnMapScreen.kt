@@ -231,7 +231,7 @@ internal fun PickedPlaceCard(
                 color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            val sub = place?.address.orEmpty()
+            val sub = place?.address?.let { com.recon.dash.search.AreaFormat.forList(it) }.orEmpty()
             if (sub.isNotBlank()) {
                 Text(sub, color = OnSurfaceDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

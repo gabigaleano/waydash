@@ -15,7 +15,24 @@ enum class FavoriteSlot {
     FUEL,
     FOOD,
     CUSTOM,
+    // "Other" places with a type name the user writes (stored in [FavoritePlace.label]). Stored
+    // by enum name, so appending values needs no migration.
+    CUSTOM_2,
+    CUSTOM_3,
+    CUSTOM_4,
+    CUSTOM_5,
+    CUSTOM_6,
+    CUSTOM_7,
+    CUSTOM_8,
 }
+
+/** The user-named "Other" slots. */
+val OTHER_SLOTS = listOf(
+    FavoriteSlot.CUSTOM, FavoriteSlot.CUSTOM_2, FavoriteSlot.CUSTOM_3, FavoriteSlot.CUSTOM_4,
+    FavoriteSlot.CUSTOM_5, FavoriteSlot.CUSTOM_6, FavoriteSlot.CUSTOM_7, FavoriteSlot.CUSTOM_8,
+)
+
+val FavoriteSlot.isOther: Boolean get() = this in OTHER_SLOTS
 
 /** The preset custom slots shown in Saved Places (Home/Office are pinned separately). */
 val CUSTOM_SLOTS = listOf(
@@ -24,8 +41,7 @@ val CUSTOM_SLOTS = listOf(
     FavoriteSlot.FRIEND_2,
     FavoriteSlot.FUEL,
     FavoriteSlot.FOOD,
-    FavoriteSlot.CUSTOM,
-)
+) + OTHER_SLOTS
 
 /** Default preset display name for a slot (user can override via [FavoritePlace.name]). */
 fun FavoriteSlot.presetName(): String = when (this) {
@@ -36,7 +52,8 @@ fun FavoriteSlot.presetName(): String = when (this) {
     FavoriteSlot.FRIEND_2 -> "Friend 2"
     FavoriteSlot.FUEL -> "Fuel"
     FavoriteSlot.FOOD -> "Food"
-    FavoriteSlot.CUSTOM -> "Custom"
+    FavoriteSlot.CUSTOM, FavoriteSlot.CUSTOM_2, FavoriteSlot.CUSTOM_3, FavoriteSlot.CUSTOM_4,
+    FavoriteSlot.CUSTOM_5, FavoriteSlot.CUSTOM_6, FavoriteSlot.CUSTOM_7, FavoriteSlot.CUSTOM_8 -> "Other"
 }
 
 /** Default icon key for a slot (see [PlaceIcons]); user can override via [FavoritePlace.icon]. */
@@ -48,7 +65,8 @@ fun FavoriteSlot.defaultIconKey(): String = when (this) {
     FavoriteSlot.FRIEND_2 -> "person"
     FavoriteSlot.FUEL -> "fuel"
     FavoriteSlot.FOOD -> "food"
-    FavoriteSlot.CUSTOM -> "star"
+    FavoriteSlot.CUSTOM, FavoriteSlot.CUSTOM_2, FavoriteSlot.CUSTOM_3, FavoriteSlot.CUSTOM_4,
+    FavoriteSlot.CUSTOM_5, FavoriteSlot.CUSTOM_6, FavoriteSlot.CUSTOM_7, FavoriteSlot.CUSTOM_8 -> "star"
 }
 
 @Entity(tableName = "favorite_places")
@@ -62,7 +80,12 @@ data class FavoritePlace(
     val address: String = "",
     /** Icon key from [PlaceIcons]; blank falls back to the slot's default icon. */
     val icon: String = "",
-)
+    /** Card colour (ARGB); 0 = the type's default colour. */
+    val color: Int = 0,
+) {
+    /** What the card calls its type: the preset name, or the user's own for "Other" places. */
+    val typeName: String get() = if (slot.isOther) label.ifBlank { slot.presetName() } else slot.presetName()
+}
 
 @Dao
 interface FavoritePlaceDao {
