@@ -301,7 +301,7 @@ class RegionManager @Inject constructor(
         }
 
         // Swap in the new file. Release whatever holds the old one first.
-        if (kind == RegionAsset.SEARCH) OfflineSearch.close()
+        if (kind == RegionAsset.SEARCH) { OfflineSearch.close(); com.recon.dash.speed.SpeedLimits.reset() }
         if (dest.exists()) dest.delete()
         if (!part.renameTo(dest)) { part.copyTo(dest, overwrite = true); part.delete() }
         prefs.edit().putString("installed_${kind.label}_version", info.version).apply()
@@ -360,7 +360,7 @@ class RegionManager @Inject constructor(
     // ── Deleting ────────────────────────────────────────────────────────────
 
     suspend fun clear(kind: RegionAsset) = withContext(Dispatchers.IO) {
-        if (kind == RegionAsset.SEARCH) OfflineSearch.close()
+        if (kind == RegionAsset.SEARCH) { OfflineSearch.close(); com.recon.dash.speed.SpeedLimits.reset() }
         fileFor(kind).delete()
         File(fileFor(kind).parentFile, fileFor(kind).name + ".part").delete()
         // Drop the loaded engine; with the file gone load() fails cleanly → online fallback.

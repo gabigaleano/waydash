@@ -5,7 +5,8 @@
 #                          proven to load in the app's valhalla-mobile 0.5.1 .so.
 #   - <region>.pmtiles   : vector map in the OpenMapTiles schema (what VectorTileRasterizer and
 #                          style_dark.json expect), built with Planetiler.
-#   - <region>-search.sqlite(.gz) : offline address / place search index (build_search_index.py).
+#   - <region>-search.sqlite(.gz) : offline address / place search index (build_search_index.py)
+#                                   + speed limits table (build_speed_limits.py).
 #   - manifest.json      : what the app downloads (make_manifest.py). URLs are relative.
 #
 # Run inside WSL Ubuntu (needs docker, osmium-tool, curl, python3-venv):
@@ -94,6 +95,9 @@ if [ ! -s "$WORK/out/$REGION-search.sqlite.gz" ]; then
   tr -d '\r' < "$SCRIPT_DIR/build_search_index.py" > "$WORK/build_search_index.py"
   "$PYVENV/bin/python" "$WORK/build_search_index.py" "$PBF" "$WORK/admin.osm.pbf" \
       "$WORK/out/$REGION-search.sqlite" "$REGION"
+  log "Adding speed limits to the search index…"
+  tr -d '\r' < "$SCRIPT_DIR/build_speed_limits.py" > "$WORK/build_speed_limits.py"
+  "$PYVENV/bin/python" "$WORK/build_speed_limits.py" "$PBF" "$WORK/out/$REGION-search.sqlite"
   gzip -kf -6 "$WORK/out/$REGION-search.sqlite"
 fi
 log "Search index: $(du -h "$WORK/out/$REGION-search.sqlite.gz" | cut -f1) (gz)"
