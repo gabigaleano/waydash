@@ -13,6 +13,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.recon.dash.data.CUSTOM_SLOTS
+import com.recon.dash.ui.DashPairingCard
+import com.recon.dash.ui.riderLabel
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.data.presetName
 import com.recon.dash.ui.theme.DarkBackground
@@ -37,9 +40,12 @@ fun SettingsScreen(
     onWallpaperTap: () -> Unit = {},
     onRegionTap: () -> Unit = {},
     onManagePlacesTap: () -> Unit = {},
+    dashViewModel: com.recon.dash.ui.DashViewModel,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val ssid by viewModel.ssid.collectAsStateWithLifecycle()
+    val ssid by dashViewModel.pairedSsid.collectAsStateWithLifecycle()
+    val dashState by dashViewModel.connectionState.collectAsStateWithLifecycle()
+    val pendingPairing by dashViewModel.pendingPairingSsid.collectAsStateWithLifecycle()
     val voiceMode by viewModel.voiceMode.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -114,19 +120,59 @@ fun SettingsScreen(
         Spacer(Modifier.height(20.dp))
 
         // -- Dash Connection --
-        SectionHeader("Dash Connection")
+        SectionHeader("Dash")
         Spacer(Modifier.height(8.dp))
+        val (stateLabel, stateColor) = dashState.riderLabel()
+        val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR
         SettingsCard {
-            SettingsRow(
-                title = "Saved SSID",
-                subtitle = ssid.ifBlank { "Not set, will discover by prefix" },
-            )
-            SettingsRow(
-                title = "Forget dash",
-                subtitle = "Next connect will rediscover the dash WiFi",
-                onClick = { viewModel.forgetDash() },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (ssid.isBlank()) "Not paired" else "Paired with $ssid", color = OnSurface, fontSize = 15.sp)
+                    Text(stateLabel, color = stateColor, fontSize = 13.sp)
+                }
+                TextButton(onClick = {
+                    when {
+                        !idle -> dashViewModel.disconnect()
+                        else -> dashViewModel.connect()   // unpaired: discovers the dash and asks below
+                    }
+                }) {
+                    Text(
+                        when {
+                            !idle -> "Disconnect"
+                            ssid.isBlank() -> "Pair dash"
+                            else -> "Connect"
+                        },
+                        color = if (idle) GoldAccent else Color(0xFFFF453A),
+                    )
+                }
+            }
+            if (ssid.isBlank() && pendingPairing == null && dashState == com.recon.dash.dash.DashState.CONNECTING) {
+                Text(
+                    "Looking for the dash… turn the bike on. If it isn't found, join its RE_ WiFi once in Android settings.",
+                    color = OnSurface.copy(alpha = 0.5f), fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            if (ssid.isNotBlank()) {
+                SettingsRow(
+                    title = "Forget dash",
+                    subtitle = "To pair with another bike",
+                    onClick = { dashViewModel.forgetDash() },
+                )
+            }
         }
+        pendingPairing?.let { found ->
+            Spacer(Modifier.height(8.dp))
+            DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
+        }
+        Text(
+            "Navigation connects to the paired dash by itself. Choose Map or Arrows only on the Navigation screen.",
+            color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
+            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+        )
 
         Spacer(Modifier.height(20.dp))
 
