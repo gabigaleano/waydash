@@ -178,7 +178,10 @@ object SpeedLimits {
                 }
             }
             // No stored road here at all: inside a town that's a minor street (40), else unknown.
-            raw[i] = if (bestScore == Double.MAX_VALUE && cellOf(s.lat, s.lon) in urban) URBAN_DEFAULT else best
+            raw[i] = LocalSpeedRules.apply(
+                if (bestScore == Double.MAX_VALUE && cellOf(s.lat, s.lon) in urban) URBAN_DEFAULT else best,
+                s.lat, s.lon,
+            )
         }
 
         // 4. Clean up: drop short blips (cross streets at intersections), fill short unknown gaps.

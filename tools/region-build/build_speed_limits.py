@@ -44,6 +44,7 @@ ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified"
          "living_street", "motorway_link", "trunk_link", "primary_link", "secondary_link",
          "tertiary_link", "service", "road"}
 # Ley 24.449 art. 51 (motorcycles = cars). (urban, rural); None = don't guess.
+# Local caps (e.g. CABA autopistas 100) are applied in the app: speed/LocalSpeedRules.kt.
 DEFAULTS = {
     "motorway": (130, 130), "trunk": (60, 110), "primary": (60, 110), "secondary": (60, 110),
     "tertiary": (60, None),
