@@ -57,7 +57,6 @@ fun HomeScreen(
     onSearchTap: () -> Unit,
     onFavoriteTap: (FavoritePlace) -> Unit,
     onFavoriteSlotTap: (FavoriteSlot) -> Unit,
-    onDashTap: () -> Unit,
     onNavMapTap: () -> Unit = {},
     onSettingsTap: () -> Unit = {},
     onRidesTap: () -> Unit = {},
@@ -66,7 +65,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val dashConnected by viewModel.dashConnected.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicAppPackage.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -95,13 +93,6 @@ fun HomeScreen(
             },
         ))
         // Dash
-        add(HomeTile(
-            id = "dash",
-            label = "Dash",
-            icon = Icons.Rounded.Sensors,
-            color = if (dashConnected) Success else Color(0xFF636366),
-            onClick = onDashTap,
-        ))
         // Navigation (4th, right after Dash) — opens the full map + search.
         add(HomeTile(
             id = "nav",

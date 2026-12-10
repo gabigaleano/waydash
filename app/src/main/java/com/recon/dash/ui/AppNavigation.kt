@@ -30,7 +30,6 @@ object Routes {
     const val HOME = "home"
     const val SEARCH = "search"
     const val NAV_MAP = "nav_map"
-    const val DASH = "dash"
     const val ROUTE_PREVIEW = "route_preview"
     const val ACTIVE_NAV = "active_nav"
     const val SETTINGS = "settings"
@@ -89,7 +88,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                     navController.navigate("${Routes.SEARCH}?saveSlot=${slot.name}")
                 },
                 onNavMapTap = { navController.navigate(Routes.NAV_MAP) },
-                onDashTap = { navController.navigate(Routes.DASH) },
                 onSettingsTap = { navController.navigate(Routes.SETTINGS) },
                 onRidesTap = { navController.navigate(Routes.RIDE_HISTORY) },
                 onGarageTap = { navController.navigate(Routes.GARAGE) },
@@ -145,6 +143,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onGoTo = { place ->
                     navController.navigate(routePreviewPath(place.name, place.location.lat, place.location.lng))
                 },
+                dashViewModel = dashViewModel,
             )
         }
         composable(
@@ -185,12 +184,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 // Auto-cast to the dash when nav starts (like the RE app): connect the
                 // activity-scoped session if it isn't already up. connect() is idempotent —
                 // a no-op when already connecting/streaming — so this is safe to call on entry.
-                onAutoCast = { dashViewModel.connect() },
-            )
-        }
-        composable(Routes.DASH) {
-            TestScreen(
-                viewModel = dashViewModel,
+                onAutoCast = { dashViewModel.connectIfPaired() },
             )
         }
         composable(Routes.SETTINGS) {
@@ -199,6 +193,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onWallpaperTap = { navController.navigate(Routes.WALLPAPER_PICKER) },
                 onRegionTap = { navController.navigate(Routes.REGION_DOWNLOAD) },
                 onManagePlacesTap = { navController.navigate(Routes.MANAGE_PLACES) },
+                dashViewModel = dashViewModel,
             )
         }
         composable(Routes.MANAGE_PLACES) {

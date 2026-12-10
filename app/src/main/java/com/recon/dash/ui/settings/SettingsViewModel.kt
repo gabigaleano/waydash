@@ -10,7 +10,6 @@ import com.recon.dash.dash.nav.VoiceMode
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
-import com.recon.dash.data.CUSTOM_SLOTS
 import com.recon.dash.ui.theme.ThemeMode
 import com.recon.dash.ui.theme.ThemeState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,9 +29,6 @@ class SettingsViewModel @Inject constructor(
     private val favoriteRepo: FavoriteRepository,
     private val router: Router,
 ) : ViewModel() {
-
-    private val _ssid = MutableStateFlow(config.ssid)
-    val ssid = _ssid.asStateFlow()
 
     private val voiceManager = VoiceManager.get(context)
     private val _voiceMode = MutableStateFlow(voiceManager.mode.value.name)
@@ -78,11 +74,6 @@ class SettingsViewModel @Inject constructor(
     )
 
     private val speedAlertOptions = listOf(0, 60, 80, 100, 120)
-
-    fun forgetDash() {
-        config.forgetDash()
-        _ssid.value = ""
-    }
 
     fun cycleVoiceMode() {
         val modes = VoiceMode.entries

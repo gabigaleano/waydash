@@ -69,6 +69,10 @@ class DashViewModel @Inject constructor(
     private val _pendingPairingSsid = MutableStateFlow<String?>(null)
     val pendingPairingSsid = _pendingPairingSsid.asStateFlow()
 
+    /** The bike's dash WiFi this phone is paired with; blank = not paired yet (pair in Settings). */
+    private val _pairedSsid = MutableStateFlow(config.ssid)
+    val pairedSsid = _pairedSsid.asStateFlow()
+
     private var wifiManager: DashWifiManager? = null
     private var session: DashSession? = null
     private var wifiCollectJob: Job? = null
@@ -112,6 +116,7 @@ class DashViewModel @Inject constructor(
 
         wifi.onSsidResolved = { ssid ->
             config.ssid = ssid
+            _pairedSsid.value = ssid
             appendLog("SSID resolved -- ${ssid.take(6)}...")
         }
 
@@ -224,8 +229,28 @@ class DashViewModel @Inject constructor(
     /** Persist the exact SSID and start the WiFi association with it. */
     private fun connectWifiExact(wifi: DashWifiManager, ssid: String) {
         config.ssid = ssid
+        _pairedSsid.value = ssid
         appendLog("Connecting to exact SSID -- ${ssid.take(6)}...")
         wifi.connect(ssid, config.password)
+    }
+
+    /**
+     * Navigation start: connect only to the dash already paired with. Pairing asks the rider to
+     * confirm the bike, and that prompt lives in Settings — not something to answer mid-ride.
+     */
+    fun connectIfPaired() {
+        if (config.ssid.isBlank()) {
+            appendLog("Not paired with a dash -- pair it in Settings")
+            return
+        }
+        connect()
+    }
+
+    /** Forget the paired dash; the next "Pair dash" in Settings discovers it again. */
+    fun forgetDash() {
+        disconnect()
+        config.forgetDash()
+        _pairedSsid.value = ""
     }
 
     /** Rider confirmed the discovered dash is theirs: store it and connect. */
@@ -246,8 +271,6 @@ class DashViewModel @Inject constructor(
     fun disconnect() {
         appendLog("Disconnecting")
         wasEverStreaming = false
-        glyphProbeJob?.cancel(); glyphProbeJob = null
-        _glyphProbeRunning.value = false; _glyphProbeCode.value = null
         ThemeState.forceRiding = false
         navObserveJob?.cancel(); navObserveJob = null
         bridge?.stopMediaForwarding()
@@ -491,319 +514,6 @@ class DashViewModel @Inject constructor(
         idleRenderer?.release(); idleRenderer = null
         wallpaperPath = null
     }
-
-    // ── Glyph probe (debug) ────────────────────────────────────────────────
-    // Maps the dash's turn-glyph codes without any WiFi sniffing: we drive the
-    // EXISTING nav-info send path (session.updateNavInfo -> activeNavPacket /
-    // routeCard 05 02 maneuver field, sent at 1 Hz while streaming) across every
-    // candidate code and let the rider photograph which glyph the TFT shows. This
-    // touches only ui/ — no changes to the proven dash/ protocol code. We currently
-    // hardcode CONTINUE (0x0B); everything else is unverified, hence this sweep.
-    private var glyphProbeJob: Job? = null
-
-    private val _glyphProbeRunning = MutableStateFlow(false)
-    val glyphProbeRunning = _glyphProbeRunning.asStateFlow()
-    private val _glyphProbeCode = MutableStateFlow<Int?>(null)
-    val glyphProbeCode = _glyphProbeCode.asStateFlow()
-
-    /**
-     * Sweep maneuver codes [from]..[to] inclusive, dwelling [dwellMs] on each so the
-     * dash re-renders and the rider can photograph the glyph. Requires an active
-     * STREAMING session (connect first). Fixed distances/units keep every field but
-     * the glyph constant, so only the maneuver changes frame-to-frame.
-     *
-     * Range default 0x00..0x40: covers 0x0B (CONTINUE, the one hardware-verified code)
-     * AND 0x3C — a code the real RE app was observed sending in a captured route card
-     * (see DashCommands template + OpenDash notes), our best lead for a real glyph.
-     * Neither OpenDash nor us has verified anything beyond 0x0B; this sweep is how we do it.
-     *
-     * SELF-LABELING: unlike the earlier in-memory-only marker, every code is written to a CSV
-     * on disk (filesDir/glyph-probe/probe-<startMs>.csv) AND emitted as a distinctive greppable
-     * "GLYPHMAP" logcat line. That gives an exact code<->timestamp anchor to align against a
-     * video/photo capture afterwards, with NO alignment guesswork:
-     *   - Video: elapsedMs (from the CSV) maps straight to the video second.
-     *   - Photos: the wall-clock column aligns with photo EXIF time.
-     *   - Live:  `adb logcat -s DashViewModel | grep GLYPHMAP` captures it in real time.
-     */
-    fun startGlyphProbe(from: Int = 0x00, to: Int = 0x40, dwellMs: Long = 5_000L) {
-        val sess = session
-        if (sess == null || _connectionState.value != DashState.STREAMING) {
-            appendLog("Glyph probe needs an active streaming session — connect first")
-            return
-        }
-        if (glyphProbeJob?.isActive == true) return
-        glyphProbeJob = viewModelScope.launch {
-            _glyphProbeRunning.value = true
-            // One CSV per run; header documents the columns. Failure to open the file must NOT
-            // abort the probe (the logcat GLYPHMAP line is a second, independent record).
-            val startWall = System.currentTimeMillis()
-            val startElapsed = SystemClock.elapsedRealtime()
-            val csv = runCatching {
-                val dir = File(context.filesDir, "glyph-probe").apply { mkdirs() }
-                File(dir, "probe-$startWall.csv").also {
-                    it.appendText("code_dec,code_hex,elapsed_ms,wall_iso,dwell_ms\n")
-                }
-            }.getOrNull()
-            val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", java.util.Locale.US)
-            appendLog("GLYPH PROBE start ${hex(from)}..${hex(to)} @ ${dwellMs}ms" +
-                (csv?.let { " -> ${it.name}" } ?: " (csv open failed; logcat GLYPHMAP still active)"))
-            try {
-                for (code in from..to) {
-                    if (!isActive || session == null) break
-                    _glyphProbeCode.value = code
-                    // Hold every other field steady (500 m to turn, 5.0 km total) so the
-                    // ONLY thing changing on the dash between codes is the glyph itself.
-                    sess.updateNavInfo(
-                        maneuver = code,
-                        primaryDist = 500, primaryUnit = DashCommands.NAV_UNIT_METERS,
-                        totalDist = 5000, totalUnit = DashCommands.NAV_UNIT_METERS,
-                    )
-                    val elapsed = SystemClock.elapsedRealtime() - startElapsed
-                    val wall = iso.format(java.util.Date())
-                    // Greppable one-liner for live `adb logcat -s DashViewModel | grep GLYPHMAP`.
-                    DebugLog.i(TAG) { "GLYPHMAP code=$code hex=${hex(code)} elapsedMs=$elapsed wall=$wall" }
-                    csv?.let { runCatching { it.appendText("$code,${hex(code)},$elapsed,$wall,$dwellMs\n") } }
-                    appendLog("GLYPH ${hex(code)} (${code}) @ ${elapsed}ms — photograph now")
-                    delay(dwellMs)
-                }
-                appendLog("GLYPH PROBE done" + (csv?.let { " — saved ${it.name}" } ?: ""))
-            } finally {
-                _glyphProbeRunning.value = false
-                _glyphProbeCode.value = null
-            }
-        }
-    }
-
-    fun stopGlyphProbe() {
-        glyphProbeJob?.cancel(); glyphProbeJob = null
-        _glyphProbeRunning.value = false
-        _glyphProbeCode.value = null
-        appendLog("GLYPH PROBE stopped")
-    }
-
-    // ── Glyph LABELER (ground-truth capture) ───────────────────────────────
-    // The timed probe only records the byte we SENT; the actual dash glyph was read off a video by
-    // the assistant (who can't see the dash) — that guessing produced wrong left/right & shapes.
-    // This is MANUAL-ADVANCE: it shows one code on the dash and WAITS. The rider looks at the dash
-    // and taps what they actually see (via recordGlyphLabel); the phone writes sent-byte + the
-    // rider's-read to a CSV. That is real ground truth — verified by human eyes on the hardware.
-    private val _glyphLabelActive = MutableStateFlow(false)
-    val glyphLabelActive = _glyphLabelActive.asStateFlow()
-    private val _glyphLabelCode = MutableStateFlow<Int?>(null)   // code currently shown on the dash
-    val glyphLabelCode = _glyphLabelCode.asStateFlow()
-    private val _glyphLabelProgress = MutableStateFlow(0)        // how many labeled so far
-    val glyphLabelProgress = _glyphLabelProgress.asStateFlow()
-
-    private var glyphLabelFrom = 0x00
-    private var glyphLabelTo = 0x32   // the usable distinct set (wraps ~0x32; see SPEC)
-    private var glyphLabelCsv: File? = null
-
-    /** Begin the manual glyph-labeling session. Shows the first code; rider taps what they see. */
-    fun startGlyphLabeler(from: Int = 0x00, to: Int = 0x32) {
-        val sess = session
-        if (sess == null || _connectionState.value != DashState.STREAMING) {
-            appendLog("Glyph labeler needs an active streaming session — connect first")
-            return
-        }
-        glyphLabelFrom = from; glyphLabelTo = to
-        glyphLabelCsv = runCatching {
-            val dir = File(context.filesDir, "glyph-label").apply { mkdirs() }
-            File(dir, "label-${System.currentTimeMillis()}.csv").also {
-                it.appendText("code_dec,code_hex,seen_label,wall_iso\n")
-            }
-        }.getOrNull()
-        _glyphLabelActive.value = true
-        _glyphLabelProgress.value = 0
-        appendLog("GLYPH LABELER start ${hex(from)}..${hex(to)} — tap what the dash shows for each")
-        showGlyphForLabeling(from)
-    }
-
-    private fun showGlyphForLabeling(code: Int) {
-        val sess = session ?: return
-        _glyphLabelCode.value = code
-        // Hold all other fields steady so ONLY the glyph changes (same as the timed probe).
-        sess.updateNavInfo(
-            maneuver = code,
-            primaryDist = 500, primaryUnit = DashCommands.NAV_UNIT_METERS,
-            totalDist = 5000, totalUnit = DashCommands.NAV_UNIT_METERS,
-        )
-        appendLog("LABEL ${hex(code)} — look at the dash, tap what you see")
-    }
-
-    /**
-     * Record the rider's read of the CURRENT code and advance to the next. [label] is the human
-     * ground truth (e.g. "turn_right", "sharp_left", "roundabout_3", "straight"); the app never
-     * interprets the glyph itself. Writes sent-byte + seen-label to the CSV + a greppable line.
-     */
-    fun recordGlyphLabel(label: String) {
-        if (!_glyphLabelActive.value) return
-        val code = _glyphLabelCode.value ?: return
-        val wall = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", java.util.Locale.US)
-            .format(java.util.Date())
-        DebugLog.i(TAG) { "GLYPHLABEL code=$code hex=${hex(code)} seen=$label" }
-        glyphLabelCsv?.let { runCatching { it.appendText("$code,${hex(code)},$label,$wall\n") } }
-        _glyphLabelProgress.value = _glyphLabelProgress.value + 1
-        val next = code + 1
-        if (next > glyphLabelTo) {
-            appendLog("GLYPH LABELER done — saved ${glyphLabelCsv?.name}")
-            stopGlyphLabeler()
-        } else {
-            showGlyphForLabeling(next)
-        }
-    }
-
-    /** Skip the current code without recording (e.g. dash showed nothing / unclear). */
-    fun skipGlyphLabel() {
-        if (!_glyphLabelActive.value) return
-        val code = _glyphLabelCode.value ?: return
-        glyphLabelCsv?.let { runCatching { it.appendText("$code,${hex(code)},SKIP,\n") } }
-        val next = code + 1
-        if (next > glyphLabelTo) stopGlyphLabeler() else showGlyphForLabeling(next)
-    }
-
-    fun stopGlyphLabeler() {
-        _glyphLabelActive.value = false
-        _glyphLabelCode.value = null
-        appendLog("GLYPH LABELER stopped")
-    }
-
-    // ── Screen-focus probe (debug) ─────────────────────────────────────────
-    // Finds the "switch the dash carousel to screen N" command so we can auto-open Nav / Phone /
-    // Media instead of the rider joysticking to them. navStart = 06 80 01 0B, so 06 80 <byte> is
-    // our best lead. This sweeps candidate bytes; you WATCH the dash and note which value jumps it
-    // to Nav/Phone/Media. Self-labeling (SCREENPROBE logcat + CSV) so the value that worked is
-    // recoverable exactly. Additive: uses sendRaw, touches no proven send path.
-    private var screenProbeJob: Job? = null
-    private val _screenProbeRunning = MutableStateFlow(false)
-    val screenProbeRunning = _screenProbeRunning.asStateFlow()
-    private val _screenProbeCode = MutableStateFlow<Int?>(null)
-    val screenProbeCode = _screenProbeCode.asStateFlow()
-
-    fun startScreenProbe(dwellMs: Long = 5_000L) {
-        val sess = session
-        if (sess == null || _connectionState.value != DashState.STREAMING) {
-            appendLog("Screen probe needs an active streaming session — connect first")
-            return
-        }
-        if (screenProbeJob?.isActive == true) return
-        // A first sweep proved 06 80 <byte> does NOT switch screens. Now walk the 06-command family
-        // over sub-codes we DON'T already use (01,03,04,05,08,0D,0F,10,11 are live nav/projection
-        // fields — skip them so we don't disrupt the session), each with a few candidate values.
-        val usedSubs = setOf(0x01, 0x03, 0x04, 0x05, 0x08, 0x0A, 0x0D, 0x0F, 0x10, 0x11, 0x12, 0x80)
-        val subs = (0x00..0x30).filter { it !in usedSubs }
-        val values = listOf(0x00, 0x01, 0x02, 0x55)
-        screenProbeJob = viewModelScope.launch {
-            _screenProbeRunning.value = true
-            val startWall = System.currentTimeMillis()
-            val startElapsed = SystemClock.elapsedRealtime()
-            val csv = runCatching {
-                val dir = File(context.filesDir, "screen-probe").apply { mkdirs() }
-                File(dir, "screen-$startWall.csv").also {
-                    it.appendText("sub_hex,value_hex,elapsed_ms,wall_iso,dwell_ms\n")
-                }
-            }.getOrNull()
-            val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", java.util.Locale.US)
-            appendLog("SCREEN PROBE start — sweeping 06 <sub> <val> @ ${dwellMs}ms — watch the dash carousel")
-            try {
-                for (sub in subs) {
-                    for (v in values) {
-                        if (!isActive || session == null) break
-                        _screenProbeCode.value = sub
-                        sess.sendRaw(DashCommands.screenFocusProbe(sub, v))
-                        val elapsed = SystemClock.elapsedRealtime() - startElapsed
-                        val wall = iso.format(java.util.Date())
-                        DebugLog.i(TAG) { "SCREENPROBE sub=${hex(sub)} val=${hex(v)} elapsedMs=$elapsed wall=$wall (sent 06 ${hex(sub)} ${hex(v)})" }
-                        csv?.let { runCatching { it.appendText("${hex(sub)},${hex(v)},$elapsed,$wall,$dwellMs\n") } }
-                        appendLog("SCREEN 06 ${hex(sub)} ${hex(v)} — note if the dash switched screen")
-                        delay(dwellMs)
-                    }
-                }
-                appendLog("SCREEN PROBE done" + (csv?.let { " — saved ${it.name}" } ?: ""))
-            } finally {
-                _screenProbeRunning.value = false
-                _screenProbeCode.value = null
-            }
-        }
-    }
-
-    fun stopScreenProbe() {
-        screenProbeJob?.cancel(); screenProbeJob = null
-        _screenProbeRunning.value = false
-        _screenProbeCode.value = null
-        appendLog("SCREEN PROBE stopped")
-    }
-
-    // ── Nav-field (color / flash) probe (debug) ────────────────────────────
-    // The turn arrow flashes red constantly regardless of distance. The RE-app route-card template
-    // carries fields we DON'T send from activeNavPacket (05 0C=04, 05 07=30, 05 54=30) — one likely
-    // controls arrow color / flash / urgency. This holds a steady maneuver (0x14, 500m) and sweeps
-    // candidate (field,value) pairs one at a time; WATCH whether the arrow stops flashing / changes
-    // color, and note the pair. Self-labeling (NAVFIELDPROBE logcat + CSV). Additive via sendRaw.
-    private var navFieldProbeJob: Job? = null
-    private val _navFieldProbeRunning = MutableStateFlow(false)
-    val navFieldProbeRunning = _navFieldProbeRunning.asStateFlow()
-    private val _navFieldProbeLabel = MutableStateFlow<String?>(null)
-    val navFieldProbeLabel = _navFieldProbeLabel.asStateFlow()
-
-    fun startNavFieldProbe(dwellMs: Long = 5_000L) {
-        val sess = session
-        if (sess == null || _connectionState.value != DashState.STREAMING) {
-            appendLog("Nav-field probe needs an active streaming session — connect first")
-            return
-        }
-        if (navFieldProbeJob?.isActive == true) return
-        // Candidate (field, sub) pairs from the template's unmapped fields, each swept over a few
-        // values. Order: most-likely (05 0C) first.
-        val fields = listOf(0x05 to 0x0C, 0x05 to 0x07, 0x05 to 0x54, 0x06 to 0x08, 0x06 to 0x10)
-        val values = listOf(0x00, 0x01, 0x04, 0x30, 0x55, 0xAA)
-        navFieldProbeJob = viewModelScope.launch {
-            _navFieldProbeRunning.value = true
-            val startWall = System.currentTimeMillis()
-            val startElapsed = SystemClock.elapsedRealtime()
-            val csv = runCatching {
-                val dir = File(context.filesDir, "navfield-probe").apply { mkdirs() }
-                File(dir, "navfield-$startWall.csv").also {
-                    it.appendText("field_hex,sub_hex,value_hex,elapsed_ms,wall_iso,dwell_ms\n")
-                }
-            }.getOrNull()
-            val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", java.util.Locale.US)
-            appendLog("NAV-FIELD PROBE start — steady arrow (0x14, 500m); watch for flash/color change")
-            try {
-                for ((t, s) in fields) {
-                    for (v in values) {
-                        if (!isActive || session == null) break
-                        val label = "%02X %02X = %02X".format(t, s, v)
-                        _navFieldProbeLabel.value = label
-                        // Send a steady nav packet with the one extra field under test.
-                        sess.sendRaw(DashCommands.activeNavPacket(
-                            maneuver = 0x14, primaryDist = 500, primaryUnit = DashCommands.NAV_UNIT_METERS,
-                            totalDist = 5000, totalUnit = DashCommands.NAV_UNIT_METERS,
-                            extraField = Triple(t, s, v),
-                        ))
-                        val elapsed = SystemClock.elapsedRealtime() - startElapsed
-                        val wall = iso.format(java.util.Date())
-                        DebugLog.i(TAG) { "NAVFIELDPROBE field=${hex(t)} sub=${hex(s)} val=${hex(v)} elapsedMs=$elapsed wall=$wall" }
-                        csv?.let { runCatching { it.appendText("${hex(t)},${hex(s)},${hex(v)},$elapsed,$wall,$dwellMs\n") } }
-                        appendLog("NAVFIELD $label — flash change?")
-                        delay(dwellMs)
-                    }
-                }
-                appendLog("NAV-FIELD PROBE done" + (csv?.let { " — saved ${it.name}" } ?: ""))
-            } finally {
-                _navFieldProbeRunning.value = false
-                _navFieldProbeLabel.value = null
-            }
-        }
-    }
-
-    fun stopNavFieldProbe() {
-        navFieldProbeJob?.cancel(); navFieldProbeJob = null
-        _navFieldProbeRunning.value = false
-        _navFieldProbeLabel.value = null
-        appendLog("NAV-FIELD PROBE stopped")
-    }
-
-    private fun hex(v: Int) = "0x%02X".format(v)
 
     private fun appendLog(message: String) {
         val ts = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
