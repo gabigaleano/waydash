@@ -29,7 +29,6 @@ import com.recon.dash.ui.theme.OnSurface
 
 @Composable
 fun TestScreen(
-    onTelemetryLabTap: () -> Unit = {},
     viewModel: DashViewModel = hiltViewModel(),
 ) {
     val state by viewModel.connectionState.collectAsStateWithLifecycle()
@@ -141,16 +140,6 @@ fun TestScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedButton(
-            onClick = onTelemetryLabTap,
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldAccent),
-        ) {
-            Text("Telemetry Lab", fontSize = 14.sp)
-        }
 
         // Glyph probe: sweeps maneuver codes 0x00..0x40 to the dash (5s each) so we can
         // photograph each turn glyph and build the code map. Self-labeling: writes a CSV
