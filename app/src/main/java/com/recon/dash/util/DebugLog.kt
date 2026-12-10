@@ -22,7 +22,7 @@ object DebugLog {
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "DebugLog").apply { isDaemon = true } }
     private val ts = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
     @Volatile private var logFile: File? = null
-    // Small in-memory tail so the Telemetry/Test screen can show recent lines if we want later.
+    // Small in-memory tail so the Test screen can show recent lines if we want later.
     private val recent = ConcurrentLinkedQueue<String>()
     private const val PART_ROLL_BYTES = 20_000_000L  // start a new gzipped part at ~20 MB
     private const val RECENT_MAX = 500
