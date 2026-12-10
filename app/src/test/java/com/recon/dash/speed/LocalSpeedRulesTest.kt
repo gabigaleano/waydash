@@ -19,6 +19,11 @@ class LocalSpeedRulesTest {
         assertFalse(LocalSpeedRules.inCaba(-34.5080, -58.5230))  // San Isidro
         assertFalse(LocalSpeedRules.inCaba(-34.6520, -58.6200))  // Morón
         assertFalse(LocalSpeedRules.inCaba(-34.6640, -58.3650))  // Avellaneda
+        // Taken for CABA by the earlier hand-drawn outline:
+        assertFalse(LocalSpeedRules.inCaba(-34.6693, -58.4182))  // Valentín Alsina (Lanús)
+        assertFalse(LocalSpeedRules.inCaba(-34.6808, -58.4315))  // Villa Diamante (Lanús)
+        assertFalse(LocalSpeedRules.inCaba(-34.6613, -58.5215))  // Naón (La Matanza)
+        assertTrue(LocalSpeedRules.inCaba(-34.6480, -58.4150))   // Nueva Pompeya
     }
 
     @Test fun capsEstimatedMotorwayInCaba() {
