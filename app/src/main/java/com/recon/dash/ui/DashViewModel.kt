@@ -310,6 +310,7 @@ class DashViewModel @Inject constructor(
         }
         sess.onButton = { btn ->
             appendLog("Button 0x${(btn.toInt() and 0xFF).toString(16).uppercase()}")
+            handleDashMediaButton(btn.toInt() and 0xFF)
         }
 
         stateCollectJob = viewModelScope.launch {
@@ -513,6 +514,36 @@ class DashViewModel @Inject constructor(
         tileProvider = null
         idleRenderer?.release(); idleRenderer = null
         wallpaperPath = null
+    }
+
+
+    /**
+     * Dash joystick → phone media control. Codes mapped from the official RE app's own log
+     * (2026-12-10): it reacts to 05 with play/pause (then sends 05 19 AA/55), 09 next track,
+     * 0A previous track, 06/07 (Music screen) and 03/04 (call) volume up/down. Media keys go to whichever app owns the
+     * active media session (YouTube Music, Spotify…); the resulting state change flows back to
+     * the dash through MediaSessionListener → 05 0D / 05 19.
+     */
+    private fun handleDashMediaButton(code: Int) {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        fun key(k: Int) {
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, k))
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, k))
+        }
+        when (code) {
+            0x05 -> key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            0x09 -> key(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
+            0x0A -> key(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            // Volume: the Music screen sends 06 (up) / 07 (down) — seen on the 22:58 ride, where
+            // 03/04 never arrived; 03/04 come from the Phone screen during a call. "Suggested
+            // stream" lets Android pick the active one (call volume in a call, music otherwise).
+            0x06, 0x03 -> am.adjustSuggestedStreamVolume(android.media.AudioManager.ADJUST_RAISE,
+                android.media.AudioManager.USE_DEFAULT_STREAM_TYPE, 0)
+            0x07, 0x04 -> am.adjustSuggestedStreamVolume(android.media.AudioManager.ADJUST_LOWER,
+                android.media.AudioManager.USE_DEFAULT_STREAM_TYPE, 0)
+            else -> return
+        }
+        DebugLog.i(TAG) { "DASH BUTTON 0x%02X → media action".format(code) }
     }
 
     private fun appendLog(message: String) {

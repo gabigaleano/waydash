@@ -4,9 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Locks the verified dash glyph codes (captures/2026-08-05-bench-ownapp/SPEC.md) so the
- * type -> glyph mapping can't silently regress. Codes anchored via the active glyph probe on
- * fw 11.63. Note continue == 0x09 (NOT 0x0B; 0x0B is roundabout-exit-1).
+ * Locks the dash glyph codes verified by the rider's in-app calibration (Settings → Dash →
+ * Calibrar flechas) so the type -> glyph mapping can't silently regress.
  */
 class ManeuverDashCodeTest {
 
@@ -20,32 +19,35 @@ class ManeuverDashCodeTest {
         assertEquals(0x09, m(ManeuverType.DEPART).dashCode)
     }
 
+    // Codes from the rider's calibration on this bike (2026-12-10). 0x14 draws LEFT.
     @Test fun turns() {
-        assertEquals(0x14, m(ManeuverType.TURN_RIGHT).dashCode)
-        assertEquals(0x14, m(ManeuverType.SHARP_RIGHT).dashCode)
-        assertEquals(0x18, m(ManeuverType.TURN_LEFT).dashCode)
-        // Sharp-left has its OWN verified glyph (0x17), not the normal-left 0x18.
-        assertEquals(0x17, m(ManeuverType.SHARP_LEFT).dashCode)
-        assertEquals(0x27, m(ManeuverType.SLIGHT_RIGHT).dashCode)
-        // No verified slight-left-near glyph; use turn-left-near (0x18), not the far-outline 0x16.
+        assertEquals(0x14, m(ManeuverType.TURN_LEFT).dashCode)
+        assertEquals(0x15, m(ManeuverType.TURN_RIGHT).dashCode)
+        assertEquals(0x16, m(ManeuverType.SHARP_LEFT).dashCode)
+        assertEquals(0x17, m(ManeuverType.SHARP_RIGHT).dashCode)
         assertEquals(0x18, m(ManeuverType.SLIGHT_LEFT).dashCode)
-        assertEquals(0x1A, m(ManeuverType.UTURN).dashCode)
+        assertEquals(0x19, m(ManeuverType.SLIGHT_RIGHT).dashCode)
+        assertEquals(0x3D, m(ManeuverType.UTURN).dashCode)
+        assertEquals(0x3E, m(ManeuverType.FERRY).dashCode)
     }
 
     @Test fun keepForkUsesDedicatedGlyphs_notSlightTurn() {
-        // Regression for the "keep left showed a slight-turn arrow" bug: keep/fork/ramp maneuvers
-        // must map to the dash's fork glyphs (0x1F/0x20), NOT the slight-turn codes (0x16/0x27).
-        assertEquals(0x1F, m(ManeuverType.KEEP_LEFT).dashCode)
-        assertEquals(0x20, m(ManeuverType.KEEP_RIGHT).dashCode)
+        assertEquals(0x28, m(ManeuverType.KEEP_LEFT).dashCode)
+        assertEquals(0x27, m(ManeuverType.KEEP_RIGHT).dashCode)
     }
 
-    @Test fun roundaboutExitsMapTo0x0BThrough0x13() {
-        // generic (unknown exit) = 0x0A; exit N = 0x0A + N
-        assertEquals(0x0A, m(ManeuverType.ROUNDABOUT, exit = 0).dashCode)
-        assertEquals(0x0B, m(ManeuverType.ROUNDABOUT, exit = 1).dashCode)
-        assertEquals(0x0F, m(ManeuverType.ROUNDABOUT, exit = 5).dashCode)
-        assertEquals(0x13, m(ManeuverType.ROUNDABOUT, exit = 9).dashCode)
-        // out-of-range exit falls back to generic roundabout, never a wrong glyph
-        assertEquals(0x0A, m(ManeuverType.ROUNDABOUT, exit = 12).dashCode)
+    @Test fun mergesUseCalibratedGlyphs() {
+        assertEquals(0x23, m(ManeuverType.MERGE_RIGHT).dashCode)
+        assertEquals(0x24, m(ManeuverType.MERGE_LEFT).dashCode)
+        assertEquals(ManeuverType.MERGE_RIGHT, ManeuverType.fromOsrm("merge", "slight right"))
+        assertEquals(ManeuverType.MERGE_LEFT, ManeuverType.fromOsrm("merge", "left"))
+    }
+
+    @Test fun roundaboutsUseCounterClockwiseGlyph() {
+        assertEquals(0x31, m(ManeuverType.ROUNDABOUT, exit = 0).dashCode)
+        assertEquals(0x32, m(ManeuverType.ROUNDABOUT, exit = 1).dashCode)
+        assertEquals(0x39, m(ManeuverType.ROUNDABOUT, exit = 8).dashCode)
+        assertEquals(0x3A, m(ManeuverType.ROUNDABOUT, exit = 9).dashCode)
+        assertEquals(0x31, m(ManeuverType.ROUNDABOUT, exit = 12).dashCode)
     }
 }

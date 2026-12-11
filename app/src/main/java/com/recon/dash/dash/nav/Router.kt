@@ -386,9 +386,10 @@ internal object ValhallaTripParser {
         24 -> ManeuverType.KEEP_LEFT                   // kStayLeft   (bear/keep left)
         25 -> ManeuverType.CONTINUE                    // kMerge (straight)
         26, 27 -> ManeuverType.ROUNDABOUT              // kRoundaboutEnter / kRoundaboutExit
-        // 28,29 = ferry enter/exit; 30-36 = transit; 39-43 = elevator/steps/escalator/building
-        37 -> ManeuverType.KEEP_RIGHT                  // kMergeRight
-        38 -> ManeuverType.KEEP_LEFT                   // kMergeLeft
+        28, 29 -> ManeuverType.FERRY                   // kFerryEnter / kFerryExit
+        // 30-36 = transit; 39-43 = elevator/steps/escalator/building
+        37 -> ManeuverType.MERGE_RIGHT                 // kMergeRight
+        38 -> ManeuverType.MERGE_LEFT                  // kMergeLeft
         else -> ManeuverType.CONTINUE
     }
 }

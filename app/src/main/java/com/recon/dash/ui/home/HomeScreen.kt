@@ -1,36 +1,28 @@
 package com.recon.dash.ui.home
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -39,19 +31,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.dash.DashState
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.*
+import com.recon.dash.util.LocationHelper
 
-data class HomeTile(
-    val id: String,
-    val label: String,
-    val icon: ImageVector,
-    val color: Color,
-    val onClick: () -> Unit,
-    val appIconDrawable: Drawable? = null,
-)
-
+/**
+ * Home: header (Recon Dash + dash link pill) → search → Casa / Oficina cards with offline ETA →
+ * live mini-map that opens the full map → 4 compact secondary buttons → music mini-player.
+ * Fits one screen; flat surfaces (no glow/colored shadows).
+ */
 @Composable
 fun HomeScreen(
     onSearchTap: () -> Unit,
@@ -67,83 +58,12 @@ fun HomeScreen(
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicAppPackage.collectAsStateWithLifecycle()
+    val dashState by viewModel.dashState.collectAsStateWithLifecycle()
+    val etas by viewModel.etaMinutes.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val here = remember { LocationHelper.getLastKnown(context) }
 
-    val tiles = buildList {
-        // Home
-        add(HomeTile(
-            id = "home",
-            label = favorites[FavoriteSlot.HOME]?.name ?: "Home",
-            icon = Icons.Rounded.Home,
-            color = TileBlue,
-            onClick = {
-                favorites[FavoriteSlot.HOME]?.let { onFavoriteTap(it) }
-                    ?: onFavoriteSlotTap(FavoriteSlot.HOME)
-            },
-        ))
-        // Office
-        add(HomeTile(
-            id = "office",
-            label = favorites[FavoriteSlot.OFFICE]?.name ?: "Office",
-            icon = Icons.Rounded.Work,
-            color = TileGreen,
-            onClick = {
-                favorites[FavoriteSlot.OFFICE]?.let { onFavoriteTap(it) }
-                    ?: onFavoriteSlotTap(FavoriteSlot.OFFICE)
-            },
-        ))
-        // Dash
-        // Navigation (4th, right after Dash) — opens the full map + search.
-        add(HomeTile(
-            id = "nav",
-            label = "Navigation",
-            icon = Icons.Rounded.Navigation,
-            color = TileBlue,
-            onClick = onNavMapTap,
-        ))
-        // Music (show actual app icon if installed)
-        val musicDrawable = getMusicAppIcon(context, musicApp)
-        add(HomeTile(
-            id = "music",
-            label = musicAppLabel(musicApp),
-            icon = musicAppIcon(musicApp),
-            color = musicAppColor(musicApp),
-            onClick = { launchMusicApp(context, musicApp) },
-            appIconDrawable = musicDrawable,
-        ))
-        // Rides
-        add(HomeTile(
-            id = "rides",
-            label = "Rides",
-            icon = Icons.Rounded.Route,
-            color = TileOrange,
-            onClick = onRidesTap,
-        ))
-        // Garage
-        add(HomeTile(
-            id = "garage",
-            label = "Garage",
-            icon = Icons.Rounded.Build,
-            color = Color(0xFF636366),
-            onClick = onGarageTap,
-        ))
-        // Saved Places
-        add(HomeTile(
-            id = "places",
-            label = "Places",
-            icon = Icons.Rounded.Bookmarks,
-            color = TileTeal,
-            onClick = onPlacesTap,
-        ))
-        // Settings
-        add(HomeTile(
-            id = "settings",
-            label = "Settings",
-            icon = Icons.Rounded.Settings,
-            color = Color(0xFF636366),
-            onClick = onSettingsTap,
-        ))
-    }
+    LaunchedEffect(favorites, here) { viewModel.refreshEtas(here) }
 
     Column(
         modifier = Modifier
@@ -157,28 +77,54 @@ fun HomeScreen(
                 .weight(1f)
                 .padding(horizontal = 16.dp),
         ) {
+            Spacer(Modifier.height(12.dp))
+            HomeHeader(dashState)
+            Spacer(Modifier.height(16.dp))
+            SearchPill(onClick = onSearchTap)
             Spacer(Modifier.height(16.dp))
 
-            SearchBarTile(onClick = onSearchTap)
-
-            Spacer(Modifier.height(20.dp))
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(tiles, key = { it.id }) { tile ->
-                    CarPlayTile(
-                        label = tile.label,
-                        icon = tile.icon,
-                        color = tile.color,
-                        appIcon = tile.appIconDrawable,
-                        onClick = tile.onClick,
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((slot, label, icon, color) in listOf(
+                    Quad(FavoriteSlot.HOME, "Casa", Icons.Rounded.Home, TileBlue),
+                    Quad(FavoriteSlot.OFFICE, "Oficina", Icons.Rounded.Work, TileGreen),
+                )) {
+                    val place = favorites[slot]
+                    val subtitle = when {
+                        place == null -> "Tocá para elegir"
+                        etas[slot] == 0 -> "Estás acá"
+                        etas[slot] != null -> "A ${formatMinutes(etas[slot]!!)}"
+                        place.address.isNotBlank() -> place.address
+                        else -> place.name
+                    }
+                    DestinationCard(
+                        label = label,
+                        subtitle = subtitle,
+                        icon = icon,
+                        color = color,
+                        modifier = Modifier.weight(1f),
+                        onClick = { place?.let(onFavoriteTap) ?: onFavoriteSlotTap(slot) },
                     )
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+            MapCard(
+                here = here,
+                onClick = onNavMapTap,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SecondaryButton("Viajes", Icons.Rounded.Route, TileOrange, onRidesTap)
+                SecondaryButton("Garage", Icons.Rounded.Build, OnSurfaceDim, onGarageTap)
+                SecondaryButton("Lugares", Icons.Rounded.Bookmarks, TileTeal, onPlacesTap)
+                SecondaryButton("Ajustes", Icons.Rounded.Settings, OnSurfaceDim, onSettingsTap)
+            }
+            Spacer(Modifier.height(16.dp))
         }
 
         // Persistent mini-player
@@ -190,6 +136,204 @@ fun HomeScreen(
                 onTap = { launchMusicApp(context, musicApp) },
             )
         }
+    }
+}
+
+private data class Quad(val slot: FavoriteSlot, val label: String, val icon: ImageVector, val color: Color)
+
+private fun formatMinutes(min: Int): String =
+    if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)}"
+
+@Composable
+private fun HomeHeader(dashState: DashState) {
+    val connected = dashState == DashState.READY || dashState == DashState.STREAMING
+    val connecting = dashState == DashState.CONNECTING || dashState == DashState.AUTHENTICATING
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Navigation,
+            contentDescription = null,
+            tint = GoldAccent,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "Recon Dash",
+            color = OnSurface,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(DarkSurface)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (connected || connecting) GoldAccent else OnSurfaceDim),
+            )
+            Text(
+                text = when {
+                    connected -> "Dash conectado"
+                    connecting -> "Conectando…"
+                    else -> "Dash desconectado"
+                },
+                color = if (connected) OnSurface else OnSurfaceDim,
+                fontSize = 13.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun pressScale(source: MutableInteractionSource, pressed: Float): Float {
+    val isPressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (isPressed) pressed else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        label = "pressScale",
+    )
+    return scale
+}
+
+@Composable
+private fun SearchPill(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .scale(pressScale(source, 0.97f))
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Outlined.Search, null, tint = OnSurfaceDim, modifier = Modifier.size(20.dp))
+        Text("Buscar destino", color = OnSurfaceDim, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun DestinationCard(
+    label: String,
+    subtitle: String,
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .aspectRatio(1.25f)
+            .scale(pressScale(source, 0.95f))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.78f))))
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+        Spacer(Modifier.weight(1f))
+        Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            subtitle,
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MapCard(
+    here: com.recon.dash.dash.nav.GeoPoint?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(DarkSurface),
+    ) {
+        if (here != null) {
+            // Live offline map (PMTiles) centred on the rider; a preview only — no gestures.
+            MapViewComposable(
+                modifier = Modifier.fillMaxSize(),
+                centerLat = here.lat,
+                centerLng = here.lng,
+                zoom = 14.0,
+                riderLocation = here,
+                onMapReady = { map ->
+                    map.uiSettings.setAllGesturesEnabled(false)
+                    map.uiSettings.isCompassEnabled = false
+                },
+            )
+        }
+        // Transparent layer on top so the whole card opens the full map.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.55f to Color.Transparent,
+                        1f to DarkBackground.copy(alpha = 0.75f),
+                    )
+                )
+                .clickable(onClick = onClick),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(GoldAccent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Navigation, null, tint = GoldAccent, modifier = Modifier.size(22.dp))
+            }
+            Text("Abrir mapa", color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun SecondaryButton(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .scale(pressScale(source, 0.92f))
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(DarkSurface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = OnSurface, fontSize = 12.sp)
     }
 }
 
@@ -218,28 +362,6 @@ private fun launchMusicApp(context: android.content.Context, preferredPackage: S
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
     runCatching { context.startActivity(fallback) }
-}
-
-private fun musicAppLabel(pkg: String): String = when {
-    pkg.contains("spotify") -> "Spotify"
-    pkg.contains("youtube.music") -> "YT Music"
-    pkg.contains("amazon.mp3") -> "Amazon Music"
-    pkg.contains("apple") -> "Apple Music"
-    else -> "Music"
-}
-
-private fun musicAppIcon(pkg: String): ImageVector = when {
-    pkg.contains("spotify") -> Icons.Rounded.Headphones
-    pkg.contains("youtube") -> Icons.Rounded.PlayCircle
-    pkg.contains("amazon") -> Icons.Rounded.LibraryMusic
-    else -> Icons.Rounded.MusicNote
-}
-
-private fun musicAppColor(pkg: String): Color = when {
-    pkg.contains("spotify") -> Color(0xFF1DB954)
-    pkg.contains("youtube") -> Color(0xFFFF0000)
-    pkg.contains("amazon") -> Color(0xFF25D1DA)
-    else -> TilePurple
 }
 
 @Composable
@@ -310,129 +432,4 @@ private fun MiniPlayer(
             modifier = Modifier.size(28.dp),
         )
     }
-}
-
-@Composable
-private fun SearchBarTile(onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (isPressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessHigh),
-        label = "searchScale",
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .scale(scale)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.08f))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Search,
-            contentDescription = null,
-            tint = OnSurfaceDim,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = "Search or enter destination",
-            color = OnSurfaceDim.copy(alpha = 0.7f),
-            fontSize = 15.sp,
-        )
-    }
-}
-
-@Composable
-private fun CarPlayTile(
-    label: String,
-    icon: ImageVector,
-    color: Color,
-    appIcon: Drawable? = null,
-    onClick: () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (isPressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
-        label = "tileScale",
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .scale(scale)
-            .shadow(8.dp, RoundedCornerShape(22.dp), spotColor = color.copy(alpha = 0.3f))
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(color, color.copy(alpha = 0.75f)),
-                )
-            )
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        if (appIcon != null) {
-            Image(
-                bitmap = drawableToBitmap(appIcon).asImageBitmap(),
-                contentDescription = label,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = Color.White,
-                modifier = Modifier.size(44.dp),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-
-private fun getMusicAppIcon(context: android.content.Context, pkg: String): Drawable? {
-    if (pkg.isBlank()) {
-        val fallbackApps = listOf(
-            "com.spotify.music",
-            "com.google.android.apps.youtube.music",
-            "com.amazon.mp3",
-        )
-        for (app in fallbackApps) {
-            val icon = runCatching { context.packageManager.getApplicationIcon(app) }.getOrNull()
-            if (icon != null) return icon
-        }
-        return null
-    }
-    return runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull()
-}
-
-private fun drawableToBitmap(drawable: Drawable): Bitmap {
-    if (drawable is BitmapDrawable && drawable.bitmap != null) return drawable.bitmap
-    val w = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
-    val h = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
-    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    drawable.setBounds(0, 0, canvas.width, canvas.height)
-    drawable.draw(canvas)
-    return bitmap
 }

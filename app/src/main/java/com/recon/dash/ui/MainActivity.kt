@@ -13,6 +13,8 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A location shared from Google Maps / Waze (only on a fresh launch, not on rotation).
+        if (savedInstanceState == null) com.recon.dash.share.ShareInbox.offer(intent)
         enableEdgeToEdge()
         setContent {
             ReconDashTheme {
@@ -28,6 +30,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        com.recon.dash.share.ShareInbox.offer(intent)
     }
 
     private fun hasRequiredPermissions(): Boolean {

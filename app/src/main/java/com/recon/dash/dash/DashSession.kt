@@ -66,26 +66,27 @@ class DashSession(
     @Volatile private var mediaTitle: String? = null
     @Volatile private var mediaAlbum = ""
     @Volatile private var mediaArtist = ""
+    @Volatile private var mediaPlaying = false
+    /** Bumped on every media change so the sender pushes it at once instead of waiting. */
+    @Volatile private var mediaRevision = 0
     @Volatile private var callerName: String? = null
 
-    fun updateNowPlaying(title: String?, album: String, artist: String) {
-        mediaTitle = title?.takeIf { it.isNotBlank() }
+    fun updateNowPlaying(title: String?, album: String, artist: String, playing: Boolean = true) {
+        val t = title?.takeIf { it.isNotBlank() }
+        if (t != mediaTitle || playing != mediaPlaying || album != mediaAlbum || artist != mediaArtist) {
+            DebugLog.i(TAG) { "MEDIA → dash: ${t?.let { "'$it' / '$artist'" } ?: "none"} playing=$playing state=${_state.value}" }
+            mediaRevision++
+        }
+        mediaTitle = t
         mediaAlbum = album
         mediaArtist = artist
+        mediaPlaying = playing
     }
 
     fun updateCall(caller: String?) {
-        callerName = caller?.takeIf { it.isNotBlank() }
-    }
-
-    /**
-     * Send a raw packet on the control socket, off the session scope. ADDITIVE — used only by the
-     * screen-focus probe (DashViewModel) to test candidate carousel-switch commands. Does not touch
-     * auth/projection/route-card/RTP paths. No-op if not connected.
-     */
-    fun sendRaw(packet: ByteArray) {
-        val sock = socket ?: return
-        scope.launch(Dispatchers.IO) { runCatching { sock.send(packet) } }
+        val c = caller?.takeIf { it.isNotBlank() }
+        if (c != callerName) DebugLog.i(TAG) { "CALL → dash: ${if (c != null) "incoming" else "cleared"}" }
+        callerName = c
     }
 
     // Live nav-info pushed to the dash bubble at ~1 Hz (set by NavEngine output).
@@ -501,8 +502,13 @@ class DashSession(
         }
     }
 
+    private var sentMediaRevision = -1
+    private var mediaTicks = 0
+    private val MEDIA_REFRESH_TICKS = 5
+
     private fun launchMediaInfo() {
         mediaInfoJob?.cancel()
+        sentMediaRevision = -1   // fresh session: push the current track right away
         mediaInfoJob = scope.launch(Dispatchers.IO) {
             var previousCaller: String? = null
             while (isActive && _state.value == DashState.STREAMING) {
@@ -512,9 +518,20 @@ class DashSession(
                     previousCaller != null -> runCatching { socket?.send(DashCommands.callClear()) }
                 }
                 previousCaller = caller
-                mediaTitle?.let { title ->
-                    runCatching {
-                        socket?.send(DashCommands.nowPlaying(title, mediaAlbum, mediaArtist))
+                // Same sequence as the official app: 05 17 → 05 0D → 05 58, then 05 17 + 05 19
+                // (play state). Pushed at once on change, refreshed every ~5 s otherwise.
+                val rev = mediaRevision
+                if (rev != sentMediaRevision || ++mediaTicks >= MEDIA_REFRESH_TICKS) {
+                    mediaTicks = 0
+                    sentMediaRevision = rev
+                    mediaTitle?.let { title ->
+                        runCatching {
+                            socket?.send(DashCommands.mediaSourceOn())
+                            socket?.send(DashCommands.nowPlaying(title, mediaAlbum, mediaArtist))
+                            socket?.send(DashCommands.mediaInfoValid())
+                            socket?.send(DashCommands.mediaSourceOn())
+                            socket?.send(DashCommands.mediaPlayState(mediaPlaying))
+                        }
                     }
                 }
                 delay(ROUTE_CARD_MS)

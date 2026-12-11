@@ -38,10 +38,11 @@ class NavDashBridge(
         mediaJob?.cancel()
         mediaJob = scope.launch {
             MediaSessionListener.nowPlaying.collectLatest { np ->
-                if (np != null && np.isPlaying) {
-                    session.updateNowPlaying(np.title, np.album, np.artist)
+                // Keep the track on the dash while paused (official app sends 05 19 AA, not a clear).
+                if (np != null && np.title.isNotBlank()) {
+                    session.updateNowPlaying(np.title, np.album, np.artist, np.isPlaying)
                 } else {
-                    session.updateNowPlaying(null, "", "")
+                    session.updateNowPlaying(null, "", "", false)
                 }
             }
         }
@@ -76,9 +77,10 @@ class NavDashBridge(
     fun updateProgress(progress: NavProgress) {
         // Use the maneuver's own verified dash glyph code (see Maneuver.dashCode +
         // captures/2026-08-05-bench-ownapp/SPEC.md). It reads roundaboutExitCount so a
-        // roundabout renders the correct exit-numbered glyph (0x0B..0x13 = exits 1..9).
+        // roundabout renders the correct exit-numbered glyph (0x32..0x3A = exits 1..9).
         val maneuverCode = progress.nextManeuver?.dashCode ?: 0x09
-        // Small secondary "then" glyph (05 03): the maneuver AFTER next. null → hidden on the dash.
+        // Small secondary "then" glyph (05 03): the maneuver AFTER next. Calibrated 2026-12-10:
+        // the small slot uses the same code table as the big arrow. null → hidden (0xFF).
         val secondaryCode = progress.secondManeuver?.dashCode
         val (primaryDist, primaryUnit) = toDashDistUnit(progress.distanceToManeuverM)
         val (totalDist, totalUnit) = toDashDistUnit(progress.remainingMeters)

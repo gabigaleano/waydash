@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -23,7 +24,38 @@ class HomeViewModel @Inject constructor(
     private val favoriteRepo: FavoriteRepository,
     private val navSessionManager: NavSessionManager,
     private val config: DashConfig,
+    private val router: com.recon.dash.dash.nav.Router,
 ) : ViewModel() {
+
+    /** Dash link state for the header pill (READY/STREAMING = connected). */
+    val dashState = com.recon.dash.dash.DashConnectionState.state
+
+    private companion object { const val HERE_RADIUS_M = 200.0 }
+
+    /** Offline (Valhalla + EtaModel) minutes from the rider to Casa / Oficina; absent = unknown, 0 = already there. */
+    private val _etaMinutes = MutableStateFlow<Map<FavoriteSlot, Int>>(emptyMap())
+    val etaMinutes = _etaMinutes.asStateFlow()
+
+    /** Recompute Casa/Oficina ETAs from [origin]. Silent no-op without the offline graph. */
+    fun refreshEtas(origin: com.recon.dash.dash.nav.GeoPoint?) {
+        origin ?: return
+        viewModelScope.launch {
+            if (router.load().isFailure) return@launch
+            val out = HashMap<FavoriteSlot, Int>()
+            for (slot in listOf(FavoriteSlot.HOME, FavoriteSlot.OFFICE)) {
+                val place = favorites.value[slot] ?: continue
+                val dest = com.recon.dash.dash.nav.GeoPoint(place.lat, place.lng)
+                // Already there: 0 means "Estás acá" (no point routing a few metres).
+                if (com.recon.dash.dash.nav.GeoPoint.distMeters(origin, dest) < HERE_RADIUS_M) {
+                    out[slot] = 0; continue
+                }
+                val r = router.route(origin, dest)
+                val secs = (r as? com.recon.dash.dash.nav.RouterResult.Success)?.route?.totalSeconds ?: continue
+                out[slot] = kotlin.math.max(1, kotlin.math.round(secs / 60.0).toInt())
+            }
+            _etaMinutes.value = out
+        }
+    }
 
     val favorites = favoriteRepo.observeAll()
         .map { list -> list.associateBy { it.slot } }

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Recon Dash</string>
+    <string name="share_navigate_label">Navigate with Recon Dash</string>
 </resources>

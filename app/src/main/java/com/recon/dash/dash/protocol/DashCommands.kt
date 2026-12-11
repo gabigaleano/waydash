@@ -158,6 +158,9 @@ object DashCommands {
      * (field meanings per better-dash: 0502 glyph t3c.g, 0506 unit t3c.j,
      * 0508 ETA HH:MM ASCII, 0509 total t3c.q, 0546 total unit t3c.r).
      */
+    /** Small "then" glyph value that hides it (rider-calibrated 2026-12-10; 0x00 draws a pin). */
+    const val SECONDARY_HIDDEN = 0xFF
+
     fun routeCard(
         title: String,
         projectionOn: Boolean = false,
@@ -199,7 +202,7 @@ object DashCommands {
         maneuver?.let { patch1(0x05, 0x02, it) }
         // 05 03 = the small secondary "then" glyph. The template hardcodes 0x34; patch it to the
         // real maneuver-after-next, or 0x00 to hide it when there's no following maneuver.
-        patch1(0x05, 0x03, secondaryManeuver ?: 0x00)
+        patch1(0x05, 0x03, secondaryManeuver ?: SECONDARY_HIDDEN)
         primaryUnit?.let { patch1(0x05, 0x06, it) }
         // The template carries the captured French ride's figures (total 0x004F =
         // "7.9 km", secondary 0x000A). Zero them by DEFAULT so a card sent with no live
@@ -250,7 +253,7 @@ object DashCommands {
         val tlvs = StringBuilder()
         tlvs.append("05020001").append(u8(maneuver))      // primary maneuver
         // 05 03 = small secondary "then" glyph. 0x00 hides it when there's no following maneuver.
-        tlvs.append("05030001").append(u8(secondaryManeuver ?: 0x00))
+        tlvs.append("05030001").append(u8(secondaryManeuver ?: SECONDARY_HIDDEN))
         tlvs.append("05040002").append(u16(primaryDist))  // primary distance
         tlvs.append("05060001").append(u8(primaryUnit))   // primary unit
         tlvs.append("05090002").append(u16(totalDist))    // total distance
@@ -272,7 +275,9 @@ object DashCommands {
 
     // Captured from reference app behavior. These are additive media/call cards and do not
     // alter auth, projection, route-card, ACK, or RTP packet behavior.
-    private const val MEDIA_FIELD_MAX = 20
+    // The official RE app truncates each field to 19 characters (seen in its own packet log,
+    // 2026-12-10: "Matroda & Alex Mill", "All That Matters (E").
+    private const val MEDIA_FIELD_MAX = 19
 
     private fun mediaField(value: String): ByteArray =
         value.take(MEDIA_FIELD_MAX).toByteArray(Charsets.UTF_8)
@@ -289,6 +294,16 @@ object DashCommands {
         return K1GPacket.build(K1GPacket.tlv(0x05, 0x0D, value))
     }
 
+    // Media framing used by the official RE app around every 05 0D (its own packet log,
+    // 2026-12-10). Without it the dash Music screen keeps saying "Iniciar contenido desde el
+    // teléfono": 05 17 55 = a media source is present, 05 58 55 = track info valid,
+    // 05 19 = playback state (55 playing, AA paused).
+    fun mediaSourceOn(): ByteArray = K1GPacket.build(K1GPacket.tlv(0x05, 0x17, 0x55))
+    fun mediaInfoValid(valid: Boolean = true): ByteArray =
+        K1GPacket.build(K1GPacket.tlv(0x05, 0x58, if (valid) 0x55 else 0xAA))
+    fun mediaPlayState(playing: Boolean): ByteArray =
+        K1GPacket.build(K1GPacket.tlv(0x05, 0x19, if (playing) 0x55 else 0xAA))
+
     /** 05 22: NUL-terminated caller display name. */
     fun callNotify(callerName: String): ByteArray =
         K1GPacket.build(
@@ -298,15 +313,6 @@ object DashCommands {
     /** Clears a previously repeated 05 22 call card. */
     fun callClear(): ByteArray =
         K1GPacket.build(K1GPacket.tlv(0x05, 0x22, byteArrayOf(0x00)))
-
-    /**
-     * SCREEN-FOCUS PROBE (unverified). Candidate "switch the dash carousel to screen N" command.
-     * A first sweep proved 06 80 <byte> does NOT switch screens, so this now sweeps the whole
-     * 06-command family: send 06 <sub> <value>. The probe (DashViewModel) walks sub-codes we don't
-     * already use, watching which makes the dash jump to Nav/Phone/Media. Purely additive.
-     */
-    fun screenFocusProbe(sub: Int, value: Int): ByteArray =
-        K1GPacket.build(K1GPacket.tlv(0x06, sub and 0xFF, value and 0xFF))
 
     private fun indexOf(haystack: ByteArray, needle: ByteArray, fromEnd: Boolean = false): Int {
         val range = if (fromEnd) (haystack.size - needle.size downTo 0) else (0..haystack.size - needle.size)

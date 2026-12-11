@@ -2,6 +2,12 @@ package com.recon.dash.ui
 
 import androidx.compose.animation.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -59,6 +65,35 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         val oLng = origin?.lng ?: 0.0
         // Encode: place names can contain "/", "?" or "%" ("YPF Full / Shop"), which break the route.
         return "${Routes.ROUTE_PREVIEW}/${android.net.Uri.encode(name)}/$lat/$lng/$oLat/$oLng"
+    }
+
+    // Location shared from Google Maps / Waze → resolve → route preview (Recon Dash routes it).
+    val sharedPayload by com.recon.dash.share.ShareInbox.pending.collectAsState()
+    var resolvingShare by remember { mutableStateOf(false) }
+    LaunchedEffect(sharedPayload) {
+        val payload = sharedPayload ?: return@LaunchedEffect
+        resolvingShare = true
+        val here = LocationHelper.getLastKnown(context)
+        val dest = com.recon.dash.share.SharedLocation.resolve(payload, here?.lat, here?.lng)
+        resolvingShare = false
+        com.recon.dash.share.ShareInbox.consume()
+        if (dest != null) {
+            navController.navigate(routePreviewPath(dest.name, dest.location.lat, dest.location.lng)) {
+                launchSingleTop = true
+            }
+        } else {
+            android.widget.Toast.makeText(
+                context, "Couldn't find a location in what was shared", android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    if (resolvingShare) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            title = { androidx.compose.material3.Text("Opening shared location…") },
+            text = { androidx.compose.material3.LinearProgressIndicator() },
+        )
     }
 
     NavHost(

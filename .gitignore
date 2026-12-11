@@ -35,3 +35,6 @@ valhalla/src/main/jniLibs/**/*.so
 
 # OBD / Car Scanner raw dumps (personal telemetry, large)
 raw-dumps/
+
+# Superdesign design workspace (kept local, not versioned)
+.superdesign/
