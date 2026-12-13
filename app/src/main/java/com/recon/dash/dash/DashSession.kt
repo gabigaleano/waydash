@@ -21,7 +21,6 @@ enum class DashState { IDLE, CONNECTING, AUTHENTICATING, READY, STREAMING, ERROR
  */
 class DashSession(
     private val scope: CoroutineScope,
-    private val mode: DashMode = DashMode.DIGITAL,
     // When true, digital idle opens the projection window and shows the wallpaper (replaces the
     // dash's native RPM screen). When false, the dash keeps its own RPM screen when idle.
     private val projectWhenIdle: Boolean = false,
@@ -39,6 +38,11 @@ class DashSession(
 
     private val _state = MutableStateFlow(DashState.IDLE)
     val state = _state.asStateFlow()
+
+    // Follows the style set on the dash (09 07). Digital until the dash says otherwise.
+    private val _dashMode = MutableStateFlow(DashMode.DIGITAL)
+    val dashMode = _dashMode.asStateFlow()
+    private val mode: DashMode get() = _dashMode.value
 
     private var socket: DashSocket? = null
     private var auth: DashAuth? = null
@@ -61,6 +65,8 @@ class DashSession(
     private var routeCardJob: Job? = null
     private var heartbeatJob: Job? = null
     private var navInfoJob: Job? = null
+    /** The nav entry/exit sequence in flight. They take ~2 s, so a newer one replaces the older. */
+    private var screenJob: Job? = null
     private var mediaInfoJob: Job? = null
 
     @Volatile private var mediaTitle: String? = null
@@ -155,7 +161,7 @@ class DashSession(
     fun startStreaming() {
         if (_state.value != DashState.READY) return
         _state.value = DashState.STREAMING
-        if (mode == DashMode.DIGITAL) launchProjectionHeartbeat()
+        launchProjectionHeartbeat()
         launchRouteCardKeepAlive()
         launchNavInfo()
         launchMediaInfo()
@@ -178,7 +184,7 @@ class DashSession(
             // Because we no longer project when idle (dash stays on its native RPM screen),
             // nav must open projection itself — otherwise only turn-by-turn is sent and the
             // map never appears. This runs the proven nav-entry sequence.
-            navChromeEnabled && !wasNavigating -> scope.launch(Dispatchers.IO) {
+            navChromeEnabled && !wasNavigating -> launchScreenChange {
                 socket?.let { s ->
                     if (mode == DashMode.DIGITAL) enterNavMode(s) else enterAnalogueNavMode(s)
                 }
@@ -191,7 +197,7 @@ class DashSession(
             //  - projectWhenIdle ON  → keep projection open and fall back to the idle wallpaper.
             //  - projectWhenIdle OFF → close projection so the dash returns to its native RPM
             //    screen (instead of a frozen map).
-            mode == DashMode.DIGITAL && wasNavigating -> scope.launch(Dispatchers.IO) {
+            mode == DashMode.DIGITAL && wasNavigating -> launchScreenChange {
                 if (projectWhenIdle) {
                     socket?.let { enterIdleProjectionMode(it) }
                 } else {
@@ -199,6 +205,35 @@ class DashSession(
                     delay(40)
                     socket?.send(DashCommands.projectionOff())
                 }
+            }
+            wasNavigating -> launchScreenChange { socket?.send(DashCommands.projectionStop()) }
+        }
+    }
+
+    private fun launchScreenChange(block: suspend () -> Unit) {
+        screenJob?.cancel()
+        screenJob = scope.launch(Dispatchers.IO) { block() }
+    }
+
+    /**
+     * The dash reported its style. Before READY this only records it ([runSession] then picks the
+     * right entry). Mid-session it also moves the dash over to the matching screen.
+     */
+    private fun onDashStyle(newMode: DashMode) {
+        if (newMode == mode) return
+        DebugLog.i(TAG) { "Dash style changed: $mode -> $newMode" }
+        _dashMode.value = newMode
+        if (_state.value != DashState.READY && _state.value != DashState.STREAMING) return
+        launchScreenChange {
+            val s = socket ?: return@launchScreenChange
+            if (newMode == DashMode.ANALOGUE) {
+                s.send(DashCommands.projectionStop()); delay(40)
+                s.send(DashCommands.projectionOff()); delay(40)
+                if (navChromeEnabled) enterAnalogueNavMode(s)
+            } else if (navChromeEnabled) {
+                enterNavMode(s)
+            } else if (projectWhenIdle) {
+                enterIdleProjectionMode(s)
             }
         }
     }
@@ -208,7 +243,7 @@ class DashSession(
         // READY after we tear down (which would re-trigger streaming on a dead socket).
         sessionJob?.cancel(); sessionJob = null
         rxJob?.cancel(); projHbJob?.cancel(); routeCardJob?.cancel(); heartbeatJob?.cancel()
-        navInfoJob?.cancel(); mediaInfoJob?.cancel()
+        navInfoJob?.cancel(); mediaInfoJob?.cancel(); screenJob?.cancel()
         navActive = false
         navChromeEnabled = false
         socket?.let {
@@ -309,6 +344,7 @@ class DashSession(
             sock.send(DashCommands.routeCard(destinationName, projectionOn = false))
             delay(if (it < 1) 100 else 500)
         }
+        sock.send(DashCommands.projectionFrame()); delay(60)          // navigation active
         sock.send(DashCommands.navPlaceholder()); delay(10)
         sock.send(DashCommands.navStart()); delay(40)
         sock.send(DashCommands.routeCard(destinationName, projectionOn = false))
@@ -438,6 +474,10 @@ class DashSession(
                 TelemetryBus.emit(pkt0C)
                 continue
             }
+            // ── 09 07: the dash's own style (analogue / digital) ──
+            if (tlv.type == 0x09 && tlv.sub == 0x07) {
+                DashMode.fromStyleFlag(tlv.value.firstOrNull())?.let { onDashStyle(it) }
+            }
             // Log every OTHER incoming event in FULL so its TLV can be identified + mapped.
             // SCREENEVT: any dash->app event that ISN'T a known ack/telemetry/auth/joystick is a
             // candidate "the active carousel screen changed" announcement. We tag it distinctly so
@@ -465,7 +505,11 @@ class DashSession(
         projHbJob?.cancel()
         projHbJob = scope.launch(Dispatchers.IO) {
             while (isActive && _state.value == DashState.STREAMING) {
-                socket?.send(DashCommands.projectionFrame())
+                // 05 56 reads as "navigation active", not only "projection": an analogue dash that got
+                // the arrows without it said "no active navigation" (bench, 2026-12-13).
+                if (mode == DashMode.DIGITAL || navChromeEnabled) {
+                    socket?.send(DashCommands.projectionFrame())
+                }
                 delay(PROJ_HB_MS)
             }
         }
@@ -494,6 +538,7 @@ class DashSession(
                             primaryUnit = navPrimaryUnit,
                             totalDist = navTotalDist,
                             totalUnit = navTotalUnit,
+                            projectionOn = mode == DashMode.DIGITAL,
                         )
                     )
                 }
@@ -541,7 +586,7 @@ class DashSession(
 
     private fun fail(msg: String) {
         DebugLog.e(TAG, { "ERROR — $msg" })
-        rxJob?.cancel(); heartbeatJob?.cancel(); mediaInfoJob?.cancel()
+        rxJob?.cancel(); heartbeatJob?.cancel(); mediaInfoJob?.cancel(); screenJob?.cancel()
         socket?.close(); socket = null
         _state.value = DashState.ERROR
         onError?.invoke(msg)

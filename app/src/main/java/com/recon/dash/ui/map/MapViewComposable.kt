@@ -16,8 +16,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.recon.dash.dash.nav.GeoPoint
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -25,6 +29,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.LineLayer
@@ -79,9 +84,17 @@ fun MapViewComposable(
     pickedPoint: GeoPoint? = null,
     onLongPress: ((GeoPoint) -> Unit)? = null,
     onCameraIdle: ((GeoPoint) -> Unit)? = null,
+    // Gap between the status bar and the compass; screens with a top bar push it below that.
+    compassTop: Dp = 12.dp,
 ) {
     val context = LocalContext.current
-    val mapView = remember { MapLibre.getInstance(context); MapView(context) }
+    // Texture mode: the default SurfaceView is a separate window layer that ignores fades, clips and
+    // draw order, so during screen transitions the two screens' maps were drawn over each other.
+    val mapView = remember {
+        MapLibre.getInstance(context)
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true))
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapRef = remember { arrayOfNulls<MapLibreMap>(1) }
     val styleRef = remember { arrayOfNulls<Style>(1) }
     val longPress = rememberUpdatedState(onLongPress)
@@ -92,16 +105,34 @@ fun MapViewComposable(
     val density = LocalDensity.current
     val statusBarPx = WindowInsets.statusBars.getTop(density)
     val compassMarginPx = with(density) { 12.dp.roundToPx() }
+    // The status bar height can still be 0 on the first composition, so it is read when the map is
+    // ready and applied again whenever it changes.
+    val compassTopPx = rememberUpdatedState(statusBarPx + with(density) { compassTop.roundToPx() })
+    LaunchedEffect(compassTopPx.value) {
+        mapRef[0]?.uiSettings?.setCompassMargins(0, compassTopPx.value, compassMarginPx, 0)
+    }
 
-    DisposableEffect(mapView) {
+    DisposableEffect(mapView, lifecycle) {
         mapView.onCreate(null)
+        // A texture keeps its surface in the background, so the map must be told to stop drawing
+        // when the screen goes off. addObserver replays the events up to the current state.
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
         mapView.getMapAsync { map ->
             mapRef[0] = map
             map.setStyle(Style.Builder().fromJson(baseStyleJson(context))) { style ->
                 styleRef[0] = style
                 map.uiSettings.isLogoEnabled = false
                 map.uiSettings.isAttributionEnabled = false
-                map.uiSettings.setCompassMargins(0, statusBarPx + compassMarginPx, compassMarginPx, 0)
+                map.uiSettings.setCompassMargins(0, compassTopPx.value, compassMarginPx, 0)
                 style.addImage(DEST_ICON, buildPinBitmap())
                 style.addImage(ORIGIN_ICON, buildOriginBitmap())
                 style.addImage(RIDER_ICON, buildRiderArrowBitmap())
@@ -123,7 +154,12 @@ fun MapViewComposable(
                 onMapReady?.invoke(map)
             }
         }
-        onDispose { mapView.onDestroy() }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
+            mapView.onDestroy()
+        }
     }
 
     // Update route/marker in place whenever they change (no map recreation).

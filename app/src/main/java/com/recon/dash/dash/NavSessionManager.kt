@@ -144,11 +144,13 @@ class NavSessionManager @Inject constructor() {
             markerBearing = markerBearing,
             traveledGeometry = traveled,
             aheadGeometry = ahead,
-            distanceToManeuverM = p.distanceToManeuverM,
-            nextManeuver = p.nextManeuver,
-            secondManeuver = p.secondManeuver,
-            remainingMeters = p.remainingMeters,
-            etaSeconds = p.etaSeconds * trafficFactor,
+            // Arrived: no updates follow, so whatever is left here stays on the dash. Show zero and
+            // the destination, not the last few metres.
+            distanceToManeuverM = if (p.arrived) 0.0 else p.distanceToManeuverM,
+            nextManeuver = if (p.arrived) null else p.nextManeuver,
+            secondManeuver = if (p.arrived) null else p.secondManeuver,
+            remainingMeters = if (p.arrived) 0.0 else p.remainingMeters,
+            etaSeconds = if (p.arrived) 0.0 else p.etaSeconds * trafficFactor,
             offRoute = offRoute,
             offRouteSuspect = p.offRouteSuspect || (p.offRoute && !offRoute),
             arrived = p.arrived,

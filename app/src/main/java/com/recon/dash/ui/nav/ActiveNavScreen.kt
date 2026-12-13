@@ -67,6 +67,7 @@ fun ActiveNavScreen(
             travelledGeometry = travelledGeometry,
             aheadGeometry = aheadGeometry,
             followRider = true,
+            compassTop = 4.dp,   // beside the dash badge, above the turn card
             destination = viewModel.destination,
             riderLocation = riderPosition,
             riderBearing = riderBearing,

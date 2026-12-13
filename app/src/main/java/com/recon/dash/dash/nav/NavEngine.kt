@@ -17,7 +17,8 @@ import kotlin.math.max
  *  - Exposes [Progress.puckOnRoute]: whether the rider marker should ride the route line or show
  *    the real GPS position. The marker leaves the line as soon as the rider clearly isn't on it —
  *    long before off-route is confirmed — so a detour is visible immediately (no "stuck dot").
- *  - Arrival requires true proximity to the destination point, not merely remaining≈0.
+ *  - Arrival requires true proximity to the destination point, not merely remaining≈0, with a
+ *    wider radius once the rider has stopped (parked near the pin).
  *  - Exposes the snapped point + a traveled/ahead split so the map can trim the line behind
  *    the rider (all consumers share this one computation via NavSessionManager).
  *
@@ -49,7 +50,16 @@ class NavEngine(
 
     companion object {
         private const val TAG = "NavEngine"
-        private const val ARRIVE_M = 30.0
+        // Arrival while still riding: close enough that the rider is pulling up.
+        private const val ARRIVE_M = 40.0
+        private const val ARRIVE_DIRECT_M = 70.0
+        // Arrival once stopped: riders park near the pin, not on it (2026-12-11 ride: parked 4 min
+        // at 33-38 m and never "arrived" under the old 30 m rule). Straight-line distance, because
+        // the route may still loop around the block; the route cap keeps a round trip from ending
+        // at its own start.
+        private const val ARRIVE_STOPPED_DIRECT_M = 60.0
+        private const val ARRIVE_STOPPED_ROUTE_M = 250.0
+        private const val ARRIVE_STOPPED_MS = 10_000L
         private const val DEFAULT_SPEED_MPS = 11.0    // ~40 km/h fallback when GPS speed is 0
         // Off-route distance threshold, TIERED by speed (Google's approach): sparse route
         // polylines + curves/roundabouts produce large transient snap errors (we saw 70-140m on
@@ -95,6 +105,7 @@ class NavEngine(
     private var offFixes = 0               // fixes in the current suspicion
     private var strongOff = false          // current suspicion saw a wrong heading / very-far fix
     private var puckOnRoute = true
+    private var stoppedSinceMs = -1L       // start of the current standstill (-1 = moving)
     private var acquired = false           // false until the first successful snap
 
     private val geom = route.geometry
@@ -212,7 +223,10 @@ class NavEngine(
         // 5. Arrival requires TRUE destination proximity (not just remaining≈0, which a mis-snap
         //    near the end could fake).
         val destDist = route.destination?.let { GeoPoint.distMeters(pos, it) } ?: Double.MAX_VALUE
-        val arrived = remaining <= ARRIVE_M && destDist <= ARRIVE_M * 2
+        if (moving) stoppedSinceMs = -1L else if (stoppedSinceMs < 0) stoppedSinceMs = now
+        val parked = stoppedSinceMs >= 0 && now - stoppedSinceMs >= ARRIVE_STOPPED_MS
+        val arrived = (remaining <= ARRIVE_M && destDist <= ARRIVE_DIRECT_M) ||
+            (parked && remaining <= ARRIVE_STOPPED_ROUTE_M && destDist <= ARRIVE_STOPPED_DIRECT_M)
 
         // ETA from the router's own time model (speed limits, road class, turn costs), scaled by
         // the fraction of the route still ahead — like Google/Waze. Dividing by instantaneous GPS

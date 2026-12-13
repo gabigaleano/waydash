@@ -178,7 +178,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onGoTo = { place ->
                     navController.navigate(routePreviewPath(place.name, place.location.lat, place.location.lng))
                 },
-                dashViewModel = dashViewModel,
             )
         }
         composable(

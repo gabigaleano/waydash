@@ -169,7 +169,7 @@ fun SettingsScreen(
             DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
         }
         Text(
-            "Navigation connects to the paired dash by itself. Choose Map or Arrows only on the Navigation screen.",
+            "Navigation connects to the paired dash by itself. It shows the map when the dash is set to digital, and turn arrows when it is set to analog.",
             color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
             modifier = Modifier.padding(start = 4.dp, top = 6.dp),
         )
