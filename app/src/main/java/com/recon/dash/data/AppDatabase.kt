@@ -16,7 +16,7 @@ class Converters {
 @Database(
     entities = [FavoritePlace::class, RideRecord::class, FuelFillup::class, ServiceItem::class,
         RouteDivergenceRecord::class],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -62,13 +62,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v6→v7: fuel burnt per ride (null for rides recorded before this). */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE ride_records ADD COLUMN fuelLitres REAL")
+                db.execSQL("ALTER TABLE ride_records ADD COLUMN fuelDistanceMeters REAL")
+                db.execSQL("ALTER TABLE ride_records ADD COLUMN fuelCost REAL")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "recon_dash.db",
-                ).addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                ).addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .fallbackToDestructiveMigration()
                 .build().also { instance = it }
             }

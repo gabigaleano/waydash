@@ -1,11 +1,17 @@
 package com.recon.dash.data
 
 import android.location.Location
+import com.recon.dash.dash.TelemetryBus
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.dash.nav.PolylineCodec
 import com.recon.dash.util.DebugLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -15,11 +21,13 @@ data class RideStats(
     val avgSpeedKmh: Double = 0.0,
     val maxSpeedKmh: Double = 0.0,
     val pointCount: Int = 0,
+    val fuelLitres: Double? = null,
 )
 
 @Singleton
 class RideRecorder @Inject constructor(
     private val dao: RideRecordDao,
+    private val fillups: FuelFillupDao,
 ) {
     companion object {
         private const val TAG = "RideRecorder"
@@ -36,10 +44,29 @@ class RideRecorder @Inject constructor(
     private var startTime: Long = 0
     private var currentRecordId: Long = 0
     private var destinationName: String = ""
-    private var totalDistance: Double = 0.0
+    @Volatile private var totalDistance: Double = 0.0
     private var maxSpeed: Float = 0f
     private var lastLocation: Location? = null
     private val trackPoints = ArrayList<GeoPoint>()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var fuelJob: Job? = null
+    private var fuel = FuelMeter()
+
+    private fun followFuel() {
+        val meter = FuelMeter().also { fuel = it }
+        fuelJob?.cancel()
+        fuelJob = scope.launch {
+            TelemetryBus.packets.collect { p ->
+                if (p.type != 0x0C) return@collect
+                val bytes = p.raw.map { it.toInt() and 0xFF }
+                when {
+                    p.sub == 0x07 && bytes.size == 2 -> meter.onRange(bytes[0] * 256 + bytes[1], p.timestampMs, totalDistance)
+                    p.sub == 0x25 && bytes.size == 1 -> meter.onBarPercent(bytes[0], p.timestampMs, totalDistance)
+                }
+            }
+        }
+    }
 
     /**
      * Begin tracking a ride in memory. The record is NOT written to the database
@@ -60,6 +87,7 @@ class RideRecorder @Inject constructor(
         trackPoints.clear()
         trackPoints.add(GeoPoint(startLat, startLng))
 
+        followFuel()
         _isRecording.value = true
         _stats.value = RideStats()
         DebugLog.i(TAG) { "Recording started — dest=$destination" }
@@ -92,12 +120,14 @@ class RideRecorder @Inject constructor(
             avgSpeedKmh = avgSpeed,
             maxSpeedKmh = maxSpeed.toDouble(),
             pointCount = trackPoints.size,
+            fuelLitres = fuel.use(totalDistance)?.litres,
         )
     }
 
     suspend fun stop(): RideRecord? {
         if (!_isRecording.value) return null
         _isRecording.value = false
+        fuelJob?.cancel()
 
         // Discard trivial rides — don't pollute history with zero/short tracks.
         if (totalDistance < MIN_RIDE_DISTANCE_M) {
@@ -111,6 +141,10 @@ class RideRecorder @Inject constructor(
         val avgSpeed = if (duration > 0) (totalDistance / 1000.0) / (duration / 3600.0) else 0.0
         val endPoint = trackPoints.lastOrNull()
         val encodedTrack = PolylineCodec.encode(trackPoints)
+        val burnt = fuel.use(totalDistance)
+        val pricePerLitre = burnt?.let {
+            fillups.lastTwo().firstOrNull { f -> f.costInr > 0 && f.litres > 0 }?.let { f -> f.costInr / f.litres }
+        }
 
         val record = RideRecord(
             startTime = startTime,
@@ -125,10 +159,13 @@ class RideRecorder @Inject constructor(
             endLat = endPoint?.lat ?: 0.0,
             endLng = endPoint?.lng ?: 0.0,
             encodedPolyline = encodedTrack,
+            fuelLitres = burnt?.litres,
+            fuelDistanceMeters = burnt?.distanceMeters,
+            fuelCost = pricePerLitre?.let { burnt.litres * it },
         )
         currentRecordId = dao.insert(record)
 
-        DebugLog.i(TAG) { "Ride saved — ${totalDistance.toInt()}m, ${trackPoints.size} points, ${duration}s" }
+        DebugLog.i(TAG) { "Ride saved — ${totalDistance.toInt()}m, ${trackPoints.size} points, ${duration}s, fuel=${burnt?.litres ?: "unknown"}" }
         trackPoints.clear()
         return record.copy(id = currentRecordId)
     }
@@ -136,6 +173,7 @@ class RideRecorder @Inject constructor(
     fun discard() {
         if (!_isRecording.value) return
         _isRecording.value = false
+        fuelJob?.cancel()
         trackPoints.clear()
         DebugLog.i(TAG) { "Recording discarded (in-memory, nothing persisted)" }
     }

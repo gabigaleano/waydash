@@ -19,6 +19,12 @@ data class RideRecord(
     val endLat: Double = 0.0,
     val endLng: Double = 0.0,
     val encodedPolyline: String = "",
+    /** Fuel burnt, from the dash; null when it was not connected for most of the ride. */
+    val fuelLitres: Double? = null,
+    /** Distance [fuelLitres] was measured over. */
+    val fuelDistanceMeters: Double? = null,
+    /** [fuelLitres] at the price of the last fill-up when the ride was saved; null without one. */
+    val fuelCost: Double? = null,
 )
 
 @Dao

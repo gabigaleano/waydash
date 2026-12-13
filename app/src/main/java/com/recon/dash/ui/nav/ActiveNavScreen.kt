@@ -137,6 +137,7 @@ fun ActiveNavScreen(
                                 SummaryStat("Distance", formatSummaryDistance(s.distanceMeters))
                                 SummaryStat("Time", formatSummaryDuration(s.durationSeconds))
                                 SummaryStat("Avg speed", "${s.avgSpeedKmh.toInt()} km/h")
+                                s.fuelLitres?.let { SummaryStat("Fuel", com.recon.dash.data.formatLitres(it)) }
                             }
                         }
                     }

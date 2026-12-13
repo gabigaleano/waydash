@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.RideRecord
+import com.recon.dash.data.formatLitres
+import com.recon.dash.data.kmPerLitre
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
@@ -90,6 +92,7 @@ fun RideHistoryScreen(
         ) {
             StatBlock(value = "${rides.size}", label = "Rides")
             StatBlock(value = "%.0f km".format(totalKm), label = "Total")
+            rides.kmPerLitre()?.let { StatBlock(value = "%.0f km/l".format(it), label = "Average") }
         }
 
         Spacer(Modifier.height(20.dp))
@@ -123,6 +126,7 @@ private fun StatBlock(value: String, label: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onClick: () -> Unit) {
     val dateFormat = remember { SimpleDateFormat("EEE dd MMM · HH:mm", Locale.getDefault()) }
@@ -146,11 +150,12 @@ private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onCl
             to = ends?.second?.cardLine() ?: ride.destinationName.ifBlank { null },
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
             MiniStat(formatDuration(ride.durationSeconds))
             MiniStat("%.0f km/h avg".format(ride.avgSpeedKmh))
-            MiniStat("%.0f max".format(ride.maxSpeedKmh))
+            MiniStat("%.0f km/h max".format(ride.maxSpeedKmh))
+            ride.fuelLitres?.let { MiniStat(formatLitres(it)) }
         }
     }
 }

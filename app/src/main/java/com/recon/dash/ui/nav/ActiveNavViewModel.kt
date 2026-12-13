@@ -33,6 +33,7 @@ data class RideSummary(
     val distanceMeters: Double,
     val durationSeconds: Long,
     val avgSpeedKmh: Double,
+    val fuelLitres: Double? = null,
 )
 
 data class NavDisplayState(
@@ -513,6 +514,7 @@ class ActiveNavViewModel @Inject constructor(
             distanceMeters = s.distanceMeters,
             durationSeconds = s.durationSeconds,
             avgSpeedKmh = s.avgSpeedKmh,
+            fuelLitres = s.fuelLitres,
         )
         _navState.value = _navState.value.copy(arrived = true, summary = summary)
 
