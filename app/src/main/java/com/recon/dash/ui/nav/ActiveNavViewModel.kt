@@ -367,7 +367,7 @@ class ActiveNavViewModel @Inject constructor(
         lastFixAtMs = nowMs
         com.recon.dash.util.NavLog.event(
             "fix_src",
-            "prov=${location.provider} acc=${accuracy.toInt()} gapMs=$gapMs v=${"%.1f".format(speed)}",
+            "prov=${location.provider} acc=${accuracy.toInt()} gapMs=$gapMs v=${"%.1f".format(java.util.Locale.ROOT, speed)}",
         )
 
         // Reject coarse NETWORK fixes while GPS is fresh. NETWORK (cell/wifi) fixes are ~100 m-1 km

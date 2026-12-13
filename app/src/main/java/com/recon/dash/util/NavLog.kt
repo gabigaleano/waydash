@@ -1,5 +1,7 @@
 package com.recon.dash.util
 
+import java.util.Locale
+
 /**
  * Structured, greppable navigation logging. Every line is `PREFIX key=value key=value …` so a
  * single `adb logcat -s NavLog` reconstructs a whole ride and can be parsed/plotted.
@@ -100,7 +102,7 @@ object NavLog {
 
     // ── formatting internals ──
     private fun kv(vararg pairs: Pair<String, String>) = pairs.joinToString(" ") { "${it.first}=${it.second}" }
-    private fun fmt0(v: Double) = if (v.isFinite()) "%.0f".format(v) else "inf"
-    private fun fmt1(v: Double) = if (v.isFinite()) "%.1f".format(v) else "inf"
-    private fun fmt6(v: Double) = "%.6f".format(v)
+    private fun fmt0(v: Double) = if (v.isFinite()) "%.0f".format(Locale.ROOT, v) else "inf"
+    private fun fmt1(v: Double) = if (v.isFinite()) "%.1f".format(Locale.ROOT, v) else "inf"
+    private fun fmt6(v: Double) = "%.6f".format(Locale.ROOT, v)
 }
