@@ -74,18 +74,18 @@ class VoiceManager private constructor(context: Context) {
 
     /**
      * Call every nav tick. [maneuver] is the upcoming turn (null = none), [distanceM] the
-     * distance to it, [remainingM] distance to the destination.
+     * distance to it, [atDestination] whether navigation considers the trip finished.
      */
-    fun maybeAnnounce(maneuver: Maneuver?, distanceM: Double, remainingM: Double) {
+    fun maybeAnnounce(maneuver: Maneuver?, distanceM: Double, atDestination: Boolean) {
         if (_mode.value == VoiceMode.OFF) return
 
         // Arrival (announced once).
-        if (remainingM in 0.0..ARRIVE_M && !arrived) {
+        if (atDestination && !arrived) {
             arrived = true
             if (_mode.value == VoiceMode.FULL) speak("You have arrived at your destination") else chime()
             return
         }
-        if (remainingM > ARRIVE_M) arrived = false
+        if (!atDestination) arrived = false
 
         if (maneuver == null) return
         // New maneuver → reset the per-turn de-dupe flags.
@@ -152,7 +152,6 @@ class VoiceManager private constructor(context: Context) {
         private const val TAG = "VoiceManager"
         private const val FAR_M = 450.0
         private const val NEAR_M = 60.0
-        private const val ARRIVE_M = 30.0
         private const val KEY_MODE = "mode"
 
         @Volatile private var instance: VoiceManager? = null

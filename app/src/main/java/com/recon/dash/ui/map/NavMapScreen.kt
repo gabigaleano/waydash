@@ -38,7 +38,6 @@ fun NavMapScreen(
     onSearchTap: () -> Unit,
     onBack: () -> Unit,
     onGoTo: (SearchResult) -> Unit = {},
-    dashViewModel: com.recon.dash.ui.DashViewModel? = null,
 ) {
     val context = LocalContext.current
     // Center on the rider's last-known location if we have one, else Buenos Aires.
@@ -60,6 +59,7 @@ fun NavMapScreen(
             centerLng = centerLng,
             zoom = if (here != null) 15.0 else 11.0,
             followRider = false,
+            compassTop = 80.dp,   // below the search bar
             riderLocation = myLocation,   // show a marker at the rider, but don't follow
             onMapReady = { map = it },
             pickedPoint = pin,
@@ -89,19 +89,6 @@ fun NavMapScreen(
             Icon(Icons.Rounded.Search, null, tint = GoldAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text("Where to?", color = OnSurface.copy(alpha = 0.6f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        }
-
-        // What the dash shows when navigating: the moving map, or just the turn arrows.
-        dashViewModel?.let { dvm ->
-            val dashMode by dvm.mode.collectAsStateWithLifecycle()
-            val dashState by dvm.connectionState.collectAsStateWithLifecycle()
-            val locked = dashState != com.recon.dash.dash.DashState.IDLE && dashState != com.recon.dash.dash.DashState.ERROR
-            com.recon.dash.ui.DashModeSwitch(
-                mode = dashMode,
-                locked = locked,
-                onSelect = { dvm.setMode(it) },
-                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 80.dp),
-            )
         }
 
         Column(

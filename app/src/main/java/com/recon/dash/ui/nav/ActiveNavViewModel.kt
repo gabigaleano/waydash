@@ -441,11 +441,11 @@ class ActiveNavViewModel @Inject constructor(
 
         // Stay quiet about the OLD route's turns while the rider is off it (suspected or
         // confirmed) — the next instruction they hear should be from the new route.
-        if (!progress.offRoute && !progress.offRouteSuspect) {
+        if (progress.arrived || (!progress.offRoute && !progress.offRouteSuspect)) {
             voiceManager?.maybeAnnounce(
                 progress.nextManeuver,
                 progress.distanceToManeuverM,
-                progress.remainingMeters,
+                progress.arrived,
             )
         }
 

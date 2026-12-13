@@ -40,11 +40,6 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getString(KEY_PASSWORD, DEFAULT_PASSWORD) ?: DEFAULT_PASSWORD
         set(v) = prefs.edit().putString(KEY_PASSWORD, v).apply()
 
-    var mode: DashMode
-        get() = runCatching { DashMode.valueOf(prefs.getString(KEY_MODE, DashMode.DIGITAL.name)!!) }
-            .getOrDefault(DashMode.DIGITAL)
-        set(v) = prefs.edit().putString(KEY_MODE, v.name).apply()
-
     var musicApp: String
         get() = prefs.getString(KEY_MUSIC_APP, "") ?: ""
         set(v) = prefs.edit().putString(KEY_MUSIC_APP, v).apply()
@@ -158,7 +153,6 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_PREFIX   = "ssid_prefix"
         private const val KEY_SSID     = "ssid"
         private const val KEY_PASSWORD = "password"
-        private const val KEY_MODE     = "dash_mode"
         private const val KEY_MUSIC_APP = "music_app"
         private const val KEY_VISIBLE_SLOTS = "visible_custom_slots"
         private const val KEY_THEME = "theme_mode"

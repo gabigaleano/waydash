@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-app brand mark: the two-tone chevron from ic_launcher_foreground, without the ring and
+     cropped to the arrow. Keep the paths and colours in sync with the launcher icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <group
+        android:translateX="-34"
+        android:translateY="-33">
+        <path
+            android:fillColor="#D4A55A"
+            android:pathData="M54,33 L70,73 L54,64 L38,73 Z" />
+        <path
+            android:fillColor="#F0CB84"
+            android:pathData="M54,33 L54,64 L38,73 Z" />
+    </group>
+</vector>

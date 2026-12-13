@@ -54,9 +54,6 @@ class DashViewModel @Inject constructor(
         private const val LOG_MAX = 300
     }
 
-    private val _mode = MutableStateFlow(config.mode)
-    val mode = _mode.asStateFlow()
-
     private val _connectionState = MutableStateFlow(DashState.IDLE)
     val connectionState = _connectionState.asStateFlow()
 
@@ -78,6 +75,7 @@ class DashViewModel @Inject constructor(
     private var wifiCollectJob: Job? = null
     private var stateCollectJob: Job? = null
     private var renderJob: Job? = null
+    private var dashModeJob: Job? = null
 
     // Digital-only pipeline
     private var encoder: DashEncoder? = null
@@ -97,17 +95,10 @@ class DashViewModel @Inject constructor(
     // (never connected → show the error). Reset on each fresh connect()/disconnect().
     @Volatile private var wasEverStreaming = false
 
-    fun setMode(mode: DashMode) {
-        if (_connectionState.value != DashState.IDLE && _connectionState.value != DashState.ERROR) return
-        _mode.value = mode
-        config.mode = mode
-    }
-
     fun connect() {
         if (_connectionState.value != DashState.IDLE && _connectionState.value != DashState.ERROR) return
         wasEverStreaming = false
-        val currentMode = _mode.value
-        appendLog("Connecting in ${currentMode.name} mode")
+        appendLog("Connecting to dash")
 
         _connectionState.value = DashState.CONNECTING
 
@@ -172,7 +163,7 @@ class DashViewModel @Inject constructor(
                                 }
                                 if (stillWanted && stillIdle) {
                                     appendLog("Network settled -- starting session")
-                                    startSession(currentMode, ssid, wifi.network)
+                                    startSession(ssid, wifi.network)
                                 }
                             }
                         }
@@ -273,6 +264,7 @@ class DashViewModel @Inject constructor(
         wasEverStreaming = false
         ThemeState.forceRiding = false
         navObserveJob?.cancel(); navObserveJob = null
+        dashModeJob?.cancel(); dashModeJob = null
         bridge?.stopMediaForwarding()
         bridge?.stopNavigation()
         bridge = null
@@ -294,12 +286,12 @@ class DashViewModel @Inject constructor(
         super.onCleared()
     }
 
-    private fun startSession(mode: DashMode, ssid: String, network: android.net.Network?) {
+    private fun startSession(ssid: String, network: android.net.Network?) {
         // Never run two sessions at once (see the caller): a duplicate RX socket breaks auth.
         session?.let { existing ->
             if (existing.state.value != DashState.IDLE && existing.state.value != DashState.ERROR) return
         }
-        val sess = DashSession(viewModelScope, mode, projectWhenIdle = config.projectWhenIdle)
+        val sess = DashSession(viewModelScope, projectWhenIdle = config.projectWhenIdle)
         session = sess
 
         sess.onError = { msg ->
@@ -321,16 +313,17 @@ class DashViewModel @Inject constructor(
                     DashState.AUTHENTICATING -> appendLog("Authenticating with dash")
                     DashState.READY -> {
                         appendLog("Session ready")
-                        onSessionReady(mode, sess)
+                        onSessionReady(sess)
                     }
                     DashState.STREAMING -> {
-                        appendLog("Streaming active (${mode.name})")
+                        appendLog("Streaming active (${sess.dashMode.value.name})")
                         wasEverStreaming = true
                         ThemeState.forceRiding = true
                         DashKeepAliveService.start(context)
                     }
                     DashState.ERROR -> {
                         appendLog("Session error")
+                        dashModeJob?.cancel(); dashModeJob = null
                         releaseDigitalPipeline()
                         // Auth failed on a STORED SSID → it's likely stale (rider switched
                         // bikes, or the dash's SSID changed). Clear it so the next connect
@@ -348,11 +341,8 @@ class DashViewModel @Inject constructor(
         sess.connect(ssid, network)
     }
 
-    private fun onSessionReady(mode: DashMode, sess: DashSession) {
-        if (mode == DashMode.DIGITAL) {
-            prepareDigitalPipeline(sess)
-            startRenderLoop(sess)
-        }
+    private fun onSessionReady(sess: DashSession) {
+        followDashMode(sess)
         val b = NavDashBridge(sess, viewModelScope)
         bridge = b
         MediaSessionListener.start(context)
@@ -360,6 +350,26 @@ class DashViewModel @Inject constructor(
         b.startMediaForwarding()
         observeNavSession(b)
         sess.startStreaming()
+    }
+
+    /** Runs the map video only while the dash is in digital style; analogue gets arrows alone. */
+    private fun followDashMode(sess: DashSession) {
+        dashModeJob?.cancel()
+        dashModeJob = viewModelScope.launch {
+            sess.dashMode.collect { mode ->
+                appendLog("Dash style: ${mode.name}")
+                if (mode == DashMode.DIGITAL) {
+                    if (encoder == null) {
+                        prepareDigitalPipeline(sess)
+                        startRenderLoop(sess)
+                    }
+                } else {
+                    // Let the frame in progress finish: releasing the codec under it would throw.
+                    renderJob?.cancelAndJoin()
+                    releaseDigitalPipeline()
+                }
+            }
+        }
     }
 
     private fun observeNavSession(bridge: NavDashBridge) {
