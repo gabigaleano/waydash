@@ -2,6 +2,7 @@ package com.recon.dash.ui.home
 
 import android.content.Intent
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,12 +26,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.R
 import com.recon.dash.dash.DashState
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
@@ -152,10 +155,9 @@ private fun HomeHeader(dashState: DashState) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Navigation,
+        Image(
+            painter = painterResource(R.drawable.ic_brand_arrow),
             contentDescription = null,
-            tint = GoldAccent,
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(8.dp))
