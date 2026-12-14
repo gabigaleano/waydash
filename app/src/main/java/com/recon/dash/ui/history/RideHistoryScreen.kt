@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.RideRecord
+import com.recon.dash.data.formatLitres
+import com.recon.dash.data.kmPerLitre
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
@@ -90,6 +92,7 @@ fun RideHistoryScreen(
         ) {
             StatBlock(value = "${rides.size}", label = "Rides")
             StatBlock(value = "%.0f km".format(totalKm), label = "Total")
+            rides.kmPerLitre()?.let { StatBlock(value = "%.0f km/l".format(it), label = "Average") }
         }
 
         Spacer(Modifier.height(20.dp))
@@ -123,8 +126,9 @@ private fun StatBlock(value: String, label: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onClick: () -> Unit) {
+private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
     val dateFormat = remember { SimpleDateFormat("EEE dd MMM · HH:mm", Locale.getDefault()) }
 
     Column(
@@ -142,15 +146,17 @@ private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onCl
         )
         Spacer(Modifier.height(10.dp))
         RouteEnds(
-            from = ends?.first?.cardLine(),
-            to = ends?.second?.cardLine() ?: ride.destinationName.ifBlank { null },
+            from = ends?.start?.cardLine(),
+            to = ends?.end?.cardLine() ?: ride.destinationName.ifBlank { null },
+            missedDestination = ends?.missedDestination,
         )
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
             MiniStat(formatDuration(ride.durationSeconds))
             MiniStat("%.0f km/h avg".format(ride.avgSpeedKmh))
-            MiniStat("%.0f max".format(ride.maxSpeedKmh))
+            MiniStat("%.0f km/h max".format(ride.maxSpeedKmh))
+            ride.fuelLitres?.let { MiniStat(formatLitres(it)) }
         }
     }
 }
@@ -158,7 +164,8 @@ private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onCl
 /** "From → To" as two stacked lines joined by a dotted rail, each wrapping up to two lines. */
 @Composable
 internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
-                       fromDetail: String? = null, toDetail: String? = null) {
+                       fromDetail: String? = null, toDetail: String? = null,
+                       missedDestination: String? = null) {
     Row(modifier = Modifier.height(IntrinsicSize.Min)) {
         Column(
             modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = 5.dp),
@@ -192,6 +199,9 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
                     overflow = TextOverflow.Ellipsis,
                 )
                 toDetail?.let { Text(it, color = OnSurface.copy(alpha = 0.4f), fontSize = (fontSize - 3).sp) }
+                missedDestination?.let {
+                    Text("Headed to $it", color = OnSurface.copy(alpha = 0.55f), fontSize = (fontSize - 2).sp)
+                }
             }
         }
     }

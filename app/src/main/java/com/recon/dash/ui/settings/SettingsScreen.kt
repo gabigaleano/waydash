@@ -50,6 +50,7 @@ fun SettingsScreen(
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
+    val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
     val projectWhenIdle by viewModel.projectWhenIdle.collectAsStateWithLifecycle()
 
     Column(
@@ -135,7 +136,7 @@ fun SettingsScreen(
                 }
                 TextButton(onClick = {
                     when {
-                        !idle -> dashViewModel.disconnect()
+                        !idle -> dashViewModel.disconnectByRider()
                         else -> dashViewModel.connect()   // unpaired: discovers the dash and asks below
                     }
                 }) {
@@ -157,6 +158,12 @@ fun SettingsScreen(
                 )
             }
             if (ssid.isNotBlank()) {
+                SettingsToggleRow(
+                    title = "Connect by itself",
+                    subtitle = "Open the app, then turn the bike on. Keeps looking 5 min after you leave the app",
+                    checked = autoConnect,
+                    onToggle = { viewModel.toggleAutoConnect() },
+                )
                 SettingsRow(
                     title = "Forget dash",
                     subtitle = "To pair with another bike",
@@ -169,7 +176,7 @@ fun SettingsScreen(
             DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
         }
         Text(
-            "Navigation connects to the paired dash by itself. It shows the map when the dash is set to digital, and turn arrows when it is set to analog.",
+            "While the dash is connected every ride is recorded with its fuel use, even without navigation. Starting navigation always connects. The dash shows the map when the dash is set to digital, and turn arrows when it is set to analog.",
             color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
             modifier = Modifier.padding(start = 4.dp, top = 6.dp),
         )

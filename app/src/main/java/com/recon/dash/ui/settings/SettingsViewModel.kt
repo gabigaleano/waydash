@@ -49,6 +49,15 @@ class SettingsViewModel @Inject constructor(
     private val _projectWhenIdle = MutableStateFlow(config.projectWhenIdle)
     val projectWhenIdle = _projectWhenIdle.asStateFlow()
 
+    private val _autoConnect = MutableStateFlow(config.autoConnect)
+    val autoConnect = _autoConnect.asStateFlow()
+
+    fun toggleAutoConnect() {
+        val next = !_autoConnect.value
+        config.autoConnect = next
+        _autoConnect.value = next
+    }
+
     fun toggleProjectWhenIdle() {
         val next = !_projectWhenIdle.value
         config.projectWhenIdle = next

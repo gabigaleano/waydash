@@ -69,6 +69,8 @@ class DashKeepAliveService : Service() {
 
         const val REASON_DASH = "dash"
         const val REASON_NAV  = "nav"
+        const val REASON_RIDE = "ride"
+        const val REASON_SEARCH = "search"
 
         // Back-compat shims (dash side still calls these).
         fun start(context: Context) = startFor(context, REASON_DASH)
@@ -165,8 +167,8 @@ class DashKeepAliveService : Service() {
             @Suppress("DEPRECATION") Notification.Builder(this)
 
         return builder
-            .setContentTitle("Recon Dash: streaming to dash")
-            .setContentText("Map is live on the Tripper. Screen can stay off.")
+            .setContentTitle("Recon Dash is running")
+            .setContentText("Connected to the dash or looking for it. Screen can stay off.")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(open)

@@ -251,7 +251,7 @@ private fun FuelStatsCard(
                         fontSize = 12.sp,
                     )
                     Text(
-                        text = if (stats.last30DaysSpend > 0) "%.0f INR".format(stats.last30DaysSpend) else "--",
+                        text = if (stats.last30DaysSpend > 0) "$%.0f".format(stats.last30DaysSpend) else "--",
                         color = OnSurface,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -494,7 +494,7 @@ private fun ServiceDoneSheet(
             SheetTextField(
                 value = cost,
                 onValueChange = { cost = it },
-                label = "Cost (INR, optional)",
+                label = "Cost (\$, optional)",
                 placeholder = "e.g. 1500",
             )
             Spacer(Modifier.height(24.dp))
@@ -572,7 +572,7 @@ private fun FuelLogSheet(
             SheetTextField(
                 value = cost,
                 onValueChange = { cost = it },
-                label = "Cost (INR)",
+                label = "Cost (\$)",
                 placeholder = "e.g. 1250",
             )
             Spacer(Modifier.height(12.dp))

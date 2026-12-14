@@ -11,11 +11,14 @@ import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class ReconDashApp : Application() {
+    @javax.inject.Inject lateinit var rideTracker: com.recon.dash.data.RideTracker
+
     override fun onCreate() {
         super.onCreate()
         DebugLog.init(this) // persistent ride logs survive the logcat buffer
         com.recon.dash.util.GoogleApiHeaders.init(this)
         com.recon.dash.search.OfflineSearch.init(this)
+        rideTracker.start()
         val config = DashConfig.get(this)
         ThemeState.mode = runCatching { ThemeMode.valueOf(config.themeMode) }
             .getOrDefault(ThemeMode.AUTO)

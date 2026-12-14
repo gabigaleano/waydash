@@ -2,6 +2,7 @@ package com.recon.dash.ui
 
 import androidx.compose.animation.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -9,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -65,6 +68,21 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         val oLng = origin?.lng ?: 0.0
         // Encode: place names can contain "/", "?" or "%" ("YPF Full / Shop"), which break the route.
         return "${Routes.ROUTE_PREVIEW}/${android.net.Uri.encode(name)}/$lat/$lng/$oLat/$oLng"
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                // Not ON_RESUME: Android's own WiFi dialog pauses and resumes the app.
+                Lifecycle.Event.ON_START -> dashViewModel.onAppOpened()
+                Lifecycle.Event.ON_RESUME -> dashViewModel.onAppOnScreen()
+                Lifecycle.Event.ON_PAUSE -> dashViewModel.onAppLeaving()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Location shared from Google Maps / Waze → resolve → route preview (Recon Dash routes it).
