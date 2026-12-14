@@ -36,4 +36,14 @@ class RouterRequestTest {
         assertFalse(o.has("heading"))
         assertFalse(o.has("heading_tolerance"))
     }
+
+    @Test
+    fun `a fuel stop is passed through without ending a leg there`() {
+        val r = JSONObject(Router.buildRequest(from, to, RouteOptions(), null, GeoPoint(17.43, 78.32)))
+        val l = r.getJSONArray("locations")
+        assertEquals(3, l.length())
+        assertEquals("via", l.getJSONObject(1).getString("type"))
+        assertEquals(to.lat, l.getJSONObject(2).getDouble("lat"), 0.0)
+        assertFalse(r.has("alternates"))
+    }
 }

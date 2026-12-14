@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,10 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.fuel.TripFuel
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
-import com.recon.dash.ui.theme.DarkSurfaceElevated
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
 import com.recon.dash.ui.theme.OnSurfaceDim
@@ -53,7 +54,7 @@ fun RoutePreviewScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp),
+                .height(240.dp),
         ) {
             MapViewComposable(
                 modifier = Modifier.fillMaxSize(),
@@ -62,22 +63,24 @@ fun RoutePreviewScreen(
                 zoom = 12.0,
                 routeGeometry = geometry,
                 destination = com.recon.dash.dash.nav.GeoPoint(viewModel.destLat, viewModel.destLng),
+                underStatusBar = false, // the Column above already pads for the status bar
             )
         }
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
             when (val s = state) {
                 is RoutePreviewState.Loading -> LoadingCard()
                 is RoutePreviewState.Ready -> ReadyContent(
                     state = s,
-                    onStartNav = onStartNav,
+                    onToggleFuelStop = { viewModel.toggleFuelStop() },
                     onSelectAlternative = { viewModel.selectAlternative(it) },
                     onToggleAvoidTolls = { viewModel.toggleAvoidTolls() },
                     onSetMode = { viewModel.setMode(it) },
@@ -90,6 +93,24 @@ fun RoutePreviewScreen(
                     onDownload = onDownloadRegion,
                     onRetry = { viewModel.retry() },
                 )
+            }
+        }
+
+        // Outside the scroll: always in sight, whatever the cards above take.
+        if (state is RoutePreviewState.Ready) {
+            Button(
+                onClick = { viewModel.commitFuelStop(); onStartNav() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GoldAccent,
+                    contentColor = DarkBackground,
+                ),
+            ) {
+                Text("Start Navigation", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -128,7 +149,7 @@ private fun LoadingCard() {
 @Composable
 private fun ReadyContent(
     state: RoutePreviewState.Ready,
-    onStartNav: () -> Unit,
+    onToggleFuelStop: () -> Unit,
     onSelectAlternative: (Int) -> Unit,
     onToggleAvoidTolls: () -> Unit,
     onSetMode: (com.recon.dash.dash.nav.RideMode) -> Unit,
@@ -184,31 +205,28 @@ private fun ReadyContent(
             colors = CardDefaults.cardColors(containerColor = DarkSurface),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(
                     text = state.destinationName,
                     color = OnSurface,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    StatItem(label = "Distance", value = state.distanceText)
-                    StatItem(label = "ETA", value = state.etaText)
-                    StatItem(label = "Turns", value = state.turnCount.toString())
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${state.etaText} · ${state.distanceText} · ${state.turnCount} turns",
+                    color = OnSurface.copy(alpha = 0.7f),
+                    fontSize = 14.sp,
+                )
+                state.fuel?.let { FuelLine(it, state.fuelStopAdded, onToggleFuelStop) }
             }
         }
 
         // Alternative routes (only show if more than one)
         if (state.alternatives.size > 1) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -216,9 +234,9 @@ private fun ReadyContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 state.alternatives.forEachIndexed { index, alt ->
-                    AlternativeCard(
-                        index = index,
-                        choice = alt,
+                    ToggleChip(
+                        label = "${alt.etaText} · ${alt.distanceText}",
+                        selected = alt.isSelected,
                         onClick = { onSelectAlternative(index) },
                     )
                 }
@@ -227,8 +245,6 @@ private fun ReadyContent(
 
         // Ride mode presets (Valhalla motorcycle costing bundles). Horizontally scrollable so all
         // presets fit on the narrow screen; the picked one recomputes the route.
-        Spacer(Modifier.height(16.dp))
-        Text("Ride mode", color = OnSurface.copy(alpha = 0.5f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -241,11 +257,7 @@ private fun ReadyContent(
                     onClick = { onSetMode(m) },
                 )
             }
-        }
-
-        // Independent toll toggle (applies on top of any mode).
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Independent of the mode: applies on top of any.
             ToggleChip(
                 label = "Avoid tolls",
                 selected = state.avoidTolls,
@@ -253,28 +265,8 @@ private fun ReadyContent(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
-
-        Button(
-            onClick = onStartNav,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GoldAccent,
-                contentColor = DarkBackground,
-            ),
-        ) {
-            Text(
-                text = "Start Navigation",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-
         if (state.maneuvers.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = "Directions",
                 color = OnSurface.copy(alpha = 0.5f),
@@ -312,42 +304,44 @@ private fun ReadyContent(
     }
 }
 
+/** One line under the route's figures, only when the rider has to do something about fuel. */
 @Composable
-private fun AlternativeCard(
-    index: Int,
-    choice: RouteChoice,
-    onClick: () -> Unit,
-) {
-    val borderColor = if (choice.isSelected) GoldAccent else Color.Transparent
-    val bgColor = if (choice.isSelected) DarkSurfaceElevated else DarkSurface
+private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, onToggleStop: () -> Unit) {
+    val at = fuel.refuelAt
+    val name = at?.station?.name?.ifBlank { "Fuel station" }
+    val km = at?.let { (it.alongMeters / 1000).toInt() }
+    val text = when (fuel.status) {
+        TripFuel.Status.REFUEL -> "Refuel by km $km, $name"
+        TripFuel.Status.OUT_OF_REACH -> "Refuel before leaving"
+        TripFuel.Status.NO_STATIONS -> "Not enough fuel, no stations"
+        TripFuel.Status.ENOUGH -> null
+        TripFuel.Status.RANGE_UNKNOWN -> fuel.gap?.let { "No stations for ${it.lengthKm} km from km ${it.fromKm}" }
+    } ?: return
 
-    Card(
-        modifier = Modifier
-            .width(140.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = bgColor),
-        shape = RoundedCornerShape(10.dp),
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Icon(Icons.Rounded.LocalGasStation, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(16.dp))
+        Text(
+            text = text,
+            color = OnSurface.copy(alpha = 0.75f),
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (fuel.status == TripFuel.Status.REFUEL) {
             Text(
-                text = "Route ${index + 1}",
-                color = if (choice.isSelected) GoldAccent else OnSurfaceDim,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = choice.distanceText,
-                color = OnSurface,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = choice.etaText,
-                color = OnSurfaceDim,
+                text = if (stopAdded) "Added" else "Add stop",
+                color = GoldAccent,
                 fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onToggleStop)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             )
         }
     }
@@ -385,23 +379,6 @@ private fun ToggleChip(
             text = label,
             color = textColor,
             fontSize = 13.sp,
-        )
-    }
-}
-
-@Composable
-private fun StatItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            color = OnSurface,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = label,
-            color = OnSurface.copy(alpha = 0.45f),
-            fontSize = 12.sp,
         )
     }
 }

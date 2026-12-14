@@ -114,6 +114,21 @@ class VoiceManager private constructor(context: Context) {
         }
     }
 
+    /** Fuel advice. Queued, so it never cuts a turn instruction short; its beep differs from a turn's. */
+    fun announceFuel(text: String) {
+        when (_mode.value) {
+            VoiceMode.OFF -> Unit
+            VoiceMode.CHIME -> runCatching {
+                if (tone == null) tone = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+                tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+            }
+            VoiceMode.FULL -> {
+                ensureTts()
+                if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, text.hashCode().toString()) else chime()
+            }
+        }
+    }
+
     /** Reset trip state when nav starts/stops so the next route announces cleanly. */
     fun resetTrip() { lastManeuverKey = -1.0; farDone = false; nearDone = false; arrived = false }
 

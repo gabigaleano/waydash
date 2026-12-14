@@ -24,6 +24,7 @@ class DashFinder(context: Context) {
         private const val TAG = "DashFinder"
         private const val SCAN_EVERY_MS = 31_000L
         private const val FRESH_US = 15_000_000L
+        private const val SETTLE_MS = 5_000L
     }
 
     private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -34,7 +35,8 @@ class DashFinder(context: Context) {
 
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")
-    fun isInRange(ssid: String, fast: Boolean): Boolean {
+    /** @param seenAfter elapsedRealtime; older sightings don't count (the dash just went away). */
+    fun isInRange(ssid: String, fast: Boolean, seenAfter: Long = 0L): Boolean {
         setFast(fast)
         val now = SystemClock.elapsedRealtime()
         if (lastScanAt.let { it == null || now - it >= SCAN_EVERY_MS }) {
@@ -42,8 +44,10 @@ class DashFinder(context: Context) {
             runCatching { wifi.startScan() }
         }
         return runCatching {
-            wifi.connectionInfo?.ssid?.trim('"') == ssid || wifi.scanResults.any {
-                it.SSID?.trim('"') == ssid && now * 1_000 - it.timestamp < FRESH_US
+            // Just after losing it, the phone may still name a network it is leaving.
+            (now - seenAfter > SETTLE_MS && wifi.connectionInfo?.ssid?.trim('"') == ssid) || wifi.scanResults.any {
+                it.SSID?.trim('"') == ssid && now * 1_000 - it.timestamp < FRESH_US &&
+                    it.timestamp > seenAfter * 1_000
             }
         }.getOrDefault(false)
     }

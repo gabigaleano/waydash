@@ -139,11 +139,15 @@ private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
-        Text(
-            text = dateFormat.format(Date(ride.startTime)).replaceFirstChar { it.uppercase() },
-            color = OnSurface.copy(alpha = 0.45f),
-            fontSize = 12.sp,
-        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                text = dateFormat.format(Date(ride.startTime)).replaceFirstChar { it.uppercase() },
+                color = OnSurface.copy(alpha = 0.45f),
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            MiniStat(formatDuration(ride.durationSeconds))
+        }
         Spacer(Modifier.height(10.dp))
         RouteEnds(
             from = ends?.start?.cardLine(),
@@ -153,7 +157,6 @@ private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
-            MiniStat(formatDuration(ride.durationSeconds))
             MiniStat("%.0f km/h avg".format(ride.avgSpeedKmh))
             MiniStat("%.0f km/h max".format(ride.maxSpeedKmh))
             ride.fuelLitres?.let { MiniStat(formatLitres(it)) }

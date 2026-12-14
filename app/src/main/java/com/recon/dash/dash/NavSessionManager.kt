@@ -4,6 +4,7 @@ import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.dash.nav.Maneuver
 import com.recon.dash.dash.nav.NavEngine
 import com.recon.dash.dash.nav.Route
+import com.recon.dash.fuel.FuelStation
 import com.recon.dash.util.NavLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +71,22 @@ class NavSessionManager @Inject constructor() {
     /** The one, shared progress snapshot. Null when not navigating / before the first fix. */
     private val _progress = MutableStateFlow<NavProgress?>(null)
     val progress = _progress.asStateFlow()
+
+    /** Station the rider chose to refuel at. Every (re)route goes through it until it is passed. */
+    private val _fuelStop = MutableStateFlow<FuelStation?>(null)
+    val fuelStop = _fuelStop.asStateFlow()
+
+    /** Short fuel advice for the dash map, null when there is none. */
+    private val _fuelPill = MutableStateFlow<String?>(null)
+    val fuelPill = _fuelPill.asStateFlow()
+
+    fun setFuelStop(station: FuelStation?) {
+        if (_fuelStop.value == station) return
+        _fuelStop.value = station
+        NavLog.event("fuel_stop", station?.let { "name=${it.name} at=${it.location.lat},${it.location.lng}" } ?: "none")
+    }
+
+    fun setFuelPill(text: String?) { _fuelPill.value = text }
 
     private var engine: NavEngine? = null
 
@@ -171,15 +188,20 @@ class NavSessionManager @Inject constructor() {
         return snapshot
     }
 
-    fun stopNavigation() {
+    /** [reason] only goes to the log, to tell a tap on "End Navigation" from the screen going away. */
+    fun stopNavigation(reason: String) {
+        val p = _progress.value
+        val detail = "reason=$reason rem=${p?.remainingMeters?.toInt() ?: -1} arrived=${p?.arrived ?: false}"
         _isNavigating.value = false
         _activeRoute.value = null
         _destinationName.value = ""
         _latestPosition.value = null
         _progress.value = null
+        _fuelStop.value = null
+        _fuelPill.value = null
         engine = null
         trafficFactor = 1.0
         lastOfflineEtaS = 0.0
-        NavLog.event("nav_stop")
+        NavLog.event("nav_stop", detail)
     }
 }

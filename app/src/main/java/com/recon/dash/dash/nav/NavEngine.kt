@@ -228,11 +228,11 @@ class NavEngine(
         val arrived = (remaining <= ARRIVE_M && destDist <= ARRIVE_DIRECT_M) ||
             (parked && remaining <= ARRIVE_STOPPED_ROUTE_M && destDist <= ARRIVE_STOPPED_DIRECT_M)
 
-        // ETA from the router's own time model (speed limits, road class, turn costs), scaled by
-        // the fraction of the route still ahead — like Google/Waze. Dividing by instantaneous GPS
-        // speed was wildly wrong while stopped, walking to the bike or crawling in traffic
-        // (40 min route at 1.5 m/s → 8 h).
-        val eta = if (route.totalSeconds > 0 && route.totalMeters > 0) {
+        // ETA from the router's own time model (speed limits, road class, turn costs) for the
+        // part of the route still ahead — per maneuver when available, else the whole-route time
+        // scaled by the fraction left. Dividing by instantaneous GPS speed was wildly wrong while
+        // stopped, walking to the bike or crawling in traffic (40 min route at 1.5 m/s → 8 h).
+        val eta = route.remainingSecondsAt(traveled) ?: if (route.totalSeconds > 0 && route.totalMeters > 0) {
             route.totalSeconds * (remaining / route.totalMeters)
         } else {
             remaining / DEFAULT_SPEED_MPS

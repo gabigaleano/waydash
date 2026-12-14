@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -28,6 +29,8 @@ import com.recon.dash.ui.theme.OnSurface
 fun ActiveNavScreen(
     onStop: () -> Unit,
     onAutoCast: () -> Unit = {},
+    wifiOff: Boolean = false,
+    onTurnWifiOn: () -> Unit = {},
     viewModel: ActiveNavViewModel = hiltViewModel(),
 ) {
     // Auto-cast to the dash once when this screen appears (RE-app behavior: start nav = show
@@ -39,6 +42,7 @@ fun ActiveNavScreen(
     val riderPosition by viewModel.riderPosition.collectAsStateWithLifecycle()
     val riderBearing by viewModel.riderBearing.collectAsStateWithLifecycle()
     val travelledGeometry by viewModel.travelledGeometry.collectAsStateWithLifecycle()
+    val fuelCard by viewModel.fuelCard.collectAsStateWithLifecycle()
     val aheadGeometry by viewModel.aheadGeometry.collectAsStateWithLifecycle()
 
     val alertBorderColor by animateColorAsState(
@@ -96,6 +100,23 @@ fun ActiveNavScreen(
                 ) {
                     Text(
                         "Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.",
+                        color = Color(0xFFFFB020), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
+            if (wifiOff) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF4A2E00))
+                        .clickable(onClick = onTurnWifiOn)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        "WiFi is OFF — tap to turn it on and reach the dash.",
                         color = Color(0xFFFFB020), fontSize = 12.sp, fontWeight = FontWeight.Medium,
                     )
                 }
@@ -203,6 +224,11 @@ fun ActiveNavScreen(
                     }
                 }
             }
+
+            fuelCard?.takeIf { !navState.arrived }?.let { card ->
+                Spacer(Modifier.height(8.dp))
+                FuelRow(card, onAdd = viewModel::addFuelStop, onRemove = viewModel::removeFuelStop)
+            }
         }
 
         // Bottom-left, above End Navigation: posted speed limit + current speed.
@@ -223,7 +249,7 @@ fun ActiveNavScreen(
         // Bottom: on arrival this dismisses the summary; while navigating it ends the trip.
         // Green "Done" on arrival (positive completion), red "End Navigation" mid-trip.
         Button(
-            onClick = onStop,
+            onClick = { viewModel.onEndTapped(); onStop() },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -240,6 +266,31 @@ fun ActiveNavScreen(
                 if (navState.arrived) "Done" else "End Navigation",
                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
+        }
+    }
+}
+
+@Composable
+private fun FuelRow(card: FuelCard, onAdd: (com.recon.dash.fuel.FuelStation) -> Unit, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(DarkSurface.copy(alpha = 0.95f))
+            .heightIn(min = 44.dp)
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            card.text, color = OnSurface, fontSize = 14.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        card.station?.let { station ->
+            TextButton(onClick = { if (card.isStop) onRemove() else onAdd(station) }) {
+                Text(if (card.isStop) "Remove" else "Add stop", color = GoldAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -312,6 +363,7 @@ private fun formatSummaryDuration(seconds: Long): String {
 @Composable
 private fun DashStatusBadge(status: String) {
     val isConnected = status == "Streaming"
+    val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
     val color = if (isConnected) Color(0xFF10B981) else OnSurface.copy(alpha = 0.4f)
     Box(
         modifier = Modifier
@@ -320,7 +372,11 @@ private fun DashStatusBadge(status: String) {
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
-            text = if (isConnected) "Dash connected" else "Dash not connected",
+            text = when {
+                isConnected -> "Dash connected"
+                heldByOtherApp -> "Close the Royal Enfield app"
+                else -> "Dash not connected"
+            },
             color = color,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,

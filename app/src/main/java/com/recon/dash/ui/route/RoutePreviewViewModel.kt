@@ -11,11 +11,18 @@ import com.recon.dash.dash.nav.Route
 import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.dash.nav.Router
 import com.recon.dash.dash.nav.RouterResult
+import com.recon.dash.fuel.FuelPlan
+import com.recon.dash.fuel.FuelRange
+import com.recon.dash.fuel.FuelStations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class RouteChoice(
@@ -40,6 +47,9 @@ sealed class RoutePreviewState {
         val isOnlineRoute: Boolean = false,
         /** The bundle to offer for offline download for this route's origin, if any + not installed. */
         val downloadableRegionName: String? = null,
+        /** Null while it is being worked out, or when there is nothing to say. */
+        val fuel: com.recon.dash.fuel.TripFuel? = null,
+        val fuelStopAdded: Boolean = false,
     ) : RoutePreviewState()
     data class Error(val message: String) : RoutePreviewState()
     /**
@@ -60,6 +70,7 @@ class RoutePreviewViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val router: Router,
     private val regionManager: com.recon.dash.data.RegionManager,
+    private val navSessionManager: com.recon.dash.dash.NavSessionManager,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<RoutePreviewState>(RoutePreviewState.Loading)
@@ -79,6 +90,7 @@ class RoutePreviewViewModel @Inject constructor(
     private var avoidTolls = false
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
     private var usedOnlineRouting = false
+    private var fuelJob: Job? = null
 
     init {
         calculateRoute()
@@ -199,6 +211,37 @@ class RoutePreviewViewModel @Inject constructor(
             downloadableRegionName = if (regionManager.isInRegion(originLat, originLng) && !regionManager.isRoutingInstalled())
                 regionManager.regionName() else null,
         )
+        loadFuel(route)
+    }
+
+    /** Compares the route with the range the dash last reported, and the stations on the way. */
+    private fun loadFuel(route: Route) {
+        fuelJob?.cancel()
+        fuelJob = viewModelScope.launch {
+            val all = FuelStations.all()
+            val onRoute = withContext(Dispatchers.Default) { FuelPlan.stationsAlong(route, all) }
+            // The bike may connect while this screen is open: follow the range.
+            FuelRange.last.distinctUntilChangedBy { it?.km }.collect { reading ->
+                val fuel = FuelPlan.trip(route.totalMeters, onRoute, reading?.km, all.isNotEmpty())
+                val ready = _state.value as? RoutePreviewState.Ready ?: return@collect
+                _state.value = ready.copy(
+                    fuel = fuel,
+                    // A stop picked for another range may no longer be the right station.
+                    fuelStopAdded = ready.fuelStopAdded && fuel.refuelAt == ready.fuel?.refuelAt,
+                )
+            }
+        }
+    }
+
+    fun toggleFuelStop() {
+        val ready = _state.value as? RoutePreviewState.Ready ?: return
+        _state.value = ready.copy(fuelStopAdded = !ready.fuelStopAdded)
+    }
+
+    /** Hands the chosen stop to the navigation that is about to start. */
+    fun commitFuelStop() {
+        val ready = _state.value as? RoutePreviewState.Ready
+        navSessionManager.setFuelStop(ready?.takeIf { it.fuelStopAdded }?.fuel?.refuelAt?.station)
     }
 
     // Router is a process-lifetime singleton now; do NOT release it on VM teardown.

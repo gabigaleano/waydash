@@ -123,7 +123,14 @@ fun SettingsScreen(
         // -- Dash Connection --
         SectionHeader("Dash")
         Spacer(Modifier.height(8.dp))
-        val (stateLabel, stateColor) = dashState.riderLabel()
+        val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
+        val wifiOff by dashViewModel.wifiOff.collectAsStateWithLifecycle()
+        val wifiContext = androidx.compose.ui.platform.LocalContext.current
+        val (stateLabel, stateColor) = when {
+            wifiOff -> "The phone's Wi-Fi is off" to Color(0xFFFF453A)
+            heldByOtherApp -> "Another app is using the dash. Close the Royal Enfield app" to Color(0xFFFF453A)
+            else -> dashState.riderLabel()
+        }
         val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR
         SettingsCard {
             Row(
@@ -137,12 +144,14 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     when {
                         !idle -> dashViewModel.disconnectByRider()
+                        wifiOff -> runCatching { wifiContext.startActivity(com.recon.dash.dash.WifiRadio.settingsIntent()) }
                         else -> dashViewModel.connect()   // unpaired: discovers the dash and asks below
                     }
                 }) {
                     Text(
                         when {
                             !idle -> "Disconnect"
+                            wifiOff -> "Turn on"
                             ssid.isBlank() -> "Pair dash"
                             else -> "Connect"
                         },
@@ -165,6 +174,10 @@ fun SettingsScreen(
                     onToggle = { viewModel.toggleAutoConnect() },
                 )
                 SettingsRow(
+                    title = "Dash view",
+                    subtitle = "Map in digital style, turn arrows in analog",
+                )
+                SettingsRow(
                     title = "Forget dash",
                     subtitle = "To pair with another bike",
                     onClick = { dashViewModel.forgetDash() },
@@ -175,11 +188,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
         }
-        Text(
-            "While the dash is connected every ride is recorded with its fuel use, even without navigation. Starting navigation always connects. The dash shows the map when the dash is set to digital, and turn arrows when it is set to analog.",
-            color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-        )
 
         Spacer(Modifier.height(20.dp))
 
