@@ -56,6 +56,8 @@ fun HomeScreen(
     onRidesTap: () -> Unit = {},
     onGarageTap: () -> Unit = {},
     onPlacesTap: () -> Unit = {},
+    wifiOff: Boolean = false,
+    onTurnWifiOn: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
@@ -83,6 +85,20 @@ fun HomeScreen(
             Spacer(Modifier.height(12.dp))
             HomeHeader(dashState)
             Spacer(Modifier.height(16.dp))
+            if (wifiOff) {
+                Text(
+                    "El WiFi está apagado. Tocá para encenderlo y conectar el tablero.",
+                    color = GoldAccent,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(DarkSurface)
+                        .clickable(onClick = onTurnWifiOn)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
             SearchPill(onClick = onSearchTap)
             Spacer(Modifier.height(16.dp))
 

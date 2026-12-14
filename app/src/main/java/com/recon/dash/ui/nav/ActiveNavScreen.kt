@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.clickable
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
@@ -28,6 +29,8 @@ import com.recon.dash.ui.theme.OnSurface
 fun ActiveNavScreen(
     onStop: () -> Unit,
     onAutoCast: () -> Unit = {},
+    wifiOff: Boolean = false,
+    onTurnWifiOn: () -> Unit = {},
     viewModel: ActiveNavViewModel = hiltViewModel(),
 ) {
     // Auto-cast to the dash once when this screen appears (RE-app behavior: start nav = show
@@ -96,6 +99,23 @@ fun ActiveNavScreen(
                 ) {
                     Text(
                         "Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.",
+                        color = Color(0xFFFFB020), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
+            if (wifiOff) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF4A2E00))
+                        .clickable(onClick = onTurnWifiOn)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        "WiFi is OFF — tap to turn it on and reach the dash.",
                         color = Color(0xFFFFB020), fontSize = 12.sp, fontWeight = FontWeight.Medium,
                     )
                 }
@@ -223,7 +243,7 @@ fun ActiveNavScreen(
         // Bottom: on arrival this dismisses the summary; while navigating it ends the trip.
         // Green "Done" on arrival (positive completion), red "End Navigation" mid-trip.
         Button(
-            onClick = onStop,
+            onClick = { viewModel.onEndTapped(); onStop() },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()

@@ -49,6 +49,9 @@ class DashSession(
 
     /** Gate the socket's sends on WiFi link state (avoids the failed-send storm when the link drops). */
     fun setLinkUp(up: Boolean) { socket?.setLinkUp(up) }
+    /** Packets received from the dash in this session, so the owner can tell when it goes silent. */
+    @Volatile var packetsReceived = 0
+        private set
     @Volatile private var authConfirmed = false
     @Volatile private var authRetries = 0
 
@@ -375,6 +378,7 @@ class DashSession(
                     onError?.invoke("Lost connection to dash")
                     break
                 } ?: continue
+                packetsReceived++
                 dispatchIncoming(pkt, sock)
             }
         }

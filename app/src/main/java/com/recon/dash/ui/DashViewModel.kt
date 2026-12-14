@@ -23,8 +23,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import java.io.File
 import javax.inject.Inject
 
@@ -35,6 +38,7 @@ class DashViewModel @Inject constructor(
     private val navSessionManager: NavSessionManager,
     private val wallpaperRepo: WallpaperRepository,
     private val regionManager: com.recon.dash.data.RegionManager,
+    private val rideRecorder: com.recon.dash.data.RideRecorder,
 ) : ViewModel() {
 
     init {
@@ -56,7 +60,7 @@ class DashViewModel @Inject constructor(
         private const val AUTO_CONNECT_POLL_MS = 2_000L
         private const val FAST_SEARCH_MS = 3 * 60_000L
         private const val SEARCH_AFTER_LEAVING_MS = 5 * 60_000L
-        private val RETRY_DELAYS_MS = longArrayOf(3_000, 8_000, 15_000, 30_000)
+        private const val SEARCH_AFTER_SILENCE_MS = 10 * 60_000L
     }
 
     private val _connectionState = MutableStateFlow(DashState.IDLE)
@@ -81,6 +85,7 @@ class DashViewModel @Inject constructor(
     private var stateCollectJob: Job? = null
     private var renderJob: Job? = null
     private var dashModeJob: Job? = null
+    private var silenceJob: Job? = null
 
     // Digital-only pipeline
     private var encoder: DashEncoder? = null
@@ -181,7 +186,7 @@ class DashViewModel @Inject constructor(
                             // flashing a red "could not connect / wrong password" error (bad UX for a
                             // normal key-off). A fresh connect() starts clean.
                             appendLog("Dash WiFi gone (bike off?) -- disconnecting")
-                            disconnect()
+                            onLinkLost(searchForMs = 0L)
                         } else {
                             // Never got connected → a genuine connect failure; surface it.
                             appendLog("WiFi error -- ${ws.error}")
@@ -247,7 +252,9 @@ class DashViewModel @Inject constructor(
     private var disconnectedByRider = false
 
     fun disconnectByRider() {
+        appendLog("Disconnected by the rider")
         disconnectedByRider = true
+        linkLost = false
         disconnect()
     }
 
@@ -258,20 +265,93 @@ class DashViewModel @Inject constructor(
     private var appOnScreen = false
     private var fastUntil = 0L
     private var searchUntil = 0L
-    private var failedTries = 0
+    private val retry = DashRetryPolicy()
     private var searchHeld = false
 
-    private fun mayAutoConnect() =
-        config.autoConnect && !disconnectedByRider && _pairedSsid.value.isNotBlank()
+    // The connection dropped without the rider asking for it, and hasn't come back yet.
+    private var linkLost = false
+    private var recoverUntil = 0L
+
+    private val wifiOn = MutableStateFlow(true)
+
+    /** The phone's WiFi is off, so the paired dash can't be reached: worth telling the rider. */
+    val wifiOff = combine(wifiOn, _pairedSsid) { on, ssid -> !on && ssid.isNotBlank() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    // Down here and not in the first init: it uses the properties above.
+    init {
+        viewModelScope.launch {
+            WifiRadio.enabled(context).collect { on ->
+                appendLog("Phone WiFi is ${if (on) "on" else "OFF"}")
+                wifiOn.value = on
+                if (on) {
+                    retry.reset()
+                    if (searchWanted()) startSearch()
+                }
+                updateWifiNotice()
+            }
+        }
+        viewModelScope.launch { navSessionManager.isNavigating.collect { updateWifiNotice() } }
+    }
+
+    /** A navigation is running, or the dash was lost in the middle of a ride. */
+    private fun tripNeedsDash(): Boolean = navSessionManager.isNavigating.value ||
+        (linkLost && (rideRecorder.isRecording.value || SystemClock.elapsedRealtime() < recoverUntil))
+
+    private fun mayAutoConnect() = !disconnectedByRider && _pairedSsid.value.isNotBlank() &&
+        (config.autoConnect || tripNeedsDash())
+
+    private fun searchWanted() = appOnScreen || SystemClock.elapsedRealtime() < searchUntil ||
+        (mayAutoConnect() && tripNeedsDash())
+
+    private fun updateWifiNotice() {
+        if (!wifiOn.value && mayAutoConnect() && tripNeedsDash()) WifiRadio.showOffNotice(context)
+        else WifiRadio.hideOffNotice(context)
+    }
+
+    /**
+     * The dash went away by itself: clean up and look for it again for as long as the trip lasts,
+     * and at least [searchForMs].
+     */
+    private fun onLinkLost(searchForMs: Long) {
+        linkLost = true
+        recoverUntil = SystemClock.elapsedRealtime() + searchForMs
+        retry.reset()
+        // Before disconnect() lets go of the service: Android won't start it again from behind.
+        if (!appOnScreen && searchWanted()) holdSearch()
+        disconnect()
+        if (searchWanted()) startSearch()
+        updateWifiNotice()
+    }
+
+    private fun watchForSilence(sess: DashSession) {
+        silenceJob?.cancel()
+        silenceJob = viewModelScope.launch {
+            val watch = DashSilenceWatch()
+            while (isActive) {
+                delay(DashSilenceWatch.TICK_MS)
+                val linkUp = wifiManager?.state?.value?.status == WifiConnStatus.CONNECTED
+                if (watch.tick(SystemClock.elapsedRealtime(), sess.packetsReceived, linkUp)) {
+                    appendLog("Dash silent for ${DashSilenceWatch.SILENT_MS / 1000}s with WiFi up -- reconnecting")
+                    onLinkLost(SEARCH_AFTER_SILENCE_MS)
+                    break
+                }
+            }
+        }
+    }
 
     fun onAppOpened() {
-        failedTries = 0
+        retry.reset()
         fastUntil = SystemClock.elapsedRealtime() + FAST_SEARCH_MS
     }
 
     fun onAppOnScreen() {
         appOnScreen = true
         releaseSearch()
+        startSearch()
+    }
+
+    private fun startSearch() {
         if (searchJob?.isActive != true) searchJob = viewModelScope.launch { searchForDash() }
     }
 
@@ -280,16 +360,19 @@ class DashViewModel @Inject constructor(
         appOnScreen = false
         val state = _connectionState.value
         val connected = state == DashState.READY || state == DashState.STREAMING
-        if (connected || !mayAutoConnect() || failedTries >= RETRY_DELAYS_MS.size) {
+        if (connected || !mayAutoConnect() || !retry.mayTry(tripNeedsDash())) {
             searchUntil = 0L
             return
         }
         searchUntil = SystemClock.elapsedRealtime() + SEARCH_AFTER_LEAVING_MS
-        if (!searchHeld) {
-            searchHeld = runCatching {
-                DashKeepAliveService.startFor(context, DashKeepAliveService.REASON_SEARCH)
-            }.isSuccess
-        }
+        holdSearch()
+    }
+
+    private fun holdSearch() {
+        if (searchHeld) return
+        searchHeld = runCatching {
+            DashKeepAliveService.startFor(context, DashKeepAliveService.REASON_SEARCH)
+        }.isSuccess
     }
 
     private fun releaseSearch() {
@@ -301,12 +384,14 @@ class DashViewModel @Inject constructor(
     private suspend fun searchForDash() {
         val finder = DashFinder(context)
         try {
-            while (appOnScreen || SystemClock.elapsedRealtime() < searchUntil) {
+            while (searchWanted()) {
                 val state = _connectionState.value
                 val idle = state == DashState.IDLE || state == DashState.ERROR
-                if (!idle || !mayAutoConnect() || failedTries >= RETRY_DELAYS_MS.size) {
+                val trip = tripNeedsDash()
+                // WiFi off: scans may still see the dash, but every try would fail.
+                if (!idle || !wifiOn.value || !mayAutoConnect() || !retry.mayTry(trip)) {
                     finder.stop()
-                } else if (finder.isInRange(_pairedSsid.value, fast = SystemClock.elapsedRealtime() < fastUntil)) {
+                } else if (finder.isInRange(_pairedSsid.value, fast = trip || SystemClock.elapsedRealtime() < fastUntil)) {
                     finder.stop()
                     appendLog("Dash nearby -- connecting by itself")
                     if (state == DashState.ERROR) disconnect()   // drop what the failed try left open
@@ -315,13 +400,12 @@ class DashViewModel @Inject constructor(
                         it == DashState.STREAMING || it == DashState.ERROR || it == DashState.IDLE
                     }
                     if (result == DashState.STREAMING) {
-                        failedTries = 0
                         searchUntil = 0L
                         delay(AUTO_CONNECT_POLL_MS)   // by now the connection holds the service itself
                         if (!appOnScreen) releaseSearch()
                     } else {
                         // The dash's WiFi comes up before the rest of it: give it a few more chances.
-                        delay(RETRY_DELAYS_MS[failedTries++])
+                        delay(retry.onFailed())
                     }
                 }
                 delay(AUTO_CONNECT_POLL_MS)
@@ -329,6 +413,7 @@ class DashViewModel @Inject constructor(
         } finally {
             finder.stop()
             releaseSearch()
+            updateWifiNotice()
         }
     }
 
@@ -358,6 +443,7 @@ class DashViewModel @Inject constructor(
         appendLog("Disconnecting")
         wasEverStreaming = false
         ThemeState.forceRiding = false
+        silenceJob?.cancel(); silenceJob = null
         navObserveJob?.cancel(); navObserveJob = null
         dashModeJob?.cancel(); dashModeJob = null
         bridge?.stopMediaForwarding()
@@ -377,7 +463,9 @@ class DashViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        linkLost = false
         disconnect()
+        WifiRadio.hideOffNotice(context)
         super.onCleared()
     }
 
@@ -413,6 +501,9 @@ class DashViewModel @Inject constructor(
                     DashState.STREAMING -> {
                         appendLog("Streaming active (${sess.dashMode.value.name})")
                         wasEverStreaming = true
+                        linkLost = false
+                        retry.reset()
+                        watchForSilence(sess)
                         ThemeState.forceRiding = true
                         DashKeepAliveService.start(context)
                     }

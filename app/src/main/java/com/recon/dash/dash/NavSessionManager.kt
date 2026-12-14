@@ -171,7 +171,10 @@ class NavSessionManager @Inject constructor() {
         return snapshot
     }
 
-    fun stopNavigation() {
+    /** [reason] only goes to the log, to tell a tap on "End Navigation" from the screen going away. */
+    fun stopNavigation(reason: String) {
+        val p = _progress.value
+        val detail = "reason=$reason rem=${p?.remainingMeters?.toInt() ?: -1} arrived=${p?.arrived ?: false}"
         _isNavigating.value = false
         _activeRoute.value = null
         _destinationName.value = ""
@@ -180,6 +183,6 @@ class NavSessionManager @Inject constructor() {
         engine = null
         trafficFactor = 1.0
         lastOfflineEtaS = 0.0
-        NavLog.event("nav_stop")
+        NavLog.event("nav_stop", detail)
     }
 }

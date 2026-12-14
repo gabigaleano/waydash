@@ -62,6 +62,11 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
     // screen no longer tears down the session and drops the bike connection.
     val dashViewModel: DashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 
+    val wifiOff by dashViewModel.wifiOff.collectAsState()
+    val turnWifiOn: () -> Unit = {
+        runCatching { context.startActivity(com.recon.dash.dash.WifiRadio.settingsIntent()) }
+    }
+
     fun routePreviewPath(name: String, lat: Double, lng: Double): String {
         val origin = LocationHelper.getLastKnown(context)
         val oLat = origin?.lat ?: 0.0
@@ -133,6 +138,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.HOME) {
             HomeScreen(
+                wifiOff = wifiOff,
+                onTurnWifiOn = turnWifiOn,
                 onSearchTap = { navController.navigate("${Routes.SEARCH}?saveSlot=") },
                 onFavoriteTap = { place ->
                     navController.navigate(routePreviewPath(place.name, place.lat, place.lng))
@@ -237,6 +244,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 // activity-scoped session if it isn't already up. connect() is idempotent —
                 // a no-op when already connecting/streaming — so this is safe to call on entry.
                 onAutoCast = { dashViewModel.connectIfPaired() },
+                wifiOff = wifiOff,
+                onTurnWifiOn = turnWifiOn,
             )
         }
         composable(Routes.SETTINGS) {

@@ -649,7 +649,15 @@ class ActiveNavViewModel @Inject constructor(
         }
     }
 
-    fun stopNavigation() {
+    // Why the navigation ends, for the log. Unless the button says otherwise: the back gesture, or
+    // the screen replaced or closed.
+    private var stopReason = "back_or_closed"
+
+    fun onEndTapped() {
+        stopReason = if (_navState.value.arrived) "done_button" else "end_button"
+    }
+
+    private fun stopNavigation() {
         navTickJob?.cancel()
         divergenceTickJob?.cancel()
         divergenceTickJob = null
@@ -663,7 +671,7 @@ class ActiveNavViewModel @Inject constructor(
         )
         unregisterScreenStateLogging()
         voiceManager?.resetTrip()
-        navSessionManager.stopNavigation()
+        navSessionManager.stopNavigation(stopReason)
         rideTracker.navEnded(this)
         // Router is a process-lifetime singleton now; do NOT release it here.
     }
