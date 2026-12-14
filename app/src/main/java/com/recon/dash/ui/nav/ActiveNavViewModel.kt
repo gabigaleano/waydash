@@ -15,9 +15,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recon.dash.dash.DashConfig
+import com.recon.dash.dash.NavProgress
 import com.recon.dash.dash.NavSessionManager
 import com.recon.dash.dash.nav.*
 import com.recon.dash.data.RideRecorder
+import com.recon.dash.fuel.FuelPlan
+import com.recon.dash.fuel.FuelRange
+import com.recon.dash.fuel.FuelStation
+import com.recon.dash.fuel.FuelStations
+import com.recon.dash.fuel.RideFuel
+import com.recon.dash.fuel.RouteStation
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -64,6 +71,9 @@ data class NavDisplayState(
     val batterySaverOn: Boolean = false,
 )
 
+/** Fuel advice on the nav screen: a suggested station, or the stop already added ([isStop]). */
+data class FuelCard(val text: String, val station: FuelStation?, val isStop: Boolean = false)
+
 @HiltViewModel
 class ActiveNavViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -92,6 +102,14 @@ class ActiveNavViewModel @Inject constructor(
         // have a fix at least this accurate, DON'T move the map marker — hold the last good position
         // (or the route origin). Matches Google/OsmAnd (they don't jump the dot to a coarse fix).
         private const val MARKER_ACCURACY_GATE_M = 35f
+
+        private const val RANGE_VALID_MS = 10 * 60_000L
+        private const val FUEL_QUIET_MS = 5 * 60_000L
+        private const val FUEL_NEAR_M = 2_000.0
+        private const val PILL_WITHIN_M = 15_000.0
+        private const val STOP_REACHED_M = 80.0
+        private const val STOP_NEAR_M = 1_000.0
+        private const val STOP_SKIPPED_M = 3_000.0    // a divided road may need km to turn back
     }
 
     private val _navState = MutableStateFlow(NavDisplayState())
@@ -227,24 +245,168 @@ class ActiveNavViewModel @Inject constructor(
         }
     }
 
+    // ── Fuel: where to refuel, from the range the dash reports and the stations on the route ──
+
+    private val _fuelCard = MutableStateFlow<FuelCard?>(null)
+    val fuelCard = _fuelCard.asStateFlow()
+
+    private class Stations(val routeId: Long, val onRoute: List<RouteStation>, val stop: RouteStation?)
+
+    @Volatile private var stations: Stations? = null
+    private val fuelSaid = HashSet<String>()
+    private var fuelQuietUntilMs = 0L
+    private var stopClosestM = Double.MAX_VALUE
+    private var rangeReadAtMs = 0L
+    private var rangeReadAtMeters = 0.0
+    private var lastHeading: Float? = null
+    private var lastRawPos: GeoPoint? = null
+
+    private fun loadStations(r: Route) {
+        val stop = navSessionManager.fuelStop.value
+        viewModelScope.launch(Dispatchers.Default) {
+            val onRoute = FuelPlan.stationsAlong(r, FuelStations.all())
+            val atStop = stop?.let { FuelPlan.stationsAlong(r, listOf(it)).firstOrNull() }
+            if (route?.routeId == r.routeId) stations = Stations(r.routeId, onRoute, atStop)
+        }
+    }
+
+    /** Range now: the last reading, less what was ridden since if the dash went quiet. */
+    private fun rangeNow(): Double? {
+        val r = FuelRange.last.value ?: return null
+        val ridden = rideRecorder.stats.value.distanceMeters
+        if (r.atMs != rangeReadAtMs) { rangeReadAtMs = r.atMs; rangeReadAtMeters = ridden }
+        if (System.currentTimeMillis() - r.atMs > RANGE_VALID_MS) return null
+        return r.km - (ridden - rangeReadAtMeters).coerceAtLeast(0.0) / 1000.0
+    }
+
+    private fun updateFuel(progress: NavProgress, rawPos: GeoPoint, speedMps: Float) {
+        lastRawPos = rawPos
+        val now = System.currentTimeMillis()
+        val range = rangeNow()
+        navSessionManager.fuelStop.value?.let { stop ->
+            val d = GeoPoint.distMeters(rawPos, stop.location)
+            stopClosestM = minOf(stopClosestM, d)
+            if (d <= STOP_REACHED_M) {
+                navSessionManager.setFuelStop(null)
+                fuelQuietUntilMs = now + FUEL_QUIET_MS   // the range only catches up after filling up
+                showFuel(null, null)
+                return
+            }
+            if (stopClosestM < STOP_NEAR_M && d > stopClosestM + STOP_SKIPPED_M) {
+                removeFuelStop()                         // rode past it: stop sending the rider back
+                return
+            }
+        }
+        if (progress.arrived) return showFuel(null, null)
+        if (progress.offRoute || progress.offRouteSuspect) return
+        val r = route ?: return
+        val s = stations?.takeIf { it.routeId == r.routeId } ?: return
+        val traveled = r.totalMeters - progress.remainingMeters
+
+        val stop = navSessionManager.fuelStop.value
+        if (stop != null) {
+            val m = (s.stop ?: return).alongMeters - traveled
+            if (m < 0) return
+            // Far away it is only clutter.
+            if (m > PILL_WITHIN_M) return showFuel(null, null)
+            showFuel(FuelCard("Fuel stop in ${formatDistance(m)}, ${stopName(stop)}", stop, isStop = true),
+                "Fuel stop ${formatDistance(m)}")
+            if (m <= FUEL_NEAR_M) sayFuel("stop:${stop.location}", "Fuel stop in ${spokenKm(m)}")
+            return
+        }
+        // Parked (maybe at the pump) the range is about to change; keep what is on screen.
+        if (now < fuelQuietUntilMs || speedMps < MIN_HEADING_SPEED_MPS) return
+        val advice = range?.let { FuelPlan.ride(traveled, r.totalMeters, s.onRoute, it) }
+            ?: return showFuel(null, null)
+        val at = advice.station?.station
+        val distance = formatDistance(advice.distanceMeters)
+        when (advice.kind) {
+            RideFuel.Kind.REFUEL_HERE -> {
+                showFuel(FuelCard("Refuel in $distance, ${stopName(at)}", at),
+                    "Fuel in $distance")
+                val words = "Fuel station in ${spokenKm(advice.distanceMeters)}. " +
+                    (advice.followingMeters?.let { "The next one is ${spokenKm(it)} away" } ?: "There are no more on this route")
+                sayFuel("here:${at?.location}", words)
+                if (advice.distanceMeters <= FUEL_NEAR_M) sayFuel("near:${at?.location}", words)
+            }
+            RideFuel.Kind.LOW -> {
+                showFuel(FuelCard("Low fuel, station in $distance", at),
+                    "Low fuel, station $distance")
+                sayFuel("low:${at?.location}", "Low on fuel. Next station in ${spokenKm(advice.distanceMeters)}")
+            }
+            RideFuel.Kind.NONE_AHEAD -> {
+                showFuel(FuelCard("Not enough fuel, no stations ahead", null),
+                    "No fuel ahead")
+                sayFuel("none", "Not enough fuel, and no known stations ahead on this route")
+            }
+        }
+    }
+
+    private fun showFuel(card: FuelCard?, pill: String?) {
+        _fuelCard.value = card
+        navSessionManager.setFuelPill(pill)
+    }
+
+    private fun sayFuel(key: String, words: String) {
+        if (!fuelSaid.add(key)) return
+        com.recon.dash.util.NavLog.event("fuel_advice", words)
+        voiceManager?.announceFuel(words)
+    }
+
+    private fun stopName(s: FuelStation?) = s?.name?.ifBlank { null } ?: "Fuel station"
+    private fun spokenKm(m: Double): String =
+        Math.round(m / 1000).coerceAtLeast(1).let { if (it == 1L) "1 kilometer" else "$it kilometers" }
+
+    fun addFuelStop(station: FuelStation) {
+        stopClosestM = Double.MAX_VALUE
+        navSessionManager.setFuelStop(station)
+        showFuel(FuelCard("Adding fuel stop…", station, isStop = true), null)
+        recomputeRoute()
+    }
+
+    fun removeFuelStop() {
+        navSessionManager.setFuelStop(null)
+        showFuel(null, null)
+        recomputeRoute()
+    }
+
+    /** New route from here right away, keeping its turn if a reroute is already under way. */
+    private fun recomputeRoute() {
+        viewModelScope.launch {
+            while (rerouteInFlight) kotlinx.coroutines.delay(100)
+            val from = lastRawPos ?: getLastKnownLocation() ?: return@launch
+            rerouteInFlight = true
+            lastRerouteAtMs = System.currentTimeMillis()
+            try { computeRoute(from, isReroute = true, heading = lastHeading) } finally { rerouteInFlight = false }
+        }
+    }
+
     private suspend fun computeRoute(from: GeoPoint, isReroute: Boolean = false, heading: Float? = null) {
         val to = GeoPoint(destLat, destLng)
+        val stop = navSessionManager.fuelStop.value
         // Track which engine actually produced the route (was a static "valhalla/osrm" string that
         // told us nothing — so we could never tell from logs whether a ride was offline or online).
         var actualSource = "valhalla"
-        var result = router.route(from, to, fromHeading = heading)
+        var result = router.route(from, to, fromHeading = heading, via = stop?.location)
         if (result is RouterResult.Failure) {
             val why = (result as RouterResult.Failure).error
             DebugLog.w(TAG) { "Offline (valhalla) route failed, trying OSRM online: $why" }
             com.recon.dash.util.NavLog.route("valhalla_fail", 0.0, 0, reroute = isReroute)
             actualSource = "osrm"
-            result = com.recon.dash.dash.nav.OsrmClient.route(from, to, heading)
+            result = com.recon.dash.dash.nav.OsrmClient.route(from, to, heading, stop?.location)
+        }
+        if (result is RouterResult.Failure && stop != null) {
+            // No way through the station: better the plain route than none.
+            navSessionManager.setFuelStop(null)
+            android.widget.Toast.makeText(context, "Couldn't add the fuel stop", android.widget.Toast.LENGTH_LONG).show()
+            return computeRoute(from, isReroute, heading)
         }
         when (result) {
             is RouterResult.Success -> {
                 route = result.route
                 _routeGeometry.value = result.route.geometry
                 loadSpeedLimits(result.route)
+                loadStations(result.route)
                 voiceManager = VoiceManager.get(context)
                 voiceManager?.resetTrip()
                 // Reroute swaps the route (and resets the progress cursor) WITHOUT re-emitting the
@@ -462,6 +624,9 @@ class ActiveNavViewModel @Inject constructor(
             )
         }
 
+        lastHeading = headingForRouting(location)
+        updateFuel(progress, rawPos, speed)
+
         if (progress.arrived && !arrivedHandled) {
             // Reached the destination — end navigation once, save the ride, and let the screen
             // show the arrival summary. Guarded so it fires exactly once.
@@ -555,6 +720,7 @@ class ActiveNavViewModel @Inject constructor(
                 val here = _riderPosition.value ?: getLastKnownLocation()
                 val p = navSessionManager.progress.value
                 if (here != null && route != null && p?.arrived != true &&
+                    navSessionManager.fuelStop.value == null &&   // Google would time the route without it
                     com.recon.dash.search.OfflineSearch.hasInternet()
                 ) {
                     val offline = navSessionManager.offlineEtaSeconds

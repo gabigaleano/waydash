@@ -107,6 +107,7 @@ class DashViewModel @Inject constructor(
 
     fun connect() {
         if (_connectionState.value != DashState.IDLE && _connectionState.value != DashState.ERROR) return
+        com.recon.dash.dash.DashConnectionState.setHeldByOtherApp(false)
         wasEverStreaming = false
         disconnectedByRider = false
         appendLog("Connecting to dash")
@@ -129,15 +130,12 @@ class DashViewModel @Inject constructor(
                 // (that produced 40k ENETUNREACH failed-sends + a logcat flood in one ride).
                 val linkUp = ws.status == WifiConnStatus.CONNECTED
                 session?.setLinkUp(linkUp)
-                // When the bike is switched off, its WiFi vanishes: onLost -> REQUESTING. The
-                // session's own state stays STREAMING (no packet-timeout watchdog), so screens that
-                // read DashConnectionState (ActiveNavScreen's "Dash connected" badge) went stale
-                // while the Dash screen showed the WiFi ERROR — two screens, two truths. Reflect the
-                // link loss app-wide immediately so they agree. We do NOT tear the session down here:
-                // WiFi auto-reconnects for ~8s (RECONNECT_DELAY), and if it comes back the session's
-                // own state collector re-asserts STREAMING. If it doesn't, the WiFi ERROR path fails it.
-                if (!linkUp && com.recon.dash.dash.DashConnectionState.isConnected) {
-                    com.recon.dash.dash.DashConnectionState.update(DashState.CONNECTING)
+                // The link of a running session is gone (bike off, or out of reach). The session is
+                // bound to that very network, so it can't go on even if the WiFi comes straight back.
+                if (!linkUp && wasEverStreaming) {
+                    appendLog("Dash WiFi gone -- looking for it again")
+                    onLinkLost(SEARCH_AFTER_LEAVING_MS)
+                    return@collect
                 }
                 when (ws.status) {
                     WifiConnStatus.CONNECTED -> {
@@ -180,18 +178,8 @@ class DashViewModel @Inject constructor(
                         }
                     }
                     WifiConnStatus.ERROR -> {
-                        if (wasEverStreaming) {
-                            // We WERE connected and the WiFi is now gone — this is almost always the
-                            // bike being switched off, not a fault. Return to Idle quietly instead of
-                            // flashing a red "could not connect / wrong password" error (bad UX for a
-                            // normal key-off). A fresh connect() starts clean.
-                            appendLog("Dash WiFi gone (bike off?) -- disconnecting")
-                            onLinkLost(searchForMs = 0L)
-                        } else {
-                            // Never got connected → a genuine connect failure; surface it.
-                            appendLog("WiFi error -- ${ws.error}")
-                            _connectionState.value = DashState.ERROR
-                        }
+                        appendLog("WiFi error -- ${ws.error}")
+                        _connectionState.value = DashState.ERROR
                     }
                     else -> {}
                 }
@@ -271,6 +259,7 @@ class DashViewModel @Inject constructor(
     // The connection dropped without the rider asking for it, and hasn't come back yet.
     private var linkLost = false
     private var recoverUntil = 0L
+    private var lostAt = 0L
 
     private val wifiOn = MutableStateFlow(true)
 
@@ -287,6 +276,9 @@ class DashViewModel @Inject constructor(
                 if (on) {
                     retry.reset()
                     if (searchWanted()) startSearch()
+                } else if (wasEverStreaming) {
+                    // Android reports no loss for a network the phone had joined by itself.
+                    onLinkLost(SEARCH_AFTER_LEAVING_MS)
                 }
                 updateWifiNotice()
             }
@@ -315,7 +307,8 @@ class DashViewModel @Inject constructor(
      */
     private fun onLinkLost(searchForMs: Long) {
         linkLost = true
-        recoverUntil = SystemClock.elapsedRealtime() + searchForMs
+        lostAt = SystemClock.elapsedRealtime()
+        recoverUntil = lostAt + searchForMs
         retry.reset()
         // Before disconnect() lets go of the service: Android won't start it again from behind.
         if (!appOnScreen && searchWanted()) holdSearch()
@@ -391,7 +384,7 @@ class DashViewModel @Inject constructor(
                 // WiFi off: scans may still see the dash, but every try would fail.
                 if (!idle || !wifiOn.value || !mayAutoConnect() || !retry.mayTry(trip)) {
                     finder.stop()
-                } else if (finder.isInRange(_pairedSsid.value, fast = trip || SystemClock.elapsedRealtime() < fastUntil)) {
+                } else if (finder.isInRange(_pairedSsid.value, fast = trip || SystemClock.elapsedRealtime() < fastUntil, seenAfter = lostAt)) {
                     finder.stop()
                     appendLog("Dash nearby -- connecting by itself")
                     if (state == DashState.ERROR) disconnect()   // drop what the failed try left open
@@ -479,6 +472,7 @@ class DashViewModel @Inject constructor(
 
         sess.onError = { msg ->
             appendLog("ERROR -- $msg")
+            if ("in use" in msg) com.recon.dash.dash.DashConnectionState.setHeldByOtherApp(true)
         }
         sess.onProtocolEvent = { msg ->
             appendLog(msg)
@@ -664,6 +658,7 @@ class DashViewModel @Inject constructor(
                             route = progress.aheadGeometry,
                             travelledRoute = progress.traveledGeometry,
                             rerouting = progress.offRoute,
+                            fuelPill = navSessionManager.fuelPill.value,
                         ))
                     } else if (idle != null) {
                         idle.draw(

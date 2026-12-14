@@ -123,7 +123,14 @@ fun SettingsScreen(
         // -- Dash Connection --
         SectionHeader("Dash")
         Spacer(Modifier.height(8.dp))
-        val (stateLabel, stateColor) = dashState.riderLabel()
+        val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
+        val wifiOff by dashViewModel.wifiOff.collectAsStateWithLifecycle()
+        val wifiContext = androidx.compose.ui.platform.LocalContext.current
+        val (stateLabel, stateColor) = when {
+            wifiOff -> "The phone's Wi-Fi is off" to Color(0xFFFF453A)
+            heldByOtherApp -> "Another app is using the dash. Close the Royal Enfield app" to Color(0xFFFF453A)
+            else -> dashState.riderLabel()
+        }
         val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR
         SettingsCard {
             Row(
@@ -137,12 +144,14 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     when {
                         !idle -> dashViewModel.disconnectByRider()
+                        wifiOff -> runCatching { wifiContext.startActivity(com.recon.dash.dash.WifiRadio.settingsIntent()) }
                         else -> dashViewModel.connect()   // unpaired: discovers the dash and asks below
                     }
                 }) {
                     Text(
                         when {
                             !idle -> "Disconnect"
+                            wifiOff -> "Turn on"
                             ssid.isBlank() -> "Pair dash"
                             else -> "Connect"
                         },

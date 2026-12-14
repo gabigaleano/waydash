@@ -16,6 +16,14 @@ object DashConnectionState {
         _state.value = state
     }
 
+    /** Another app (the official one) holds the ports the dash talks to. */
+    private val _heldByOtherApp = MutableStateFlow(false)
+    val heldByOtherApp = _heldByOtherApp.asStateFlow()
+
+    fun setHeldByOtherApp(held: Boolean) {
+        _heldByOtherApp.value = held
+    }
+
     val isConnected: Boolean
         get() = _state.value == DashState.READY || _state.value == DashState.STREAMING
 }

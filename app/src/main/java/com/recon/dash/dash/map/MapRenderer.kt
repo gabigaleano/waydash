@@ -44,6 +44,7 @@ class MapRenderer(private val tiles: TileProvider) {
         val gpsWeak: Boolean = false,
         val gpsLost: Boolean = false,
         val rerouting: Boolean = false,    // top pill "Rerouting…" (GPS pills take precedence)
+        val fuelPill: String? = null,      // same pill, only when none of the above needs it
     )
 
     private val bgColor   = Color.rgb(229, 227, 223) // Google Maps land colour, behind missing tiles
@@ -242,16 +243,18 @@ class MapRenderer(private val tiles: TileProvider) {
             }
         }
 
-        if (f.gpsLost || f.gpsWeak || f.rerouting) {
+        if (f.gpsLost || f.gpsWeak || f.rerouting || f.fuelPill != null) {
             val label = when {
                 f.gpsLost -> "GPS lost"
                 f.gpsWeak -> "GPS weak"
-                else -> "Rerouting…"
+                f.rerouting -> "Rerouting…"
+                else -> f.fuelPill.orEmpty()
             }
             gpsPillText.color = when {
                 f.gpsLost -> googleRed
                 f.gpsWeak -> Color.rgb(251, 188, 5)
-                else -> Color.WHITE
+                f.rerouting -> Color.WHITE
+                else -> Color.rgb(251, 188, 5)
             }
             val font = gpsPillText.fontMetrics
             val textHeight = font.descent - font.ascent

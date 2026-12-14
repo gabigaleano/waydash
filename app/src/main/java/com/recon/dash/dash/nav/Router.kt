@@ -79,7 +79,9 @@ class Router(private val context: Context) {
         private const val ROUTE_TIMEOUT_MS = 8_000L
 
         /** Pure request builder (JVM-testable). */
-        internal fun buildRequest(from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?): String {
+        internal fun buildRequest(
+            from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: GeoPoint? = null,
+        ): String {
             val root = JSONObject()
             val locations = org.json.JSONArray()
             val origin = JSONObject().put("lat", from.lat).put("lon", from.lng)
@@ -89,6 +91,8 @@ class Router(private val context: Context) {
                 origin.put("heading_tolerance", HEADING_TOLERANCE_DEG)
             }
             locations.put(origin)
+            // "via": passes there, may turn around, but no separate leg, so no "arrived" halfway.
+            via?.let { locations.put(JSONObject().put("lat", it.lat).put("lon", it.lng).put("type", "via")) }
             locations.put(JSONObject().put("lat", to.lat).put("lon", to.lng))
             root.put("locations", locations)
             root.put("costing", "motorcycle")
@@ -106,7 +110,7 @@ class Router(private val context: Context) {
             root.put("costing_options", costingOptions)
 
             root.put("units", "kilometers")
-            if (options.alternativeRoutes) root.put("alternates", 2)
+            if (options.alternativeRoutes && via == null) root.put("alternates", 2)
             return root.toString()
         }
     }
@@ -164,12 +168,14 @@ class Router(private val context: Context) {
      *                    unknown. Pass it on reroutes: without it Valhalla may snap the origin to
      *                    the opposite direction of the road and start the new route with a U-turn,
      *                    which the rider rides away from → off-route again → reroute loop.
+     * @param via a place to pass through on the way (fuel stop).
      */
     suspend fun route(
         from: GeoPoint,
         to: GeoPoint,
         options: RouteOptions = RouteOptions(),
         fromHeading: Float? = null,
+        via: GeoPoint? = null,
     ): RouterResult = withContext(Dispatchers.IO) {
         val eng = engine
         val cfg = configPath
@@ -180,7 +186,7 @@ class Router(private val context: Context) {
         }
 
         try {
-            val requestJson = buildRequest(from, to, options, fromHeading)
+            val requestJson = buildRequest(from, to, options, fromHeading, via)
             // The native route() call is blocking and cannot be interrupted. We run it in a child
             // coroutine and abandon it via withTimeoutOrNull: the caller is freed after the timeout
             // (no request pile-up), though the orphaned native thread runs to completion in the

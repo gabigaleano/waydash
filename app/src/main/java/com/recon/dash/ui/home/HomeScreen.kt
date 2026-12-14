@@ -83,22 +83,8 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(12.dp))
-            HomeHeader(dashState)
+            HomeHeader(dashState, wifiOff, onTurnWifiOn)
             Spacer(Modifier.height(16.dp))
-            if (wifiOff) {
-                Text(
-                    "El WiFi está apagado. Tocá para encenderlo y conectar el tablero.",
-                    color = GoldAccent,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(DarkSurface)
-                        .clickable(onClick = onTurnWifiOn)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                )
-                Spacer(Modifier.height(16.dp))
-            }
             SearchPill(onClick = onSearchTap)
             Spacer(Modifier.height(16.dp))
 
@@ -164,7 +150,8 @@ private fun formatMinutes(min: Int): String =
     if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)}"
 
 @Composable
-private fun HomeHeader(dashState: DashState) {
+private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () -> Unit) {
+    val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
     val connected = dashState == DashState.READY || dashState == DashState.STREAMING
     val connecting = dashState == DashState.CONNECTING || dashState == DashState.AUTHENTICATING
     Row(
@@ -188,6 +175,7 @@ private fun HomeHeader(dashState: DashState) {
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(DarkSurface)
+                .clickable(enabled = wifiOff, onClick = onTurnWifiOn)
                 .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -200,8 +188,10 @@ private fun HomeHeader(dashState: DashState) {
             )
             Text(
                 text = when {
+                    wifiOff -> "Wi-Fi apagado"
                     connected -> "Dash conectado"
                     connecting -> "Conectando…"
+                    heldByOtherApp -> "Cerrá la app oficial"
                     else -> "Dash desconectado"
                 },
                 color = if (connected) OnSurface else OnSurfaceDim,
