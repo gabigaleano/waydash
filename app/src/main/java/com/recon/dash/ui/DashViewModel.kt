@@ -24,6 +24,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import java.io.File
 import javax.inject.Inject
 
@@ -52,6 +53,10 @@ class DashViewModel @Inject constructor(
     companion object {
         private const val TAG = "DashViewModel"
         private const val LOG_MAX = 300
+        private const val AUTO_CONNECT_POLL_MS = 2_000L
+        private const val FAST_SEARCH_MS = 3 * 60_000L
+        private const val SEARCH_AFTER_LEAVING_MS = 5 * 60_000L
+        private val RETRY_DELAYS_MS = longArrayOf(3_000, 8_000, 15_000, 30_000)
     }
 
     private val _connectionState = MutableStateFlow(DashState.IDLE)
@@ -98,6 +103,7 @@ class DashViewModel @Inject constructor(
     fun connect() {
         if (_connectionState.value != DashState.IDLE && _connectionState.value != DashState.ERROR) return
         wasEverStreaming = false
+        disconnectedByRider = false
         appendLog("Connecting to dash")
 
         _connectionState.value = DashState.CONNECTING
@@ -237,6 +243,95 @@ class DashViewModel @Inject constructor(
         connect()
     }
 
+    /** The rider wants the dash free (e.g. for the official app): don't grab it back by ourselves. */
+    private var disconnectedByRider = false
+
+    fun disconnectByRider() {
+        disconnectedByRider = true
+        disconnect()
+    }
+
+    // ── Connecting by itself ──────────────────────────────────────────────
+    // Looks for the paired dash while the app is on screen and for a while after it is left, so the
+    // rider can open the app, pocket the phone and then turn the bike on.
+    private var searchJob: Job? = null
+    private var appOnScreen = false
+    private var fastUntil = 0L
+    private var searchUntil = 0L
+    private var failedTries = 0
+    private var searchHeld = false
+
+    private fun mayAutoConnect() =
+        config.autoConnect && !disconnectedByRider && _pairedSsid.value.isNotBlank()
+
+    fun onAppOpened() {
+        failedTries = 0
+        fastUntil = SystemClock.elapsedRealtime() + FAST_SEARCH_MS
+    }
+
+    fun onAppOnScreen() {
+        appOnScreen = true
+        releaseSearch()
+        if (searchJob?.isActive != true) searchJob = viewModelScope.launch { searchForDash() }
+    }
+
+    /** Called while the app is still on screen: Android won't start the service any later. */
+    fun onAppLeaving() {
+        appOnScreen = false
+        val state = _connectionState.value
+        val connected = state == DashState.READY || state == DashState.STREAMING
+        if (connected || !mayAutoConnect() || failedTries >= RETRY_DELAYS_MS.size) {
+            searchUntil = 0L
+            return
+        }
+        searchUntil = SystemClock.elapsedRealtime() + SEARCH_AFTER_LEAVING_MS
+        if (!searchHeld) {
+            searchHeld = runCatching {
+                DashKeepAliveService.startFor(context, DashKeepAliveService.REASON_SEARCH)
+            }.isSuccess
+        }
+    }
+
+    private fun releaseSearch() {
+        if (!searchHeld) return
+        searchHeld = false
+        DashKeepAliveService.stopFor(context, DashKeepAliveService.REASON_SEARCH)
+    }
+
+    private suspend fun searchForDash() {
+        val finder = DashFinder(context)
+        try {
+            while (appOnScreen || SystemClock.elapsedRealtime() < searchUntil) {
+                val state = _connectionState.value
+                val idle = state == DashState.IDLE || state == DashState.ERROR
+                if (!idle || !mayAutoConnect() || failedTries >= RETRY_DELAYS_MS.size) {
+                    finder.stop()
+                } else if (finder.isInRange(_pairedSsid.value, fast = SystemClock.elapsedRealtime() < fastUntil)) {
+                    finder.stop()
+                    appendLog("Dash nearby -- connecting by itself")
+                    if (state == DashState.ERROR) disconnect()   // drop what the failed try left open
+                    connect()
+                    val result = _connectionState.first {
+                        it == DashState.STREAMING || it == DashState.ERROR || it == DashState.IDLE
+                    }
+                    if (result == DashState.STREAMING) {
+                        failedTries = 0
+                        searchUntil = 0L
+                        delay(AUTO_CONNECT_POLL_MS)   // by now the connection holds the service itself
+                        if (!appOnScreen) releaseSearch()
+                    } else {
+                        // The dash's WiFi comes up before the rest of it: give it a few more chances.
+                        delay(RETRY_DELAYS_MS[failedTries++])
+                    }
+                }
+                delay(AUTO_CONNECT_POLL_MS)
+            }
+        } finally {
+            finder.stop()
+            releaseSearch()
+        }
+    }
+
     /** Forget the paired dash; the next "Pair dash" in Settings discovers it again. */
     fun forgetDash() {
         disconnect()
@@ -325,13 +420,8 @@ class DashViewModel @Inject constructor(
                         appendLog("Session error")
                         dashModeJob?.cancel(); dashModeJob = null
                         releaseDigitalPipeline()
-                        // Auth failed on a STORED SSID → it's likely stale (rider switched
-                        // bikes, or the dash's SSID changed). Clear it so the next connect
-                        // re-discovers instead of retrying the same wrong name forever.
-                        if (config.ssid.isNotBlank()) {
-                            appendLog("Clearing stored SSID after failure -- will re-discover")
-                            config.ssid = ""
-                        }
+                        // The pairing is kept: a busy port or a dash slow to answer also end up
+                        // here. For another bike there is "Forget dash" in Settings.
                     }
                     else -> {}
                 }

@@ -70,11 +70,11 @@ class ActiveNavViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val navSessionManager: NavSessionManager,
     private val rideRecorder: RideRecorder,
+    private val rideTracker: com.recon.dash.data.RideTracker,
     private val dashConfig: DashConfig,
     private val divergenceCapture: com.recon.dash.dash.nav.DivergenceCapture,
     private val trafficEta: com.recon.dash.dash.nav.TrafficEta,
     private val router: Router,
-    @com.recon.dash.di.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope,
 ) : ViewModel() {
 
     companion object {
@@ -140,6 +140,10 @@ class ActiveNavViewModel @Inject constructor(
     private val destLat = savedStateHandle.get<String>("destLat")?.toDoubleOrNull() ?: 0.0
     private val destLng = savedStateHandle.get<String>("destLng")?.toDoubleOrNull() ?: 0.0
 
+    // The ride may have begun before this navigation; the arrival summary covers only its part.
+    private var statsAtStart = com.recon.dash.data.RideStats()
+    private var joinedRideAtMs: Long? = null
+
     init {
         _navState.value = NavDisplayState(destinationName = destName)
         observeDashStatus()
@@ -162,8 +166,26 @@ class ActiveNavViewModel @Inject constructor(
     private fun isBatterySaverOn(): Boolean =
         (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
 
+    private fun tripSummary(): RideSummary {
+        val s = rideRecorder.stats.value
+        val meters = s.distanceMeters - statsAtStart.distanceMeters
+        val seconds = joinedRideAtMs?.let { (System.currentTimeMillis() - it) / 1000 } ?: s.durationSeconds
+        return RideSummary(
+            distanceMeters = meters,
+            durationSeconds = seconds,
+            avgSpeedKmh = if (seconds > 0) meters / seconds * 3.6 else 0.0,
+            fuelLitres = if (joinedRideAtMs == null) s.fuelLitres
+                else s.fuelLitres?.let { now -> statsAtStart.fuelLitres?.let { (now - it).coerceAtLeast(0.0) } },
+        )
+    }
+
     private fun startNavigation() {
         hasHadReliableMarker = false   // new session: re-arm the cold-start marker gate
+        if (rideRecorder.isRecording.value) {
+            statsAtStart = rideRecorder.stats.value
+            joinedRideAtMs = System.currentTimeMillis()
+        }
+        rideTracker.navStarted(this, destName, destLat, destLng)
         // Keep GPS alive with the screen off for the WHOLE nav, independent of the dash. Previously
         // only the dash held this foreground/wakelock, so a flapping dash link froze GPS mid-ride.
         com.recon.dash.dash.DashKeepAliveService.startFor(
@@ -184,13 +206,8 @@ class ActiveNavViewModel @Inject constructor(
             val origin = getLastKnownLocation()
             if (origin != null) {
                 computeRoute(origin)
-                // Only record a ride when the dash is connected — nav from the phone
-                // alone (previewing a route) shouldn't clutter ride history.
-                if (com.recon.dash.dash.DashConnectionState.isConnected) {
-                    rideRecorder.start(destName, origin.lat, origin.lng)
-                }
             } else {
-                DebugLog.w(TAG) { "No GPS fix yet — will start recording on first fix" }
+                DebugLog.w(TAG) { "No GPS fix yet" }
             }
 
             startLocationUpdates()
@@ -349,12 +366,7 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     private fun onLocationUpdate(location: Location) {
-        // Record phone-only rides too — the <100 m discard in RideRecorder is the clutter guard;
-        // the old dash-connected gate wrongly suppressed all phone-only rides.
-        if (!rideRecorder.isRecording.value && route != null) {
-            rideRecorder.start(destName, location.latitude, location.longitude)
-        }
-        rideRecorder.addPoint(location)
+        rideTracker.onNavFix(this, location)
 
         if (route == null) return
         val rawPos = GeoPoint(location.latitude, location.longitude)
@@ -502,21 +514,13 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     /**
-     * Destination reached: capture the route summary, stop location updates + save the ride, and
+     * Destination reached: capture the route summary, stop location updates, and
      * LINGER on an arrival screen (map stays centred on the destination, summary card shown) rather
      * than tearing the whole nav view down instantly — that blank-out was the bad UX. The rider
      * dismisses via End Navigation; only then do we pop back (see [stopNavigation]).
      */
     private fun onArrival() {
-        // Snapshot the ride stats BEFORE stopping the recorder, so the summary card has real numbers.
-        val s = rideRecorder.stats.value
-        val summary = RideSummary(
-            distanceMeters = s.distanceMeters,
-            durationSeconds = s.durationSeconds,
-            avgSpeedKmh = s.avgSpeedKmh,
-            fuelLitres = s.fuelLitres,
-        )
-        _navState.value = _navState.value.copy(arrived = true, summary = summary)
+        _navState.value = _navState.value.copy(arrived = true, summary = tripSummary())
 
         stopLocationUpdates()
         // Release nav's hold on the keep-alive service (only actually stops it if the dash also
@@ -530,9 +534,7 @@ class ActiveNavViewModel @Inject constructor(
         trafficTickJob?.cancel()
         trafficTickJob = null
         voiceManager?.resetTrip()
-        // Save on the app scope, NOT viewModelScope: the nav screen often finishes right after
-        // arrival, cancelling viewModelScope before the DB insert runs and silently losing the ride.
-        appScope.launch { rideRecorder.stop() }
+        rideTracker.navEnded(this)
         // Deliberately DO NOT call navSessionManager.stopNavigation() here — keeping the nav session
         // alive holds the route geometry + destination on-screen so the arrival view isn't blank.
         // stopNavigation() runs when the rider taps End Navigation (dismisses the arrival screen).
@@ -662,9 +664,7 @@ class ActiveNavViewModel @Inject constructor(
         unregisterScreenStateLogging()
         voiceManager?.resetTrip()
         navSessionManager.stopNavigation()
-        // App scope, not viewModelScope: stopNavigation() is often called from onCleared(), where
-        // viewModelScope is already cancelled — the ride save must outlive the ViewModel.
-        appScope.launch { rideRecorder.stop() }
+        rideTracker.navEnded(this)
         // Router is a process-lifetime singleton now; do NOT release it here.
     }
 

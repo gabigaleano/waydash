@@ -18,8 +18,8 @@ class RideHistoryViewModel @Inject constructor(
     private val dao: RideRecordDao,
 ) : ViewModel() {
 
-    /** Start-point names by ride id, filled in as they are reverse-geocoded. */
-    private val _ends = MutableStateFlow<Map<Long, Pair<RidePlace?, RidePlace?>>>(emptyMap())
+    /** Start and end names by ride id, filled in as they are reverse-geocoded. */
+    private val _ends = MutableStateFlow<Map<Long, RideEnds>>(emptyMap())
     val ends = _ends.asStateFlow()
 
     val rides = dao.observeAll()
@@ -39,7 +39,7 @@ class RideHistoryViewModel @Inject constructor(
         viewModelScope.launch {
             for (ride in list) {
                 if (_ends.value.containsKey(ride.id)) continue
-                val ends = RidePlaces.forRide(ride.startLat, ride.startLng, ride.endLat, ride.endLng, ride.destinationName)
+                val ends = RidePlaces.forRide(ride)
                 _ends.value = _ends.value + (ride.id to ends)
             }
         }

@@ -128,7 +128,7 @@ private fun StatBlock(value: String, label: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onClick: () -> Unit) {
+private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
     val dateFormat = remember { SimpleDateFormat("EEE dd MMM · HH:mm", Locale.getDefault()) }
 
     Column(
@@ -146,8 +146,9 @@ private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onCl
         )
         Spacer(Modifier.height(10.dp))
         RouteEnds(
-            from = ends?.first?.cardLine(),
-            to = ends?.second?.cardLine() ?: ride.destinationName.ifBlank { null },
+            from = ends?.start?.cardLine(),
+            to = ends?.end?.cardLine() ?: ride.destinationName.ifBlank { null },
+            missedDestination = ends?.missedDestination,
         )
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -163,7 +164,8 @@ private fun RideCard(ride: RideRecord, ends: Pair<RidePlace?, RidePlace?>?, onCl
 /** "From → To" as two stacked lines joined by a dotted rail, each wrapping up to two lines. */
 @Composable
 internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
-                       fromDetail: String? = null, toDetail: String? = null) {
+                       fromDetail: String? = null, toDetail: String? = null,
+                       missedDestination: String? = null) {
     Row(modifier = Modifier.height(IntrinsicSize.Min)) {
         Column(
             modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = 5.dp),
@@ -197,6 +199,9 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
                     overflow = TextOverflow.Ellipsis,
                 )
                 toDetail?.let { Text(it, color = OnSurface.copy(alpha = 0.4f), fontSize = (fontSize - 3).sp) }
+                missedDestination?.let {
+                    Text("Headed to $it", color = OnSurface.copy(alpha = 0.55f), fontSize = (fontSize - 2).sp)
+                }
             }
         }
     }

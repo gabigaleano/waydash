@@ -42,8 +42,8 @@ class RideRecorder @Inject constructor(
     val stats = _stats.asStateFlow()
 
     private var startTime: Long = 0
-    private var currentRecordId: Long = 0
     private var destinationName: String = ""
+    private var destination: GeoPoint? = null
     @Volatile private var totalDistance: Double = 0.0
     private var maxSpeed: Float = 0f
     private var lastLocation: Location? = null
@@ -75,22 +75,28 @@ class RideRecorder @Inject constructor(
      * starting nav without moving, or without the dash connected) from cluttering
      * ride history.
      */
-    fun start(destination: String, startLat: Double, startLng: Double) {
+    fun start(startLat: Double, startLng: Double) {
         if (_isRecording.value) return
 
         startTime = System.currentTimeMillis()
-        destinationName = destination
+        destinationName = ""
+        destination = null
         totalDistance = 0.0
         maxSpeed = 0f
         lastLocation = null
-        currentRecordId = 0
         trackPoints.clear()
         trackPoints.add(GeoPoint(startLat, startLng))
 
         followFuel()
         _isRecording.value = true
         _stats.value = RideStats()
-        DebugLog.i(TAG) { "Recording started — dest=$destination" }
+        DebugLog.i(TAG) { "Recording started" }
+    }
+
+    /** The place the rider is navigating to; a ride that began without one can get it later. */
+    fun setDestination(name: String, lat: Double, lng: Double) {
+        destinationName = name
+        destination = GeoPoint(lat, lng)
     }
 
     fun addPoint(location: Location) {
@@ -124,9 +130,11 @@ class RideRecorder @Inject constructor(
         )
     }
 
-    suspend fun stop(): RideRecord? {
+    /** [endTime] is earlier than now when the ride was found to be over only after a while. */
+    suspend fun stop(endTime: Long = System.currentTimeMillis()): RideRecord? {
         if (!_isRecording.value) return null
         _isRecording.value = false
+        _stats.value = RideStats()
         fuelJob?.cancel()
 
         // Discard trivial rides — don't pollute history with zero/short tracks.
@@ -136,16 +144,11 @@ class RideRecorder @Inject constructor(
             return null
         }
 
-        val endTime = System.currentTimeMillis()
         val duration = (endTime - startTime) / 1000L
         val avgSpeed = if (duration > 0) (totalDistance / 1000.0) / (duration / 3600.0) else 0.0
         val endPoint = trackPoints.lastOrNull()
         val encodedTrack = PolylineCodec.encode(trackPoints)
         val burnt = fuel.use(totalDistance)
-        val pricePerLitre = burnt?.let {
-            fillups.lastTwo().firstOrNull { f -> f.costInr > 0 && f.litres > 0 }?.let { f -> f.costInr / f.litres }
-        }
-
         val record = RideRecord(
             startTime = startTime,
             endTime = endTime,
@@ -154,6 +157,8 @@ class RideRecorder @Inject constructor(
             avgSpeedKmh = avgSpeed,
             maxSpeedKmh = maxSpeed.toDouble(),
             destinationName = destinationName,
+            destLat = destination?.lat,
+            destLng = destination?.lng,
             startLat = trackPoints.firstOrNull()?.lat ?: 0.0,
             startLng = trackPoints.firstOrNull()?.lng ?: 0.0,
             endLat = endPoint?.lat ?: 0.0,
@@ -161,13 +166,19 @@ class RideRecorder @Inject constructor(
             encodedPolyline = encodedTrack,
             fuelLitres = burnt?.litres,
             fuelDistanceMeters = burnt?.distanceMeters,
-            fuelCost = pricePerLitre?.let { burnt.litres * it },
         )
-        currentRecordId = dao.insert(record)
-
-        DebugLog.i(TAG) { "Ride saved — ${totalDistance.toInt()}m, ${trackPoints.size} points, ${duration}s, fuel=${burnt?.litres ?: "unknown"}" }
+        // Everything is in [record] now; a new ride may start while the database calls below wait.
+        val points = trackPoints.size
         trackPoints.clear()
-        return record.copy(id = currentRecordId)
+
+        val pricePerLitre = burnt?.let {
+            fillups.lastTwo().firstOrNull { f -> f.costInr > 0 && f.litres > 0 }?.let { f -> f.costInr / f.litres }
+        }
+        val saved = record.copy(fuelCost = pricePerLitre?.let { burnt.litres * it })
+        val id = dao.insert(saved)
+
+        DebugLog.i(TAG) { "Ride saved — ${record.distanceMeters.toInt()}m, $points points, ${duration}s, fuel=${burnt?.litres ?: "unknown"}" }
+        return saved.copy(id = id)
     }
 
     fun discard() {

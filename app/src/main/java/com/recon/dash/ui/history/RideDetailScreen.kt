@@ -80,8 +80,9 @@ fun RideDetailScreen(
         )
         Spacer(Modifier.height(12.dp))
         RouteEnds(
-            from = ends.first?.name, fromDetail = ends.first?.full,
-            to = ends.second?.name ?: r.destinationName.ifBlank { null }, toDetail = ends.second?.full,
+            from = ends?.start?.name, fromDetail = ends?.start?.full,
+            to = ends?.end?.name ?: r.destinationName.ifBlank { null }, toDetail = ends?.end?.full,
+            missedDestination = ends?.missedDestination,
             fontSize = 17,
         )
 
@@ -164,9 +165,9 @@ fun RideDetailScreen(
         Spacer(Modifier.weight(1f))
 
         // Navigate again button
-        if (r.endLat != 0.0 && r.endLng != 0.0) {
+        ends?.takeIf { it.again.lat != 0.0 && it.again.lng != 0.0 }?.let { e ->
             Button(
-                onClick = { onNavigateAgain(r.endLat, r.endLng, r.destinationName) },
+                onClick = { onNavigateAgain(e.again.lat, e.again.lng, e.againName) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),

@@ -69,6 +69,11 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_PROJECT_IDLE, false)
         set(v) = prefs.edit().putBoolean(KEY_PROJECT_IDLE, v).apply()
 
+    /** Connect to the paired dash by itself when the app is opened near the bike. */
+    var autoConnect: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_CONNECT, true)
+        set(v) = prefs.edit().putBoolean(KEY_AUTO_CONNECT, v).apply()
+
     /**
      * Google Routes API monthly call counter (debug divergence capture only). Stored as
      * "YYYY-MM:count"; reading in a new month resets to 0 so the free-tier budget rolls over
@@ -159,6 +164,7 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_SPEED_ALERT = "speed_alert_kmh"
         private const val KEY_GOOGLE_PLACES = "google_places_key"
         private const val KEY_PROJECT_IDLE = "project_when_idle"
+        private const val KEY_AUTO_CONNECT = "auto_connect"
         private const val KEY_GROUTES_MONTH = "groutes_month_count"
         private const val KEY_GTRAFFIC_MONTH = "gtraffic_month_count"
         const val DEFAULT_PREFIX   = "RE_"

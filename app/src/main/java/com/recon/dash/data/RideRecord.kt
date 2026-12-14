@@ -14,6 +14,9 @@ data class RideRecord(
     val avgSpeedKmh: Double = 0.0,
     val maxSpeedKmh: Double = 0.0,
     val destinationName: String = "",
+    /** Where [destinationName] is; the ride may have ended elsewhere. Null in older rides. */
+    val destLat: Double? = null,
+    val destLng: Double? = null,
     val startLat: Double = 0.0,
     val startLng: Double = 0.0,
     val endLat: Double = 0.0,

@@ -1,5 +1,7 @@
 package com.recon.dash.ui.history
 
+import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.data.RideRecord
 import com.recon.dash.search.AreaFormat
 import com.recon.dash.search.OfflineSearch
 import java.util.concurrent.ConcurrentHashMap
@@ -13,6 +15,16 @@ data class RidePlace(val name: String?, val short: String?, val full: String?) {
         else -> "$name, $short"
     }
 }
+
+/** Where a ride began and really ended, and where "Navigate Again" goes. */
+data class RideEnds(
+    val start: RidePlace?,
+    val end: RidePlace?,
+    /** The destination the rider picked, when the ride ended somewhere else. */
+    val missedDestination: String?,
+    val again: GeoPoint,
+    val againName: String,
+)
 
 /**
  * Names for a ride's start/end points. Rides only store coordinates (plus the destination name the
@@ -33,15 +45,49 @@ object RidePlaces {
         return place
     }
 
-    /** Start point, and the destination with the name the user picked kept as its title. */
-    suspend fun forRide(startLat: Double, startLng: Double, endLat: Double, endLng: Double,
-                        destinationName: String): Pair<RidePlace?, RidePlace?> {
-        val start = lookup(startLat, startLng)
-        val endArea = lookup(endLat, endLng)
-        val end = when {
-            destinationName.isNotBlank() -> RidePlace(destinationName, endArea?.short, endArea?.full)
-            else -> endArea
-        }
-        return start to end
+    /** Ends up to this far from the destination count as having reached it (parking, one-ways). */
+    private const val REACHED_M = 300.0
+
+    suspend fun forRide(ride: RideRecord): RideEnds {
+        val stop = GeoPoint(ride.endLat, ride.endLng)
+        val start = lookup(ride.startLat, ride.startLng)
+        val stopPlace = lookup(stop.lat, stop.lng)
+        val chosen = ride.destinationName.ifBlank { null }
+        val chosenAt = if (ride.destLat != null && ride.destLng != null) GeoPoint(ride.destLat, ride.destLng)
+            else chosen?.let { findAddress(it, stop) }
+        val missed = chosen != null && chosenAt != null && meters(chosenAt, stop) > REACHED_M
+        return RideEnds(
+            start = start,
+            end = when {
+                missed -> stopPlace ?: RidePlace("Unknown place", null, null)
+                chosen != null -> RidePlace(chosen, stopPlace?.short, stopPlace?.full)
+                else -> stopPlace
+            },
+            missedDestination = chosen.takeIf { missed },
+            again = chosenAt ?: stop,
+            // Without the destination's position the ride's end is all there is: name it as such.
+            againName = (if (chosenAt != null) chosen else stopPlace?.cardLine() ?: chosen) ?: "Ride end",
+        )
+    }
+
+    /**
+     * Rides saved before v8 only have the destination's name. Only street addresses are looked up:
+     * a saved place ("Casa") or a chain could match somewhere else. The match nearest to the ride's
+     * end wins, so a street name repeated in another town doesn't count as a missed destination.
+     */
+    private suspend fun findAddress(name: String, near: GeoPoint): GeoPoint? {
+        val address = name.substringBefore(',').trim()
+        if (address.substringAfterLast(' ').toIntOrNull() == null) return null
+        val wanted = OfflineSearch.normalize(address)
+        return OfflineSearch.search(address, near.lat, near.lng)
+            .filter { OfflineSearch.normalize(it.name) == wanted }
+            .map { it.location }
+            .minByOrNull { meters(it, near) }
+    }
+
+    private fun meters(a: GeoPoint, b: GeoPoint): Float {
+        val out = FloatArray(1)
+        android.location.Location.distanceBetween(a.lat, a.lng, b.lat, b.lng, out)
+        return out[0]
     }
 }
