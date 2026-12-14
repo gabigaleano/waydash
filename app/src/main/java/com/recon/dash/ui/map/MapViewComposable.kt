@@ -86,6 +86,9 @@ fun MapViewComposable(
     onCameraIdle: ((GeoPoint) -> Unit)? = null,
     // Gap between the status bar and the compass; screens with a top bar push it below that.
     compassTop: Dp = 12.dp,
+    // True when the map is full-bleed and its top sits under the status bar; false when the
+    // caller already placed it below the status bar (e.g. via statusBarsPadding()).
+    underStatusBar: Boolean = true,
 ) {
     val context = LocalContext.current
     // Texture mode: the default SurfaceView is a separate window layer that ignores fades, clips and
@@ -101,9 +104,11 @@ fun MapViewComposable(
     val cameraIdle = rememberUpdatedState(onCameraIdle)
     val picked = rememberUpdatedState(pickedPoint)
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
-    // clock/battery icons (edge-to-edge app). Push it below the status bar.
+    // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
+    // map actually reaches under it (a caller that already pads for the status bar would get
+    // the compass pushed down twice).
     val density = LocalDensity.current
-    val statusBarPx = WindowInsets.statusBars.getTop(density)
+    val statusBarPx = if (underStatusBar) WindowInsets.statusBars.getTop(density) else 0
     val compassMarginPx = with(density) { 12.dp.roundToPx() }
     // The status bar height can still be 0 on the first composition, so it is read when the map is
     // ready and applied again whenever it changes.

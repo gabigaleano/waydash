@@ -62,6 +62,7 @@ fun RoutePreviewScreen(
                 zoom = 12.0,
                 routeGeometry = geometry,
                 destination = com.recon.dash.dash.nav.GeoPoint(viewModel.destLat, viewModel.destLng),
+                underStatusBar = false, // the Column above already pads for the status bar
             )
         }
 

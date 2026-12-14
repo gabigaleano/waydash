@@ -120,8 +120,35 @@ class Route(
     /** Cumulative distance (m) at each geometry vertex — same length as [geometry]. */
     val cumulative: DoubleArray,
     val routeId: Long = nextRouteId(),
+    /**
+     * Realistic elapsed seconds ([EtaModel]) at the start of each maneuver — same indexing as
+     * [maneuvers]. Empty when the router gave no per-maneuver times; the ETA then falls back to
+     * scaling [totalSeconds] by distance.
+     */
+    val maneuverStartSeconds: DoubleArray = DoubleArray(0),
 ) {
     val destination: GeoPoint? get() = geometry.lastOrNull()
+
+    /**
+     * Seconds still to ride once [traveledMeters] of the route are behind the rider, from the
+     * per-maneuver times: a slow stretch ahead isn't averaged with a fast one already ridden.
+     * (Scaling the whole-route time by distance gave the last km through microcentro the speed
+     * of the autopista before it: "1 min" for 650 m of city streets.) Linear within a maneuver.
+     * Null when per-maneuver times aren't available.
+     */
+    fun remainingSecondsAt(traveledMeters: Double): Double? {
+        val n = maneuvers.size
+        if (n == 0 || maneuverStartSeconds.size != n || totalSeconds <= 0 || totalMeters <= 0) return null
+        val d = traveledMeters.coerceIn(0.0, totalMeters)
+        var k = 0 // last maneuver that starts at or before d
+        while (k + 1 < n && maneuvers[k + 1].cumulativeMeters <= d) k++
+        val startM = maneuvers[k].cumulativeMeters
+        val endM = if (k + 1 < n) maneuvers[k + 1].cumulativeMeters else totalMeters
+        val startS = maneuverStartSeconds[k]
+        val endS = if (k + 1 < n) maneuverStartSeconds[k + 1] else totalSeconds
+        val frac = if (endM > startM) ((d - startM) / (endM - startM)).coerceIn(0.0, 1.0) else 1.0
+        return (totalSeconds - (startS + (endS - startS) * frac)).coerceAtLeast(0.0)
+    }
 
     override fun equals(other: Any?): Boolean = other is Route && other.routeId == routeId
     override fun hashCode(): Int = routeId.hashCode()

@@ -286,6 +286,7 @@ internal object ValhallaTripParser {
                                val streetName: String)
         val raw = ArrayList<RawManeuver>()
         var realisticSeconds = 0.0
+        val maneuverStartSeconds = ArrayList<Double>() // realistic elapsed time at each maneuver
 
         for (li in 0 until legs.length()) {
             val leg = legs.getJSONObject(li)
@@ -314,6 +315,7 @@ internal object ValhallaTripParser {
                         if (arr.length() > 0) arr.optString(0, "") else ""
                     } ?: ""
                     raw.add(RawManeuver(type, instruction, beginIdx, exitCount, lengthM, streetName))
+                    maneuverStartSeconds.add(realisticSeconds)
                     realisticSeconds += EtaModel.segmentSeconds(lengthM, m.optDouble("time", 0.0))
                 }
             }
@@ -356,6 +358,8 @@ internal object ValhallaTripParser {
             totalMeters = totalMeters,
             totalSeconds = totalSeconds,
             cumulative = cumulative,
+            // Only meaningful when totalSeconds IS the per-maneuver sum (not Valhalla's fallback).
+            maneuverStartSeconds = if (realisticSeconds > 0) maneuverStartSeconds.toDoubleArray() else DoubleArray(0),
         )
     }
 
