@@ -165,6 +165,10 @@ fun SettingsScreen(
                     onToggle = { viewModel.toggleAutoConnect() },
                 )
                 SettingsRow(
+                    title = "Dash view",
+                    subtitle = "Map in digital style, turn arrows in analog",
+                )
+                SettingsRow(
                     title = "Forget dash",
                     subtitle = "To pair with another bike",
                     onClick = { dashViewModel.forgetDash() },
@@ -175,11 +179,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
         }
-        Text(
-            "While the dash is connected every ride is recorded with its fuel use, even without navigation. Starting navigation always connects. The dash shows the map when the dash is set to digital, and turn arrows when it is set to analog.",
-            color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-        )
 
         Spacer(Modifier.height(20.dp))
 
