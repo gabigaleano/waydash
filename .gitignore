@@ -38,3 +38,4 @@ raw-dumps/
 
 # Superdesign design workspace (kept local, not versioned)
 .superdesign/
+tools/bike-art/cache/

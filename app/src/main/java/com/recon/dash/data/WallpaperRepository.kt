@@ -20,6 +20,7 @@ data class Wallpaper(
 @Singleton
 class WallpaperRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val bikeArt: BikeArtStore,
 ) {
     companion object {
         private const val TAG = "WallpaperRepo"
@@ -40,11 +41,14 @@ class WallpaperRepository @Inject constructor(
     /** Bundled assets first, then the rider's own uploads. */
     fun listWallpapers(): List<Wallpaper> = listAssetWallpapers() + listCustomWallpapers()
 
+    /** The bike wallpapers come one per model and colour: only the rider's own bike is offered, first. */
     private fun listAssetWallpapers(): List<Wallpaper> {
+        val bike = bikeArt.look.value?.wallpaper
         return try {
             context.assets.list(ASSET_DIR)
                 ?.filter { it.endsWith(".png") || it.endsWith(".jpg") }
-                ?.sorted()
+                ?.filter { !it.startsWith(BikeLook.WALLPAPER_PREFIX) || it == bike }
+                ?.sortedWith(compareBy({ it != bike }, { it }))
                 ?.map { Wallpaper(id = it.removeSuffix(".png").removeSuffix(".jpg"), fileName = it) }
                 ?: emptyList()
         } catch (e: Exception) {
@@ -109,7 +113,9 @@ class WallpaperRepository @Inject constructor(
     fun loadBitmap(fileName: String, targetWidth: Int, targetHeight: Int): Bitmap? {
         return try {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            openStream(fileName)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
+            // A bounds-only decode always returns null: check the stream, not the result.
+            (openStream(fileName) ?: return null).use { BitmapFactory.decodeStream(it, null, opts) }
+            if (opts.outWidth <= 0) return null
 
             opts.inSampleSize = calculateInSampleSize(opts, targetWidth, targetHeight)
             opts.inJustDecodeBounds = false

@@ -25,10 +25,27 @@ class HomeViewModel @Inject constructor(
     private val navSessionManager: NavSessionManager,
     private val config: DashConfig,
     private val router: com.recon.dash.dash.nav.Router,
+    private val bikeArt: com.recon.dash.data.BikeArtStore,
 ) : ViewModel() {
+
+    /** The rider's bike and its headlight glow, decoded off the main thread. */
+    val bikeImages = bikeArt.look
+        .map { look ->
+            look?.let {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val bike = bikeArt.loadAsset(it.imageAsset) ?: return@withContext null
+                    bike to bikeArt.loadAsset(it.lightAsset)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
 
     /** Dash link state for the header pill (READY/STREAMING = connected). */
     val dashState = com.recon.dash.dash.DashConnectionState.state
+
+    /** Last range the dash reported; null until it has sent one. */
+    val range = com.recon.dash.fuel.FuelRange.last
 
     private companion object { const val HERE_RADIUS_M = 200.0 }
 

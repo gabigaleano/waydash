@@ -1,0 +1,27 @@
+{
+  "_source": "360 views on royalenfieldar.com/motos/<page>/ (Royal Enfield's images: private use only). lamp = headlight centre and lens radii in the source frame.",
+  "models": [
+    {"id": "grr450", "name": "GRR 450", "page": "grr-450", "lamp": [1292, 465, 18, 40],
+     "colors": [
+      ["peix_bronze", "Peix Bronze", "https://royal.ldm-ia.com/Mixturas/GRR%20450/Peix_Bronze/Peix_Bronze_035.webp"],
+      ["brava_blue", "Brava Blue", "https://royal.ldm-ia.com/Mixturas/GRR%20450/Brava_Blue/Brava_Blue_035.webp"],
+      ["yellow_ribbon", "Yellow Ribbon", "https://royal.ldm-ia.com/Mixturas/GRR%20450/Yellow_Ribbon/Yellow_Ribbon_035.webp"],
+      ["gold_dip", "Gold Dip", "https://royal.ldm-ia.com/Mixturas/GRR%20450/Gold_Dip/Gold_Dip_035.webp"],
+      ["smoke_silver", "Smoke Silver", "https://royal.ldm-ia.com/Mixturas/GRR%20450/Smoke_Silver/Smoke_Silver_035.webp"],
+      ["playa_black", "Playa Black", "https://royal.ldm-ia.com/Mixturas/GRR%20450/Playa_Black/Playa_Black_035.webp"]]},
+    {"id": "himalayan450", "name": "Himalayan 450", "page": "new-himalayan-450", "lamp": [1220, 367, 33, 48],
+     "colors": [
+      ["kaza_brown", "Kaza Brown", "https://royal.ldm-ia.com/Mixturas/New%20Himalayan%20650/Kaza%20Brown/kaza-brown-08.webp"],
+      ["slate_salt", "Slate Himalayan Salt", "https://royal.ldm-ia.com/Mixturas/New%20Himalayan%20650/Slate%20Salt/slate-himalayan-salt-08.webp"],
+      ["slate_poppy_blue", "Slate Poppy Blue", "https://royal.ldm-ia.com/Mixturas/New%20Himalayan%20650/Slate%20Poppy%20Blue/slate-poppy-blue-08.webp"],
+      ["hanle_black", "Hanle Black", "https://royal.ldm-ia.com/Mixturas/New%20Himalayan%20650/Hanle%20Black/hanle-black-08.webp"],
+      ["kamet_white", "Kamet White", "https://royal.ldm-ia.com/Mixturas/New%20Himalayan%20650/Kamet%20white/kamet-white-08.webp"]]},
+    {"id": "bear650", "name": "Bear 650", "page": "bear-650", "lamp": [1247, 439, 13, 52],
+     "colors": [
+      ["boardwalk", "Boardwalk White", "https://royal.ldm-ia.com/Mixturas/Bear%20650/BoardWalk/BoardWalk_35.webp"],
+      ["petrol_green", "Petrol Green", "https://royal.ldm-ia.com/Mixturas/Bear%20650/PetrolGreen/PetrolGreen_35.webp"],
+      ["wild_honey", "Wild Honey", "https://royal.ldm-ia.com/Mixturas/Bear%20650/Wildhoney/WildHoney_35.webp"],
+      ["podium_edition", "Podium Edition", "https://royal.ldm-ia.com/Mixturas/Bear%20650/PodiumEdition/PodiumEdition_35.webp"],
+      ["black_spade", "Black Spade", "https://royal.ldm-ia.com/Mixturas/Bear%20650/BlackSpade/BlackSpade_35.webp"]]}
+  ]
+}

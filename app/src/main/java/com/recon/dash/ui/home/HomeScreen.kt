@@ -24,7 +24,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +46,7 @@ import com.recon.dash.ui.theme.*
 import com.recon.dash.util.LocationHelper
 
 /**
- * Home: header (Recon Dash + dash link pill) → search → Casa / Oficina cards with offline ETA →
+ * Home: header (Recon Dash + dash link pill) → bike with its range → search → Casa / Oficina cards with offline ETA →
  * live mini-map that opens the full map → 4 compact secondary buttons → music mini-player.
  * Fits one screen; flat surfaces (no glow/colored shadows).
  */
@@ -64,6 +68,8 @@ fun HomeScreen(
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicAppPackage.collectAsStateWithLifecycle()
     val dashState by viewModel.dashState.collectAsStateWithLifecycle()
+    val range by viewModel.range.collectAsStateWithLifecycle()
+    val bikeImages by viewModel.bikeImages.collectAsStateWithLifecycle()
     val etas by viewModel.etaMinutes.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val here = remember { LocationHelper.getLastKnown(context) }
@@ -84,7 +90,11 @@ fun HomeScreen(
         ) {
             Spacer(Modifier.height(12.dp))
             HomeHeader(dashState, wifiOff, onTurnWifiOn)
-            Spacer(Modifier.height(16.dp))
+            BikeHero(
+                images = bikeImages,
+                connected = dashState == DashState.READY || dashState == DashState.STREAMING,
+                rangeKm = range?.km,
+            )
             SearchPill(onClick = onSearchTap)
             Spacer(Modifier.height(16.dp))
 
@@ -201,6 +211,52 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
     }
 }
 
+/** The bike on black: grey with its light off until the dash connects, then in colour with the light on. */
+@Composable
+private fun BikeHero(
+    images: Pair<android.graphics.Bitmap, android.graphics.Bitmap?>?,
+    connected: Boolean,
+    rangeKm: Int?,
+) {
+    val on by animateFloatAsState(if (connected) 1f else 0f, tween(900), label = "bikeLight")
+    Box(Modifier.fillMaxWidth().height(158.dp)) {
+        val bikeModifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1230f / 785f)
+        val (bike, light) = images ?: (null to null)
+        val bikeBitmap = remember(bike) { bike?.asImageBitmap() }
+        val lightBitmap = remember(light) { light?.asImageBitmap() }
+        if (bikeBitmap != null) {
+            Image(
+                bitmap = bikeBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                alpha = 0.6f + 0.4f * on,
+                colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(on) }),
+                modifier = bikeModifier,
+            )
+        }
+        if (lightBitmap != null) {
+            Image(
+                bitmap = lightBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                alpha = on,
+                modifier = bikeModifier,
+            )
+        }
+        if (rangeKm != null) {
+            Column(Modifier.align(Alignment.TopStart).padding(top = 14.dp)) {
+                Text("$rangeKm km", color = OnSurface, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                // With the bike off this is the last value the dash sent.
+                Text(
+                    if (connected) "Autonomía" else "Última autonomía",
+                    color = OnSurfaceDim,
+                    fontSize = 13.sp,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun pressScale(source: MutableInteractionSource, pressed: Float): Float {
     val isPressed by source.collectIsPressedAsState()
@@ -244,7 +300,7 @@ private fun DestinationCard(
     val source = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .aspectRatio(1.25f)
+            .aspectRatio(1.6f)
             .scale(pressScale(source, 0.95f))
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.78f))))

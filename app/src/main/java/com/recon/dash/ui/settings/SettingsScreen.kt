@@ -38,6 +38,7 @@ import com.recon.dash.ui.theme.OnSurfaceDim
 fun SettingsScreen(
     onBack: () -> Unit,
     onWallpaperTap: () -> Unit = {},
+    onBikeTap: () -> Unit = {},
     onRegionTap: () -> Unit = {},
     onManagePlacesTap: () -> Unit = {},
     dashViewModel: com.recon.dash.ui.DashViewModel,
@@ -52,6 +53,7 @@ fun SettingsScreen(
     val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
     val projectWhenIdle by viewModel.projectWhenIdle.collectAsStateWithLifecycle()
+    val bike by viewModel.bike.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -232,6 +234,11 @@ fun SettingsScreen(
                     else -> "Auto (system)"
                 },
                 onClick = { viewModel.cycleTheme() },
+            )
+            SettingsRow(
+                title = "My bike",
+                subtitle = bike?.let { "${it.model.name} · ${it.color.name}" } ?: "Not chosen",
+                onClick = onBikeTap,
             )
             SettingsRow(
                 title = "Dash wallpaper",
