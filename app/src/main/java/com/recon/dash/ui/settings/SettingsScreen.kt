@@ -54,6 +54,7 @@ fun SettingsScreen(
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
     val projectWhenIdle by viewModel.projectWhenIdle.collectAsStateWithLifecycle()
     val bike by viewModel.bike.collectAsStateWithLifecycle()
+    val bikeChosen by viewModel.bikeChosen.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -91,6 +92,21 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(28.dp))
+
+        SectionHeader("Bike")
+        Spacer(Modifier.height(8.dp))
+        SettingsCard {
+            val shown = bikeChosen ?: bike
+            SettingsRow(
+                title = if (bikeChosen == null) "Choose your bike" else "${shown!!.model.name} · ${shown.color.name}",
+                subtitle = if (bikeChosen == null) "Needed to measure fuel use"
+                           else "%.1f L tank · %.0f km/l rated".format(shown!!.model.tankLitres, shown.model.ratedKmPerLitre),
+                onClick = onBikeTap,
+                highlight = bikeChosen == null,
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
 
         // -- Home Screen --
         SectionHeader("Home Screen")
@@ -232,11 +248,6 @@ fun SettingsScreen(
                 onClick = { viewModel.cycleTheme() },
             )
             SettingsRow(
-                title = "My bike",
-                subtitle = bike?.let { "${it.model.name} · ${it.color.name}" } ?: "Not chosen",
-                onClick = onBikeTap,
-            )
-            SettingsRow(
                 title = "Dash wallpaper",
                 subtitle = "Shown when not navigating",
                 onClick = onWallpaperTap,
@@ -336,6 +347,7 @@ private fun SettingsRow(
     title: String,
     subtitle: String,
     onClick: (() -> Unit)? = null,
+    highlight: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -345,7 +357,7 @@ private fun SettingsRow(
     ) {
         Text(
             text = title,
-            color = OnSurface,
+            color = if (highlight) GoldAccent else OnSurface,
             fontSize = 15.sp,
         )
         Text(

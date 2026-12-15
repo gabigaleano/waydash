@@ -81,7 +81,8 @@ def main():
                 light.crop(box).resize((HERO_W, HERO_H), Image.LANCZOS).save(BIKES / f"{m['id']}_light.webp", quality=88)
             bike.crop(box).resize((HERO_W, HERO_H), Image.LANCZOS).save(BIKES / f"{m['id']}_{cid}.webp", quality=88)
             wallpaper(bike, light, WALL / f"bike_{m['id']}_{cid}.jpg")
-        catalogue.append({"id": m["id"], "name": m["name"], "colors": [{"id": c[0], "name": c[1]} for c in m["colors"]]})
+        catalogue.append({"id": m["id"], "name": m["name"], "tankLitres": m["tankLitres"],
+                          "ratedLitresPer100Km": m["ratedLitresPer100Km"], "colors": [{"id": c[0], "name": c[1]} for c in m["colors"]]})
     (BIKES / "bikes.json").write_text(json.dumps(catalogue, indent=1, ensure_ascii=False), encoding="utf8")
 
 if __name__ == "__main__":

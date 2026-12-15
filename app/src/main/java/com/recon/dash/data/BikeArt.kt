@@ -11,7 +11,17 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class BikeColor(val id: String, val name: String)
-data class BikeModel(val id: String, val name: String, val colors: List<BikeColor>)
+/** A Royal Enfield with the Tripper TFT dash. Tank and rated use are Royal Enfield's figures. */
+data class BikeModel(
+    val id: String,
+    val name: String,
+    val tankLitres: Double,
+    /** The claimed figure, which real riding rarely matches: only until there is a measured one. */
+    val ratedLitresPer100Km: Double,
+    val colors: List<BikeColor>,
+) {
+    val ratedKmPerLitre: Double get() = 100.0 / ratedLitresPer100Km
+}
 
 /** A model in one of its colours, with the art made for it by tools/bike-art/render.py. */
 data class BikeLook(val model: BikeModel, val color: BikeColor) {
@@ -24,7 +34,11 @@ data class BikeLook(val model: BikeModel, val color: BikeColor) {
     companion object { const val WALLPAPER_PREFIX = "bike_" }
 }
 
-/** The bike shown on the home screen and offered as dash wallpaper. Defaults to the first in the catalogue. */
+/**
+ * The rider's bike: shown on the home screen, offered as dash wallpaper, and its tank turns the dash's
+ * fuel percentages into litres. [look] falls back to the first bike so the home is never empty;
+ * [chosen] stays null until the rider picks one, so fuel is never measured against a guessed tank.
+ */
 @Singleton
 class BikeArtStore @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs = context.getSharedPreferences("bike_art", Context.MODE_PRIVATE)
@@ -37,6 +51,8 @@ class BikeArtStore @Inject constructor(@ApplicationContext private val context: 
             BikeModel(
                 m.getString("id"),
                 m.getString("name"),
+                m.getDouble("tankLitres"),
+                m.getDouble("ratedLitresPer100Km"),
                 (0 until colors.length()).map { j ->
                     colors.getJSONObject(j).let { BikeColor(it.getString("id"), it.getString("name")) }
                 },
@@ -47,9 +63,13 @@ class BikeArtStore @Inject constructor(@ApplicationContext private val context: 
     private val _look = MutableStateFlow(find(prefs.getString(KEY_MODEL, null), prefs.getString(KEY_COLOR, null)))
     val look = _look.asStateFlow()
 
+    private val _chosen = MutableStateFlow(_look.value.takeIf { prefs.contains(KEY_MODEL) })
+    val chosen = _chosen.asStateFlow()
+
     fun choose(look: BikeLook) {
         prefs.edit().putString(KEY_MODEL, look.model.id).putString(KEY_COLOR, look.color.id).apply()
         _look.value = look
+        _chosen.value = look
     }
 
     /** Decodes an asset, shrunk by [sampleSize] (1 = full size). Call off the main thread. */

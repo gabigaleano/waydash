@@ -15,7 +15,8 @@ class FuelMeterTest {
         meter.onRange(range, now + 1_000, km * 1000)
     }
 
-    private fun percent(km: Double) = meter.use(km * 1000)!!.litres / FuelMeter.TANK_LITRES * 100
+    /** With a 100 L tank, litres read as percent. */
+    private fun percent(km: Double) = meter.use(km * 1000, 100.0)!!.litres
 
     @Test fun `real ride of 2026-12-12 crosses a gauge bar without refuelling`() {
         cycle(2, 147, 0.0); cycle(1, 146, 2.3); cycle(0, 144, 4.8)
@@ -44,9 +45,15 @@ class FuelMeterTest {
         assertEquals(1.0, percent(3.0), 0.001)
     }
 
+    @Test fun `the same gauge drop is more litres in a bigger tank`() {
+        cycle(20, 300, 0.0); cycle(10, 270, 30.0)
+        assertEquals(1.1, meter.use(30_000.0, 11.0)!!.litres, 0.001)
+        assertEquals(1.7, meter.use(30_000.0, 17.0)!!.litres, 0.001)
+    }
+
     @Test fun `unknown when the dash was not connected for most of the ride`() {
-        assertNull(meter.use(5_000.0))
+        assertNull(meter.use(5_000.0, 11.0))
         cycle(10, 160, 8.0); cycle(9, 158, 10.0)
-        assertNull(meter.use(10_000.0))
+        assertNull(meter.use(10_000.0, 11.0))
     }
 }

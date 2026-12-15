@@ -16,7 +16,11 @@ import javax.inject.Inject
 @HiltViewModel
 class RideHistoryViewModel @Inject constructor(
     private val dao: RideRecordDao,
+    bikes: com.recon.dash.data.BikeArtStore,
 ) : ViewModel() {
+
+    /** For the rated consumption until rides give a measured one. */
+    val bike = bikes.chosen
 
     /** Start and end names by ride id, filled in as they are reverse-geocoded. */
     private val _ends = MutableStateFlow<Map<Long, RideEnds>>(emptyMap())
