@@ -110,7 +110,7 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
                             look = look,
                             isSelected = look == selected,
                             load = viewModel::thumbnail,
-                            onClick = { viewModel.choose(look) },
+                            onClick = { viewModel.choose(look); onBack() },
                             modifier = Modifier.weight(1f),
                         )
                     }
