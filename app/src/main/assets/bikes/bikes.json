@@ -1,0 +1,84 @@
+[
+ {
+  "id": "grr450",
+  "name": "GRR 450",
+  "colors": [
+   {
+    "id": "peix_bronze",
+    "name": "Peix Bronze"
+   },
+   {
+    "id": "brava_blue",
+    "name": "Brava Blue"
+   },
+   {
+    "id": "yellow_ribbon",
+    "name": "Yellow Ribbon"
+   },
+   {
+    "id": "gold_dip",
+    "name": "Gold Dip"
+   },
+   {
+    "id": "smoke_silver",
+    "name": "Smoke Silver"
+   },
+   {
+    "id": "playa_black",
+    "name": "Playa Black"
+   }
+  ]
+ },
+ {
+  "id": "himalayan450",
+  "name": "Himalayan 450",
+  "colors": [
+   {
+    "id": "kaza_brown",
+    "name": "Kaza Brown"
+   },
+   {
+    "id": "slate_salt",
+    "name": "Slate Himalayan Salt"
+   },
+   {
+    "id": "slate_poppy_blue",
+    "name": "Slate Poppy Blue"
+   },
+   {
+    "id": "hanle_black",
+    "name": "Hanle Black"
+   },
+   {
+    "id": "kamet_white",
+    "name": "Kamet White"
+   }
+  ]
+ },
+ {
+  "id": "bear650",
+  "name": "Bear 650",
+  "colors": [
+   {
+    "id": "boardwalk",
+    "name": "Boardwalk White"
+   },
+   {
+    "id": "petrol_green",
+    "name": "Petrol Green"
+   },
+   {
+    "id": "wild_honey",
+    "name": "Wild Honey"
+   },
+   {
+    "id": "podium_edition",
+    "name": "Podium Edition"
+   },
+   {
+    "id": "black_spade",
+    "name": "Black Spade"
+   }
+  ]
+ }
+]

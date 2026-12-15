@@ -28,7 +28,10 @@ class SettingsViewModel @Inject constructor(
     private val config: DashConfig,
     private val favoriteRepo: FavoriteRepository,
     private val router: Router,
+    bikeArt: com.recon.dash.data.BikeArtStore,
 ) : ViewModel() {
+
+    val bike = bikeArt.look
 
     private val voiceManager = VoiceManager.get(context)
     private val _voiceMode = MutableStateFlow(voiceManager.mode.value.name)
