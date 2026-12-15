@@ -142,7 +142,14 @@ class RoutePreviewViewModel @Inject constructor(
             if (result is RouterResult.Failure) {
                 // Offline unavailable or failed (e.g. outside the loaded extract) — try the network.
                 usedOnlineRouting = true
+                val offline = result
                 result = routeOnline(from, to)
+                // Outside the offline region with no network: the offline route to the border beats nothing.
+                val offGraph = ((offline as? RouterResult.Failure)?.error as? com.recon.dash.dash.nav.RouterError.OffGraph)
+                if (result is RouterResult.Failure && offGraph != null && offGraph.startsAtRider) {
+                    usedOnlineRouting = false
+                    result = offGraph.offline
+                }
             }
 
             when (result) {
@@ -168,6 +175,7 @@ class RoutePreviewViewModel @Inject constructor(
                             is com.recon.dash.dash.nav.RouterError.GraphNotLoaded -> err.message
                             is com.recon.dash.dash.nav.RouterError.NoRouteFound -> "No route found to destination"
                             is com.recon.dash.dash.nav.RouterError.RoutingFailed -> "Routing error: ${err.cause.message}"
+                            is com.recon.dash.dash.nav.RouterError.OffGraph -> "No route found to destination"
                         }
                         _state.value = RoutePreviewState.Error(msg)
                     }

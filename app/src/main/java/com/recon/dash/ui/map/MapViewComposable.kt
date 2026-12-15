@@ -324,19 +324,55 @@ private fun applyRoute(
 }
 
 /**
- * Base map style. With the all-India map installed this is the bundled dark VECTOR style reading
- * the local PMTiles directly (fully offline, crisp at every zoom, bundled glyphs — no network at
- * all). Without it, fall back to online OSM raster tiles so the map isn't blank before download.
+ * Base map style: the bundled dark vector style, drawn from two copies of the same layers.
+ *  - Online (OpenFreeMap, same OpenMapTiles schema) at the bottom: covers every country, so a trip
+ *    into Chile or Uruguay doesn't show an empty map past the border.
+ *  - The downloaded region's PMTiles on top, when installed: fully offline inside the region, and
+ *    its labels win placement over the online duplicates.
+ * Offline outside the region, the online tiles simply don't load.
  */
 private fun baseStyleJson(context: android.content.Context): String {
+    val template = runCatching {
+        context.assets.open("map/style_dark.json").bufferedReader().use { it.readText() }
+    }.getOrNull() ?: return OSM_RASTER_STYLE
     val pmtiles = java.io.File(java.io.File(context.filesDir, "pmtiles"), "region.pmtiles")
-    if (pmtiles.exists() && pmtiles.length() > 0) {
-        val template = runCatching {
-            context.assets.open("map/style_dark.json").bufferedReader().use { it.readText() }
-        }.getOrNull()
-        if (template != null) return template.replace("__PMTILES_URL__", "file://${pmtiles.absolutePath}")
+    val hasLocal = pmtiles.exists() && pmtiles.length() > 0
+    return runCatching {
+        withOnlineLayers(template.replace("__PMTILES_URL__", "file://${pmtiles.absolutePath}"), keepLocal = hasLocal)
+    }.getOrElse { OSM_RASTER_STYLE }
+}
+
+private const val ONLINE_SOURCE = "omt-online"
+private const val ONLINE_TILEJSON = "https://tiles.openfreemap.org/planet"
+
+/**
+ * Adds an online copy of every layer of [styleJson] (source `omt`) right above the background.
+ * With [keepLocal] false the local source and its layers are dropped (no region installed).
+ */
+internal fun withOnlineLayers(styleJson: String, keepLocal: Boolean): String {
+    val style = org.json.JSONObject(styleJson)
+    val sources = style.getJSONObject("sources")
+    sources.put(ONLINE_SOURCE, org.json.JSONObject()
+        .put("type", "vector")
+        .put("url", ONLINE_TILEJSON)
+        .put("attribution", "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"))
+    if (!keepLocal) sources.remove("omt")
+    val layers = style.getJSONArray("layers")
+    val background = ArrayList<org.json.JSONObject>()
+    val online = ArrayList<org.json.JSONObject>()
+    val local = ArrayList<org.json.JSONObject>()
+    for (i in 0 until layers.length()) {
+        val l = layers.getJSONObject(i)
+        if (l.optString("source") != "omt") { background.add(l); continue }
+        online.add(org.json.JSONObject(l.toString()).put("id", "online-" + l.getString("id")).put("source", ONLINE_SOURCE))
+        if (keepLocal) local.add(l)
     }
-    return """
+    style.put("layers", org.json.JSONArray(background + online + local))
+    return style.toString()
+}
+
+/** Last resort if the bundled style can't be read. */
+private val OSM_RASTER_STYLE = """
     {
       "version": 8,
       "sources": {
@@ -349,8 +385,7 @@ private fun baseStyleJson(context: android.content.Context): String {
       },
       "layers": [ { "id": "osm", "type": "raster", "source": "osm" } ]
     }
-    """.trimIndent()
-}
+""".trimIndent()
 
 /** Show/move/hide the map-pick pin (same red pin as the destination, separate source). */
 private fun setPickedPin(style: Style, point: GeoPoint?) {

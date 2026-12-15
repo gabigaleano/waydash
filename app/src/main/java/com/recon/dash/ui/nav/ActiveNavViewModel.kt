@@ -394,6 +394,11 @@ class ActiveNavViewModel @Inject constructor(
             com.recon.dash.util.NavLog.route("valhalla_fail", 0.0, 0, reroute = isReroute)
             actualSource = "osrm"
             result = com.recon.dash.dash.nav.OsrmClient.route(from, to, heading, stop?.location)
+            // Outside the offline region with no network: the offline route to the border beats nothing.
+            if (result is RouterResult.Failure && why is com.recon.dash.dash.nav.RouterError.OffGraph && why.startsAtRider) {
+                actualSource = "valhalla_offgraph"
+                result = why.offline
+            }
         }
         if (result is RouterResult.Failure && stop != null) {
             // No way through the station: better the plain route than none.
