@@ -42,6 +42,7 @@ fun RideHistoryScreen(
     onRideTap: (Long) -> Unit = {},
     viewModel: RideHistoryViewModel = hiltViewModel(),
 ) {
+    val bike by viewModel.bike.collectAsStateWithLifecycle()
     val rides by viewModel.rides.collectAsStateWithLifecycle()
     val totalKm by viewModel.totalKm.collectAsStateWithLifecycle()
     val ends by viewModel.ends.collectAsStateWithLifecycle()
@@ -92,7 +93,10 @@ fun RideHistoryScreen(
         ) {
             StatBlock(value = "${rides.size}", label = "Rides")
             StatBlock(value = "%.0f km".format(totalKm), label = "Total")
-            rides.kmPerLitre()?.let { StatBlock(value = "%.0f km/l".format(it), label = "Average") }
+            val measured = rides.kmPerLitre()
+            (measured ?: bike?.model?.ratedKmPerLitre)?.let {
+                StatBlock(value = "%.0f km/l".format(it), label = if (measured != null) "Average" else "Rated")
+            }
         }
 
         Spacer(Modifier.height(20.dp))

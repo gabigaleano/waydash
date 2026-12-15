@@ -11,11 +11,10 @@ data class FuelUse(val litres: Double, val distanceMeters: Double)
  *  - 0C 25: percent left inside the current gauge bar, 25..0. The gauge has four bars of 25 %, so
  *    after 0 the value restarts at 25 for the next bar down. Which bar is lit is not sent.
  *
- * One percent is ~0.11 L, so a short ride is a rough figure; averages over several rides are not.
+ * One percent is 0.11 L on an 11 L tank, so a short ride is a rough figure; averages over several rides are not.
  */
 class FuelMeter {
     companion object {
-        const val TANK_LITRES = 11.0            // Guerrilla 450
         private const val BAR = 25              // percent per gauge bar
         private const val SLOSH = 2             // the level may tick back up a little on slopes
         private const val RANGE_STEP_KM = 8     // range change that means real fuel added / burnt
@@ -68,10 +67,10 @@ class FuelMeter {
     }
 
     /** Null when the dash was not connected for most of the ride. */
-    @Synchronized fun use(rideMeters: Double): FuelUse? {
+    @Synchronized fun use(rideMeters: Double, tankLitres: Double): FuelUse? {
         val covered = lastMeters - firstMeters
         if (lastBar < 0 || covered <= 0.0 || covered < rideMeters * MIN_COVERAGE) return null
-        return FuelUse(usedPercent.coerceAtLeast(0) * TANK_LITRES / 100.0, covered)
+        return FuelUse(usedPercent.coerceAtLeast(0) * tankLitres / 100.0, covered)
     }
 }
 

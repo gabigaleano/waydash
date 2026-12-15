@@ -2,6 +2,8 @@
  {
   "id": "grr450",
   "name": "GRR 450",
+  "tankLitres": 11.0,
+  "ratedLitresPer100Km": 3.39,
   "colors": [
    {
     "id": "peix_bronze",
@@ -32,6 +34,8 @@
  {
   "id": "himalayan450",
   "name": "Himalayan 450",
+  "tankLitres": 17.0,
+  "ratedLitresPer100Km": 3.59,
   "colors": [
    {
     "id": "kaza_brown",
@@ -58,6 +62,8 @@
  {
   "id": "bear650",
   "name": "Bear 650",
+  "tankLitres": 13.7,
+  "ratedLitresPer100Km": 4.16,
   "colors": [
    {
     "id": "boardwalk",

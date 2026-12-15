@@ -32,6 +32,7 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val bike = bikeArt.look
+    val bikeChosen = bikeArt.chosen
 
     private val voiceManager = VoiceManager.get(context)
     private val _voiceMode = MutableStateFlow(voiceManager.mode.value.name)

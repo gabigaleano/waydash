@@ -47,7 +47,7 @@ class BikePickerViewModel @Inject constructor(
     private val wallpapers: WallpaperRepository,
 ) : ViewModel() {
     val models = store.models
-    val look = store.look
+    val look = store.chosen
 
     fun choose(look: BikeLook) {
         val shownOnDash = wallpapers.getSelected()?.startsWith(BikeLook.WALLPAPER_PREFIX) == true
@@ -88,7 +88,7 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Shown on the home screen and offered as dash wallpaper.",
+            text = "Shown on the home screen and dash. Its tank turns the dash's fuel gauge into litres.",
             color = OnSurface.copy(alpha = 0.4f),
             fontSize = 13.sp,
         )
@@ -96,6 +96,11 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
         for (model in viewModel.models) {
             Spacer(Modifier.height(24.dp))
             Text(model.name, color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "%.1f L tank · %.0f km/l rated".format(model.tankLitres, model.ratedKmPerLitre),
+                color = OnSurfaceDim,
+                fontSize = 13.sp,
+            )
             Spacer(Modifier.height(10.dp))
             for (pair in model.colors.chunked(2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

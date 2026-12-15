@@ -28,6 +28,7 @@ data class RideStats(
 class RideRecorder @Inject constructor(
     private val dao: RideRecordDao,
     private val fillups: FuelFillupDao,
+    private val bikes: BikeArtStore,
 ) {
     companion object {
         private const val TAG = "RideRecorder"
@@ -52,6 +53,9 @@ class RideRecorder @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var fuelJob: Job? = null
     private var fuel = FuelMeter()
+
+    /** Null without a chosen bike too: the dash only sends percentages, so litres need its tank. */
+    private fun fuelUse(): FuelUse? = bikes.chosen.value?.let { fuel.use(totalDistance, it.model.tankLitres) }
 
     private fun followFuel() {
         val meter = FuelMeter().also { fuel = it }
@@ -126,7 +130,7 @@ class RideRecorder @Inject constructor(
             avgSpeedKmh = avgSpeed,
             maxSpeedKmh = maxSpeed.toDouble(),
             pointCount = trackPoints.size,
-            fuelLitres = fuel.use(totalDistance)?.litres,
+            fuelLitres = fuelUse()?.litres,
         )
     }
 
@@ -148,7 +152,7 @@ class RideRecorder @Inject constructor(
         val avgSpeed = if (duration > 0) (totalDistance / 1000.0) / (duration / 3600.0) else 0.0
         val endPoint = trackPoints.lastOrNull()
         val encodedTrack = PolylineCodec.encode(trackPoints)
-        val burnt = fuel.use(totalDistance)
+        val burnt = fuelUse()
         val record = RideRecord(
             startTime = startTime,
             endTime = endTime,
