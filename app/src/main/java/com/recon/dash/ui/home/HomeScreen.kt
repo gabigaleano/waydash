@@ -219,38 +219,43 @@ private fun BikeHero(
     rangeKm: Int?,
 ) {
     val on by animateFloatAsState(if (connected) 1f else 0f, tween(900), label = "bikeLight")
-    Box(Modifier.fillMaxWidth().height(158.dp)) {
-        val bikeModifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1230f / 785f)
-        val (bike, light) = images ?: (null to null)
-        val bikeBitmap = remember(bike) { bike?.asImageBitmap() }
-        val lightBitmap = remember(light) { light?.asImageBitmap() }
-        if (bikeBitmap != null) {
-            Image(
-                bitmap = bikeBitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                alpha = 0.6f + 0.4f * on,
-                colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(on) }),
-                modifier = bikeModifier,
-            )
-        }
-        if (lightBitmap != null) {
-            Image(
-                bitmap = lightBitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                alpha = on,
-                modifier = bikeModifier,
-            )
-        }
+    // Range on the left, the bike beside it: on a narrow phone the bike shrinks instead of overlapping.
+    Row(Modifier.fillMaxWidth().height(158.dp)) {
         if (rangeKm != null) {
-            Column(Modifier.align(Alignment.TopStart).padding(top = 14.dp)) {
+            Column(Modifier.padding(top = 14.dp, end = 8.dp)) {
                 Text("$rangeKm km", color = OnSurface, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                 // With the bike off this is the last value the dash sent.
                 Text(
                     if (connected) "Autonomía" else "Última autonomía",
                     color = OnSurfaceDim,
                     fontSize = 13.sp,
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+            val bikeModifier = Modifier.fillMaxSize()
+            val (bike, light) = images ?: (null to null)
+            val bikeBitmap = remember(bike) { bike?.asImageBitmap() }
+            val lightBitmap = remember(light) { light?.asImageBitmap() }
+            if (bikeBitmap != null) {
+                Image(
+                    bitmap = bikeBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterEnd,
+                    alpha = 0.6f + 0.4f * on,
+                    colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(on) }),
+                    modifier = bikeModifier,
+                )
+            }
+            if (lightBitmap != null) {
+                Image(
+                    bitmap = lightBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterEnd,
+                    alpha = on,
+                    modifier = bikeModifier,
                 )
             }
         }
@@ -300,7 +305,7 @@ private fun DestinationCard(
     val source = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .aspectRatio(1.6f)
+            .heightIn(min = 104.dp)
             .scale(pressScale(source, 0.95f))
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.78f))))
@@ -308,7 +313,7 @@ private fun DestinationCard(
             .padding(16.dp),
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(10.dp))
         Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(
             subtitle,
