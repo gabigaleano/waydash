@@ -176,10 +176,6 @@ fun SettingsScreen(
                     onToggle = { viewModel.toggleAutoConnect() },
                 )
                 SettingsRow(
-                    title = "Dash view",
-                    subtitle = "Map in digital style, turn arrows in analog",
-                )
-                SettingsRow(
                     title = "Forget dash",
                     subtitle = "To pair with another bike",
                     onClick = { dashViewModel.forgetDash() },
