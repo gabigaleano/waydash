@@ -1,5 +1,8 @@
 package com.recon.dash.ui.map
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -160,29 +163,29 @@ fun PickOnMapScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .padding(horizontal = Space.l, vertical = Space.m)
+                .clip(RoundedCornerShape(Radius.pill))
                 .background(DarkSurface)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = Space.m, vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Rounded.ArrowBack, "Back", tint = OnSurface.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.s))
             Text(
                 text = if (saveSlot != null) "Move the map to set ${saveSlot.presetName()}" else "Move the map to place the pin",
-                color = OnSurface.copy(alpha = 0.75f), fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                color = OnSurface.copy(alpha = 0.75f), fontSize = TextSize.body, fontWeight = FontWeight.Medium,
             )
         }
 
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Space.l),
             horizontalAlignment = Alignment.End,
         ) {
             if (myLocation != null) {
                 RecenterButton { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(myLocation.lat, myLocation.lng), 16.0)) }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
             }
             PickedPlaceCard(
                 place = place,
@@ -217,9 +220,9 @@ internal fun PickedPlaceCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(Radius.tile))
             .background(DarkSurface)
-            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            .padding(start = Space.l, end = Space.m, top = Space.ml, bottom = Space.ml),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -229,23 +232,23 @@ internal fun PickedPlaceCard(
                     loading && place.type == "pin" -> "Looking up…"
                     else -> place.name
                 },
-                color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val sub = place?.address?.let { com.recon.dash.search.AreaFormat.forList(it) }.orEmpty()
             if (sub.isNotBlank()) {
-                Text(sub, color = OnSurfaceDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, color = OnSurfaceDim, fontSize = TextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(Radius.m))
                 .background(if (place != null) GoldAccent else GoldAccent.copy(alpha = 0.4f))
                 .clickable(enabled = place != null, onClick = onAction)
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .padding(horizontal = Space.xl, vertical = Space.sm),
         ) {
-            Text(actionLabel, color = DarkBackground, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(actionLabel, color = DarkBackground, fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Bold)
         }
         if (onClose != null) {
             IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {

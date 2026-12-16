@@ -86,9 +86,9 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = Space.l),
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             HomeHeader(dashState, wifiOff, onTurnWifiOn)
             BikeHero(
                 images = bikeImages,
@@ -96,9 +96,9 @@ fun HomeScreen(
                 rangeKm = range?.km,
             )
             SearchPill(onClick = onSearchTap)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                 for ((slot, label, icon, color) in listOf(
                     Quad(FavoriteSlot.HOME, "Casa", Icons.Rounded.Home, TileBlue),
                     Quad(FavoriteSlot.OFFICE, "Oficina", Icons.Rounded.Work, TileGreen),
@@ -122,13 +122,13 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             MapCard(
                 here = here,
                 onClick = onNavMapTap,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -139,7 +139,7 @@ fun HomeScreen(
                 SecondaryButton("Lugares", Icons.Rounded.Bookmarks, TileTeal, onPlacesTap)
                 SecondaryButton("Ajustes", Icons.Rounded.Settings, OnSurfaceDim, onSettingsTap)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
         }
 
         // Persistent mini-player
@@ -173,11 +173,11 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
             contentDescription = null,
             modifier = Modifier.size(22.dp),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Space.s))
         Text(
             text = "Recon Dash",
             color = OnSurface,
-            fontSize = 20.sp,
+            fontSize = TextSize.headline,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
@@ -186,9 +186,9 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
                 .clip(RoundedCornerShape(50))
                 .background(DarkSurface)
                 .clickable(enabled = wifiOff, onClick = onTurnWifiOn)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = Space.m, vertical = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Box(
                 Modifier
@@ -205,7 +205,7 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
                     else -> "Dash desconectado"
                 },
                 color = if (connected) OnSurface else OnSurfaceDim,
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
         }
     }
@@ -222,13 +222,13 @@ private fun BikeHero(
     // Range on the left, the bike beside it: on a narrow phone the bike shrinks instead of overlapping.
     Row(Modifier.fillMaxWidth().height(158.dp)) {
         if (rangeKm != null) {
-            Column(Modifier.padding(top = 14.dp, end = 8.dp)) {
-                Text("$rangeKm km", color = OnSurface, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.padding(top = Space.ml, end = Space.s)) {
+                Text("$rangeKm km", color = OnSurface, fontSize = TextSize.hero, fontWeight = FontWeight.SemiBold)
                 // With the bike off this is the last value the dash sent.
                 Text(
                     if (connected) "Autonomía" else "Última autonomía",
                     color = OnSurfaceDim,
-                    fontSize = 13.sp,
+                    fontSize = TextSize.small,
                 )
             }
         }
@@ -281,15 +281,15 @@ private fun SearchPill(onClick: () -> Unit) {
             .fillMaxWidth()
             .height(52.dp)
             .scale(pressScale(source, 0.97f))
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Radius.l))
             .background(Color.White.copy(alpha = 0.08f))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Space.l),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Icon(Icons.Outlined.Search, null, tint = OnSurfaceDim, modifier = Modifier.size(20.dp))
-        Text("Buscar destino", color = OnSurfaceDim, fontSize = 16.sp)
+        Text("Buscar destino", color = OnSurfaceDim, fontSize = TextSize.button)
     }
 }
 
@@ -307,18 +307,18 @@ private fun DestinationCard(
         modifier = modifier
             .heightIn(min = 104.dp)
             .scale(pressScale(source, 0.95f))
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(Radius.tile))
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.78f))))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(16.dp),
+            .padding(Space.l),
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-        Spacer(Modifier.height(10.dp))
-        Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(Space.sm))
+        Text(label, color = Color.White, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
         Text(
             subtitle,
             color = Color.White.copy(alpha = 0.85f),
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -333,7 +333,7 @@ private fun MapCard(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(Radius.tile))
             .background(DarkSurface),
     ) {
         if (here != null) {
@@ -365,9 +365,9 @@ private fun MapCard(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(14.dp),
+                .padding(Space.ml),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             Box(
                 Modifier
@@ -378,7 +378,7 @@ private fun MapCard(
             ) {
                 Icon(Icons.Rounded.Navigation, null, tint = GoldAccent, modifier = Modifier.size(22.dp))
             }
-            Text("Abrir mapa", color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Abrir mapa", color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -395,14 +395,14 @@ private fun SecondaryButton(label: String, icon: ImageVector, tint: Color, onCli
         Box(
             Modifier
                 .size(64.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(Radius.tile))
                 .background(DarkSurface),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(28.dp))
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = OnSurface, fontSize = 12.sp)
+        Spacer(Modifier.height(Space.xs))
+        Text(label, color = OnSurface, fontSize = TextSize.caption)
     }
 }
 
@@ -455,12 +455,12 @@ private fun MiniPlayer(
             .fillMaxWidth()
             .background(DarkSurfaceElevated)
             .clickable(onClick = onTap)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = Space.xl, vertical = Space.ml),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.ml),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.tiny),
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.height(20.dp),
         ) {
@@ -470,7 +470,7 @@ private fun MiniPlayer(
                     modifier = Modifier
                         .width(3.dp)
                         .fillMaxHeight(h.coerceIn(0.2f, 1f))
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(Radius.hairline))
                         .background(GoldAccent),
                 )
             }
@@ -480,7 +480,7 @@ private fun MiniPlayer(
             Text(
                 text = title,
                 color = OnSurface,
-                fontSize = 14.sp,
+                fontSize = TextSize.body,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -488,7 +488,7 @@ private fun MiniPlayer(
             Text(
                 text = artist,
                 color = OnSurfaceDim,
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

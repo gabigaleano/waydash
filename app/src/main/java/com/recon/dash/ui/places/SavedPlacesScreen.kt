@@ -53,9 +53,9 @@ fun SavedPlacesScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Space.l),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -65,7 +65,7 @@ fun SavedPlacesScreen(
             Text(
                 text = "Saved Places",
                 color = OnSurface,
-                fontSize = 20.sp,
+                fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
             )
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
@@ -73,12 +73,12 @@ fun SavedPlacesScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+            verticalArrangement = Arrangement.spacedBy(Space.m),
             modifier = Modifier.fillMaxSize(),
         ) {
             val filledSlots = FavoriteSlot.entries.filter { places.containsKey(it) }
@@ -149,19 +149,19 @@ private fun PlaceTile(
             .fillMaxWidth()
             .aspectRatio(1f)
             .scale(scale)
-            .shadow(8.dp, RoundedCornerShape(22.dp), spotColor = color.copy(alpha = 0.3f))
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(8.dp, RoundedCornerShape(Radius.tile), spotColor = color.copy(alpha = 0.3f))
+            .clip(RoundedCornerShape(Radius.tile))
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.75f))))
             .combinedClickable(interactionSource = interactionSource, indication = null,
                 onClick = onClick, onLongClick = onEdit),
     ) {
-    IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(36.dp)) {
+    IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).padding(Space.xxs).size(36.dp)) {
         Icon(Icons.Rounded.Edit, "Edit", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
     }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
+            .padding(Space.ml),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -171,11 +171,11 @@ private fun PlaceTile(
             tint = Color.White,
             modifier = Modifier.size(40.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         Text(
             text = label,
             color = Color.White,
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -184,7 +184,7 @@ private fun PlaceTile(
         Text(
             text = subtitle,
             color = Color.White.copy(alpha = 0.7f),
-            fontSize = 11.sp,
+            fontSize = TextSize.micro,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -207,7 +207,7 @@ private fun AddPlaceTile(onClick: () -> Unit) {
             .fillMaxWidth()
             .aspectRatio(1f)
             .scale(scale)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(Radius.tile))
             .background(DarkSurface)
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -219,8 +219,8 @@ private fun AddPlaceTile(onClick: () -> Unit) {
                 tint = OnSurfaceDim,
                 modifier = Modifier.size(36.dp),
             )
-            Spacer(Modifier.height(6.dp))
-            Text("Add place", color = OnSurfaceDim, fontSize = 12.sp)
+            Spacer(Modifier.height(Space.xs))
+            Text("Add place", color = OnSurfaceDim, fontSize = TextSize.caption)
         }
     }
 }

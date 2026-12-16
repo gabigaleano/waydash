@@ -1,5 +1,8 @@
 package com.recon.dash.ui.history
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -53,9 +56,9 @@ fun RideHistoryScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Space.xl),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -65,7 +68,7 @@ fun RideHistoryScreen(
             Text(
                 text = "Ride History",
                 color = OnSurface,
-                fontSize = 20.sp,
+                fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
             )
             IconButton(
@@ -81,14 +84,14 @@ fun RideHistoryScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(Radius.sm))
                 .background(DarkSurface)
-                .padding(16.dp),
+                .padding(Space.l),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             StatBlock(value = "${rides.size}", label = "Rides")
@@ -99,21 +102,21 @@ fun RideHistoryScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         if (rides.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = Space.huge),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "No rides recorded yet",
                     color = OnSurface.copy(alpha = 0.3f),
-                    fontSize = 14.sp,
+                    fontSize = TextSize.body,
                 )
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 items(rides, key = { it.id }) { ride ->
                     RideCard(ride, ends[ride.id], onClick = { onRideTap(ride.id) })
                 }
@@ -125,8 +128,8 @@ fun RideHistoryScreen(
 @Composable
 private fun StatBlock(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, color = OnSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(text = label, color = OnSurface.copy(alpha = 0.45f), fontSize = 12.sp)
+        Text(text = value, color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
+        Text(text = label, color = OnSurface.copy(alpha = 0.45f), fontSize = TextSize.caption)
     }
 }
 
@@ -138,28 +141,28 @@ private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.m))
             .background(DarkSurface)
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(Space.l),
     ) {
         Row(Modifier.fillMaxWidth()) {
             Text(
                 text = dateFormat.format(Date(ride.startTime)).replaceFirstChar { it.uppercase() },
                 color = OnSurface.copy(alpha = 0.45f),
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
                 modifier = Modifier.weight(1f),
             )
             MiniStat(formatDuration(ride.durationSeconds))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Space.sm))
         RouteEnds(
             from = ends?.start?.cardLine(),
             to = ends?.end?.cardLine() ?: ride.destinationName.ifBlank { null },
             missedDestination = ends?.missedDestination,
         )
-        Spacer(Modifier.height(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(Space.m))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
             MiniStat("%.0f km/h avg".format(ride.avgSpeedKmh))
             MiniStat("%.0f km/h max".format(ride.maxSpeedKmh))
@@ -175,15 +178,15 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
                        missedDestination: String? = null) {
     Row(modifier = Modifier.height(IntrinsicSize.Min)) {
         Column(
-            modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = 5.dp),
+            modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = Space.xxs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, OnSurface.copy(alpha = 0.6f), CircleShape))
-            Box(Modifier.weight(1f).width(2.dp).padding(vertical = 3.dp).background(OnSurface.copy(alpha = 0.2f)))
+            Box(Modifier.weight(1f).width(2.dp).padding(vertical = Space.xxs).background(OnSurface.copy(alpha = 0.2f)))
             Box(Modifier.size(9.dp).clip(CircleShape).background(GoldAccent))
         }
-        Spacer(Modifier.width(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.width(Space.sm))
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             Column {
                 Text(
                     text = from ?: "Start unknown",
@@ -216,7 +219,7 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
 
 @Composable
 private fun MiniStat(text: String) {
-    Text(text = text, color = OnSurface.copy(alpha = 0.6f), fontSize = 12.sp)
+    Text(text = text, color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.caption)
 }
 
 private fun formatDuration(seconds: Long): String {

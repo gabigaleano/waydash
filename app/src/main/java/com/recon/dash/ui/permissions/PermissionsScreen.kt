@@ -1,5 +1,8 @@
 package com.recon.dash.ui.permissions
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -148,29 +151,29 @@ fun PermissionsScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Space.xl),
     ) {
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(Space.huge))
 
         Text(
             text = "RECON DASH",
             color = OnSurface,
-            fontSize = 20.sp,
+            fontSize = TextSize.headline,
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.sp,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         Text(
             text = "Permissions needed to ride",
             color = OnSurface.copy(alpha = 0.5f),
-            fontSize = 14.sp,
+            fontSize = TextSize.body,
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Space.xxxl))
 
         items.forEach { item ->
             PermissionRow(item)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
         }
 
         Spacer(Modifier.weight(1f))
@@ -181,24 +184,24 @@ fun PermissionsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.m),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GoldAccent,
                     contentColor = DarkBackground,
                 ),
             ) {
-                Text("Continue", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Continue", fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
         } else {
             Text(
                 text = "Grant all permissions to continue",
                 color = OnSurface.copy(alpha = 0.35f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Space.xxxl))
     }
 }
 
@@ -209,35 +212,35 @@ private fun PermissionRow(item: PermissionItem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.m))
             .background(DarkSurface)
-            .padding(16.dp),
+            .padding(Space.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
             Text(
                 text = item.description,
                 color = OnSurface.copy(alpha = 0.45f),
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         if (item.granted) {
             Text(
                 text = "Granted",
                 color = statusColor,
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
                 fontWeight = FontWeight.SemiBold,
             )
         } else {
             TextButton(onClick = item.action) {
-                Text("Grant", color = GoldAccent, fontSize = 13.sp)
+                Text("Grant", color = GoldAccent, fontSize = TextSize.small)
             }
         }
     }

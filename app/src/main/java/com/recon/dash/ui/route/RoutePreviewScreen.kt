@@ -1,5 +1,8 @@
 package com.recon.dash.ui.route
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,10 +76,10 @@ fun RoutePreviewScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = Space.l)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
 
             when (val s = state) {
                 is RoutePreviewState.Loading -> LoadingCard()
@@ -104,15 +107,15 @@ fun RoutePreviewScreen(
                 onClick = { viewModel.commitFuelStop(); onStartNav() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = Space.l, vertical = Space.m)
                     .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.m),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GoldAccent,
                     contentColor = DarkBackground,
                 ),
             ) {
-                Text("Start Navigation", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Start Navigation", fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -123,12 +126,12 @@ private fun LoadingCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(32.dp),
+                .padding(Space.xxxl),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -137,11 +140,11 @@ private fun LoadingCard() {
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(28.dp),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 Text(
                     text = "Calculating route",
                     color = OnSurface.copy(alpha = 0.6f),
-                    fontSize = 14.sp,
+                    fontSize = TextSize.body,
                 )
             }
         }
@@ -167,12 +170,12 @@ private fun ReadyContent(
                     .fillMaxWidth()
                     .clickable(onClick = onDownloadRegion),
                 colors = CardDefaults.cardColors(containerColor = GoldAccent.copy(alpha = 0.1f)),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.m),
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(Space.ml),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CloudDownload,
@@ -184,7 +187,7 @@ private fun ReadyContent(
                         Text(
                             text = "Download ${state.downloadableRegionName}",
                             color = GoldAccent,
-                            fontSize = 13.sp,
+                            fontSize = TextSize.small,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
@@ -193,34 +196,34 @@ private fun ReadyContent(
                             else
                                 "You don't have this region offline yet. Download for offline navigation.",
                             color = OnSurface.copy(alpha = 0.5f),
-                            fontSize = 11.sp,
+                            fontSize = TextSize.micro,
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
         }
 
         // Route info card
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = DarkSurface),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(Radius.l),
         ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m)) {
                 Text(
                     text = state.destinationName,
                     color = OnSurface,
-                    fontSize = 16.sp,
+                    fontSize = TextSize.button,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(Space.tiny))
                 Text(
                     text = "${state.etaText} · ${state.distanceText} · ${state.turnCount} turns",
                     color = OnSurface.copy(alpha = 0.7f),
-                    fontSize = 14.sp,
+                    fontSize = TextSize.body,
                 )
                 state.fuel?.let { FuelLine(it, state.fuelStopAdded, state.fuelSearching, onToggleFuelStop) }
             }
@@ -228,12 +231,12 @@ private fun ReadyContent(
 
         // Alternative routes (only show if more than one)
         if (state.alternatives.size > 1) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Space.sm))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 state.alternatives.forEachIndexed { index, alt ->
                     ToggleChip(
@@ -247,10 +250,10 @@ private fun ReadyContent(
 
         // Ride mode presets (Valhalla motorcycle costing bundles). Horizontally scrollable so all
         // presets fit on the narrow screen; the picked one recomputes the route.
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             com.recon.dash.dash.nav.RideMode.entries.forEach { m ->
                 ToggleChip(
@@ -268,41 +271,41 @@ private fun ReadyContent(
         }
 
         if (state.maneuvers.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
             Text(
                 text = "Directions",
                 color = OnSurface.copy(alpha = 0.5f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 fontWeight = FontWeight.Medium,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(Radius.sm))
                     .background(DarkSurface)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(Space.l),
+                verticalArrangement = Arrangement.spacedBy(Space.m),
             ) {
                 state.maneuvers.take(10).forEach { step ->
                     Text(
                         text = step,
                         color = OnSurface.copy(alpha = 0.75f),
-                        fontSize = 13.sp,
+                        fontSize = TextSize.small,
                     )
                 }
                 if (state.maneuvers.size > 10) {
                     Text(
                         text = "+${state.maneuvers.size - 10} more",
                         color = OnSurface.copy(alpha = 0.35f),
-                        fontSize = 12.sp,
+                        fontSize = TextSize.caption,
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Space.xxxl))
     }
 }
 
@@ -329,15 +332,15 @@ private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, searching: Boolean, onT
     } ?: return
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = Space.xxs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
     ) {
         Icon(Icons.Rounded.LocalGasStation, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(16.dp))
         Text(
             text = text,
             color = OnSurface.copy(alpha = 0.75f),
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -346,12 +349,12 @@ private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, searching: Boolean, onT
             Text(
                 text = if (stopAdded) "Added" else if (stops > 1) "Add stops" else "Add stop",
                 color = GoldAccent,
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(Radius.s))
                     .clickable(onClick = onToggleStop)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = Space.s, vertical = Space.s),
             )
         }
     }
@@ -369,13 +372,13 @@ private fun ToggleChip(
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(Radius.s))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(Radius.s))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = Space.m, vertical = Space.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.xxs),
     ) {
         if (selected) {
             Icon(
@@ -388,7 +391,7 @@ private fun ToggleChip(
         Text(
             text = label,
             color = textColor,
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
         )
     }
 }
@@ -398,25 +401,25 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(Space.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = "Route failed",
                 color = Error,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             Text(
                 text = message,
                 color = OnSurface.copy(alpha = 0.6f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
             TextButton(onClick = onRetry) {
                 Text("Retry", color = GoldAccent)
             }
@@ -429,22 +432,22 @@ private fun NoGraphCard(onDownload: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(Space.xl)) {
             Text(
                 text = "Routing data not available",
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             Text(
                 text = "Download your region's map data to enable offline routing.",
                 color = OnSurface.copy(alpha = 0.5f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
             TextButton(onClick = onDownload) {
                 Text("Download Region", color = GoldAccent)
             }
@@ -461,16 +464,16 @@ private fun RegionMissingCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(Space.xl)) {
             Text(
                 text = "${state.regionName} map not downloaded",
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             Text(
                 text = if (state.available) {
                     "You're in ${state.regionName}, but its offline map isn't installed. " +
@@ -480,10 +483,10 @@ private fun RegionMissingCard(
                         "Routing here needs it installed."
                 },
                 color = OnSurface.copy(alpha = 0.6f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(Space.l))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 if (state.available) {
                     Button(
                         onClick = onDownload,

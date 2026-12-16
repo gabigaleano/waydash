@@ -30,28 +30,28 @@ fun DashPairingCard(ssid: String, onPair: () -> Unit, onCancel: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.m))
             .background(DarkSurface)
-            .border(1.dp, GoldAccent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-            .padding(16.dp),
+            .border(1.dp, GoldAccent.copy(alpha = 0.4f), RoundedCornerShape(Radius.m))
+            .padding(Space.l),
     ) {
-        Text("Dash found", color = GoldAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Text("Is \"$ssid\" your bike? Pair to connect to it from now on.", color = OnSurface, fontSize = 14.sp)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Dash found", color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(Space.xxs))
+        Text("Is \"$ssid\" your bike? Pair to connect to it from now on.", color = OnSurface, fontSize = TextSize.body)
+        Spacer(Modifier.height(Space.m))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             Button(
                 onClick = onPair,
                 modifier = Modifier.weight(1f).height(44.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(Radius.sm),
                 colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = DarkBackground),
-            ) { Text("Pair", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("Pair", fontSize = TextSize.body, fontWeight = FontWeight.SemiBold) }
             OutlinedButton(
                 onClick = onCancel,
                 modifier = Modifier.weight(1f).height(44.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(Radius.sm),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = OnSurface.copy(alpha = 0.7f)),
-            ) { Text("Cancel", fontSize = 14.sp) }
+            ) { Text("Cancel", fontSize = TextSize.body) }
         }
     }
 }

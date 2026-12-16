@@ -1,5 +1,8 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -62,10 +65,10 @@ fun SettingsScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = Space.xl)
             .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -75,7 +78,7 @@ fun SettingsScreen(
             Text(
                 text = "Settings",
                 color = OnSurface,
-                fontSize = 20.sp,
+                fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
             )
             IconButton(
@@ -91,10 +94,10 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(Space.xxl))
 
         SectionHeader("Bike")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         SettingsCard {
             val shown = bikeChosen ?: bike
             SettingsRow(
@@ -106,11 +109,11 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         // -- Home Screen --
         SectionHeader("Home Screen")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
                 title = "Default music app",
@@ -126,7 +129,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Space.m))
 
         SettingsCard {
             SettingsRow(
@@ -136,11 +139,11 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         // -- Dash Connection --
         SectionHeader("Dash")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
         val wifiOff by dashViewModel.wifiOff.collectAsStateWithLifecycle()
         val wifiContext = androidx.compose.ui.platform.LocalContext.current
@@ -152,12 +155,12 @@ fun SettingsScreen(
         val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR
         SettingsCard {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.ml),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (ssid.isBlank()) "Not paired" else "Paired with $ssid", color = OnSurface, fontSize = 15.sp)
-                    Text(stateLabel, color = stateColor, fontSize = 13.sp)
+                    Text(if (ssid.isBlank()) "Not paired" else "Paired with $ssid", color = OnSurface, fontSize = TextSize.bodyLarge)
+                    Text(stateLabel, color = stateColor, fontSize = TextSize.small)
                 }
                 TextButton(onClick = {
                     when {
@@ -180,8 +183,8 @@ fun SettingsScreen(
             if (ssid.isBlank() && pendingPairing == null && dashState == com.recon.dash.dash.DashState.CONNECTING) {
                 Text(
                     "Looking for the dash… turn the bike on. If it isn't found, join its RE_ WiFi once in Android settings.",
-                    color = OnSurface.copy(alpha = 0.5f), fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.caption,
+                    modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xxs),
                 )
             }
             if (ssid.isNotBlank()) {
@@ -199,14 +202,14 @@ fun SettingsScreen(
             }
         }
         pendingPairing?.let { found ->
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         SectionHeader("Voice Navigation")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
                 title = "Mode",
@@ -220,11 +223,11 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         // -- Riding --
         SectionHeader("Riding")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
                 title = "Speed alert",
@@ -233,10 +236,10 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         SectionHeader("Display")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
                 title = "Dash wallpaper",
@@ -252,10 +255,10 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         SectionHeader("Data")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
                 title = "Routing graph",
@@ -268,7 +271,7 @@ fun SettingsScreen(
             )
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Space.xxxl))
     }
 }
 
@@ -285,19 +288,19 @@ private fun SettingsToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = Space.l, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
             )
             Text(
                 text = subtitle,
                 color = OnSurface.copy(alpha = 0.45f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
         }
         Switch(
@@ -316,7 +319,7 @@ private fun SectionHeader(text: String) {
     Text(
         text = text,
         color = OnSurface.copy(alpha = 0.5f),
-        fontSize = 13.sp,
+        fontSize = TextSize.small,
         fontWeight = FontWeight.Medium,
     )
 }
@@ -326,9 +329,9 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.m))
             .background(DarkSurface)
-            .padding(vertical = 4.dp),
+            .padding(vertical = Space.xxs),
         content = content,
     )
 }
@@ -344,17 +347,17 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = Space.l, vertical = Space.ml),
     ) {
         Text(
             text = title,
             color = if (highlight) GoldAccent else OnSurface,
-            fontSize = 15.sp,
+            fontSize = TextSize.bodyLarge,
         )
         Text(
             text = subtitle,
             color = OnSurface.copy(alpha = 0.45f),
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
         )
     }
 }

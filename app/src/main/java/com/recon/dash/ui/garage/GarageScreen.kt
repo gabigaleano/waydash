@@ -57,15 +57,15 @@ fun GarageScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 16.dp),
+                .padding(horizontal = Space.xl)
+                .padding(top = Space.l),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = "Garage",
                 color = OnSurface,
-                fontSize = 20.sp,
+                fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
             )
             IconButton(
@@ -84,15 +84,15 @@ fun GarageScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = Space.xl)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.xl))
 
             // Odometer display
             OdometerCard(odometer)
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
 
             // Fuel stats card
             FuelStatsCard(
@@ -104,7 +104,7 @@ fun GarageScreen(
             // Nearby fuel results
             val fuelState = nearbyFuel
             if (fuelState !is NearbyFuelState.Idle) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 NearbyFuelCard(
                     state = fuelState,
                     onStationTap = onFuelStationTap,
@@ -112,16 +112,16 @@ fun GarageScreen(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.xl))
 
             // Service items
             Text(
                 text = "Service Tracker",
                 color = OnSurface.copy(alpha = 0.5f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 fontWeight = FontWeight.Medium,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
 
             var serviceSheetItem by remember { mutableStateOf<ServiceDisplayItem?>(null) }
 
@@ -139,9 +139,9 @@ fun GarageScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Radius.m))
                     .background(DarkSurface)
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = Space.xxs),
             ) {
                 services.forEach { displayItem ->
                     ServiceRow(
@@ -153,19 +153,19 @@ fun GarageScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(Space.xl),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "Loading service items...",
                             color = OnSurfaceDim,
-                            fontSize = 14.sp,
+                            fontSize = TextSize.body,
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(Space.xxxl))
         }
     }
 }
@@ -175,14 +175,14 @@ private fun OdometerCard(odometer: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(Space.xl),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Speed,
@@ -194,12 +194,12 @@ private fun OdometerCard(odometer: Int) {
                 Text(
                     text = "Odometer",
                     color = OnSurface.copy(alpha = 0.5f),
-                    fontSize = 12.sp,
+                    fontSize = TextSize.caption,
                 )
                 Text(
                     text = "%,d km".format(odometer),
                     color = OnSurface,
-                    fontSize = 22.sp,
+                    fontSize = TextSize.display,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -216,16 +216,16 @@ private fun FuelStatsCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(Space.xl)) {
             Text(
                 text = "Fuel",
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -235,12 +235,12 @@ private fun FuelStatsCard(
                     Text(
                         text = "Avg mileage",
                         color = OnSurface.copy(alpha = 0.5f),
-                        fontSize = 12.sp,
+                        fontSize = TextSize.caption,
                     )
                     Text(
                         text = if (stats.avgKml != null) "%.1f km/l".format(stats.avgKml) else "--",
                         color = OnSurface,
-                        fontSize = 16.sp,
+                        fontSize = TextSize.button,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -248,27 +248,27 @@ private fun FuelStatsCard(
                     Text(
                         text = "Last 30 days",
                         color = OnSurface.copy(alpha = 0.5f),
-                        fontSize = 12.sp,
+                        fontSize = TextSize.caption,
                     )
                     Text(
                         text = if (stats.last30DaysSpend > 0) "$%.0f".format(stats.last30DaysSpend) else "--",
                         color = OnSurface,
-                        fontSize = 16.sp,
+                        fontSize = TextSize.button,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Space.l))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 Button(
                     onClick = onLogFuel,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GoldAccent,
                         contentColor = DarkBackground,
@@ -279,13 +279,13 @@ private fun FuelStatsCard(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Log fuel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(Space.xs))
+                    Text("Log fuel", fontSize = TextSize.small, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
                     onClick = onFindFuel,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = OnSurface),
                 ) {
                     Icon(
@@ -293,8 +293,8 @@ private fun FuelStatsCard(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Find fuel", fontSize = 13.sp)
+                    Spacer(Modifier.width(Space.xs))
+                    Text("Find fuel", fontSize = TextSize.small)
                 }
             }
         }
@@ -310,9 +310,9 @@ private fun NearbyFuelCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.l),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Space.l)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +321,7 @@ private fun NearbyFuelCard(
                 Text(
                     text = "Nearby Fuel Stations",
                     color = OnSurface,
-                    fontSize = 14.sp,
+                    fontSize = TextSize.body,
                     fontWeight = FontWeight.SemiBold,
                 )
                 IconButton(
@@ -336,13 +336,13 @@ private fun NearbyFuelCard(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
             when (state) {
                 is NearbyFuelState.Loading -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(Space.l),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(
@@ -357,11 +357,11 @@ private fun NearbyFuelCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(Radius.s))
                                 .clickable { onStationTap(station) }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = Space.s, horizontal = Space.xxs),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.LocalGasStation,
@@ -373,14 +373,14 @@ private fun NearbyFuelCard(
                                 Text(
                                     text = station.name,
                                     color = OnSurface,
-                                    fontSize = 14.sp,
+                                    fontSize = TextSize.body,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = station.address,
                                     color = OnSurfaceDim,
-                                    fontSize = 12.sp,
+                                    fontSize = TextSize.caption,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -398,7 +398,7 @@ private fun NearbyFuelCard(
                     Text(
                         text = state.message,
                         color = OnSurfaceDim,
-                        fontSize = 13.sp,
+                        fontSize = TextSize.small,
                     )
                 }
                 else -> {}
@@ -426,26 +426,26 @@ private fun ServiceRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = Space.l, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(Radius.xs))
                 .background(statusColor),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = displayItem.item.name,
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
             )
             Text(
                 text = statusText,
                 color = statusColor.copy(alpha = 0.8f),
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
             )
         }
         TextButton(
@@ -455,7 +455,7 @@ private fun ServiceRow(
             Text(
                 text = "Mark done",
                 color = GoldAccent,
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
             )
         }
     }
@@ -480,16 +480,16 @@ private fun ServiceDoneSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(horizontal = Space.xxl)
+                .padding(bottom = Space.xxxl),
         ) {
             Text(
                 text = "Mark $itemName Done",
                 color = OnSurface,
-                fontSize = 18.sp,
+                fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.xl))
 
             SheetTextField(
                 value = cost,
@@ -497,31 +497,31 @@ private fun ServiceDoneSheet(
                 label = "Cost (\$, optional)",
                 placeholder = "e.g. 1500",
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Space.xxl))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 OutlinedButton(
                     onClick = { onSubmit(0.0) },
                     modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = OnSurface),
                 ) {
-                    Text("Skip cost", fontSize = 14.sp)
+                    Text("Skip cost", fontSize = TextSize.body)
                 }
                 Button(
                     onClick = { onSubmit(cost.toDoubleOrNull() ?: 0.0) },
                     modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GoldAccent,
                         contentColor = DarkBackground,
                     ),
                     enabled = cost.toDoubleOrNull() != null && cost.toDoubleOrNull()!! > 0,
                 ) {
-                    Text("Save", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Save", fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -550,16 +550,16 @@ private fun FuelLogSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(horizontal = Space.xxl)
+                .padding(bottom = Space.xxxl),
         ) {
             Text(
                 text = "Log Fuel",
                 color = OnSurface,
-                fontSize = 18.sp,
+                fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Space.xl))
 
             SheetTextField(
                 value = litres,
@@ -567,7 +567,7 @@ private fun FuelLogSheet(
                 label = "Litres",
                 placeholder = "e.g. 12.5",
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
 
             SheetTextField(
                 value = cost,
@@ -575,7 +575,7 @@ private fun FuelLogSheet(
                 label = "Cost (\$)",
                 placeholder = "e.g. 1250",
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
 
             SheetTextField(
                 value = odo,
@@ -583,7 +583,7 @@ private fun FuelLogSheet(
                 label = "Odometer (km)",
                 placeholder = "e.g. 5420",
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Space.xxl))
 
             Button(
                 onClick = {
@@ -595,7 +595,7 @@ private fun FuelLogSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(Radius.sm),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GoldAccent,
                     contentColor = DarkBackground,
@@ -604,7 +604,7 @@ private fun FuelLogSheet(
                     && cost.toDoubleOrNull() != null
                     && odo.toIntOrNull() != null,
             ) {
-                Text("Save", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Save", fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -621,9 +621,9 @@ private fun SheetTextField(
         Text(
             text = label,
             color = OnSurface.copy(alpha = 0.6f),
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Space.xxs))
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -633,7 +633,7 @@ private fun SheetTextField(
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(Radius.sm),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = OnSurface,
                 unfocusedTextColor = OnSurface,

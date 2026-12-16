@@ -1,5 +1,8 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,40 +60,40 @@ fun WallpaperPickerScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Space.xl),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Back",
                 color = GoldAccent,
-                fontSize = 14.sp,
+                fontSize = TextSize.body,
                 modifier = Modifier
                     .clickable(onClick = onBack)
-                    .padding(end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(end = Space.l, top = Space.s, bottom = Space.s),
             )
             Text(
                 text = "Dash Wallpaper",
                 color = OnSurface,
-                fontSize = 18.sp,
+                fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         Text(
             text = "Shown on dash when not navigating. Long press your own image to remove it.",
             color = OnSurface.copy(alpha = 0.4f),
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             // "None" — no wallpaper, dash shows a plain dark background.
             item(key = "__none__") {
@@ -134,11 +137,11 @@ private fun NoneTile(isSelected: Boolean, onClick: () -> Unit) {
                 tint = if (isSelected) GoldAccent else OnSurfaceDim,
                 modifier = Modifier.size(26.dp),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.xs))
             Text(
                 text = "None",
                 color = if (isSelected) GoldAccent else OnSurfaceDim,
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -155,11 +158,11 @@ private fun UploadTile(onClick: () -> Unit) {
                 tint = GoldAccent,
                 modifier = Modifier.size(26.dp),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.xs))
             Text(
                 text = "Upload image",
                 color = GoldAccent,
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -178,9 +181,9 @@ private fun WallpaperTile(
     Box(
         modifier = Modifier
             .aspectRatio(526f / 300f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Radius.sm))
             .then(
-                if (isSelected) Modifier.border(2.dp, GoldAccent, RoundedCornerShape(10.dp))
+                if (isSelected) Modifier.border(2.dp, GoldAccent, RoundedCornerShape(Radius.sm))
                 else Modifier
             )
             .background(DarkSurface)
@@ -201,17 +204,17 @@ private fun WallpaperTile(
             Text(
                 text = wallpaper.id,
                 color = OnSurface.copy(alpha = 0.3f),
-                fontSize = 11.sp,
+                fontSize = TextSize.micro,
             )
         }
         if (isSelected) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
+                    .padding(Space.xs)
                     .clip(RoundedCornerShape(50))
                     .background(GoldAccent)
-                    .padding(3.dp),
+                    .padding(Space.xxs),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
@@ -234,9 +237,9 @@ private fun TileBox(
     Box(
         modifier = Modifier
             .aspectRatio(526f / 300f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Radius.sm))
             .then(
-                if (isSelected) Modifier.border(2.dp, GoldAccent, RoundedCornerShape(10.dp))
+                if (isSelected) Modifier.border(2.dp, GoldAccent, RoundedCornerShape(Radius.sm))
                 else Modifier
             )
             .background(background)

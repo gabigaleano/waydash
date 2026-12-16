@@ -49,39 +49,39 @@ fun ManagePlacesScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = Space.xl)
             .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Saved Places", color = OnSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Saved Places", color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.Close, "Close", tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Space.xxl))
 
-        Text("Pinned", color = OnSurface.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
+        Text("Pinned", color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(Space.s))
         Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(DarkSurface).padding(vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(DarkSurface).padding(vertical = Space.xxs),
         ) {
             PlaceRow(FavoriteSlot.HOME, places, { onSetPlace(it, false) }, viewModel::clear) { editing = it }
             PlaceRow(FavoriteSlot.OFFICE, places, { onSetPlace(it, false) }, viewModel::clear) { editing = it }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
 
-        Text("Custom", color = OnSurface.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
+        Text("Custom", color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(Space.s))
         Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(DarkSurface).padding(vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(DarkSurface).padding(vertical = Space.xxs),
         ) {
             val firstFreeOther = com.recon.dash.data.OTHER_SLOTS.firstOrNull { it !in places }
             for (slot in CUSTOM_SLOTS.filter { !it.isOther || it in places || it == firstFreeOther }) {
@@ -89,7 +89,7 @@ fun ManagePlacesScreen(
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Space.xxxl))
     }
 
     editing?.let { slot ->
@@ -126,7 +126,7 @@ private fun PlaceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { if (place != null) onEdit(slot) else onSetPlace(slot) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = Space.l, vertical = Space.ml),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -135,14 +135,14 @@ private fun PlaceRow(
         ) {
             Icon(icon, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Space.m))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = place?.name ?: slot.presetName(), color = OnSurface, fontSize = 15.sp)
-            if (place != null) Text(place.typeName, color = GoldAccent.copy(alpha = 0.7f), fontSize = 12.sp)
+            Text(text = place?.name ?: slot.presetName(), color = OnSurface, fontSize = TextSize.bodyLarge)
+            if (place != null) Text(place.typeName, color = GoldAccent.copy(alpha = 0.7f), fontSize = TextSize.caption)
             Text(
                 text = place?.address?.let { com.recon.dash.search.AreaFormat.forList(it) }?.ifBlank { "Tap to set" } ?: "Tap to set",
                 color = OnSurface.copy(alpha = 0.45f),
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -154,8 +154,8 @@ private fun PlaceRow(
             Text(
                 text = "Clear",
                 color = Error.copy(alpha = 0.8f),
-                fontSize = 13.sp,
-                modifier = Modifier.clickable { onClear(slot) }.padding(8.dp),
+                fontSize = TextSize.small,
+                modifier = Modifier.clickable { onClear(slot) }.padding(Space.s),
             )
         }
     }

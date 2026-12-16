@@ -1,5 +1,8 @@
 package com.recon.dash.ui.nav
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -94,10 +97,10 @@ fun ActiveNavScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(16.dp),
+                .padding(Space.l),
         ) {
             DashStatusBadge(dashState)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
 
             // Battery Saver throttles screen-off GPS to ~20s gaps on Samsung — nav becomes useless
             // with the screen locked. Warn the rider prominently to turn it off.
@@ -105,38 +108,38 @@ fun ActiveNavScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Radius.s))
                         .background(WarningContainer)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = Space.m, vertical = Space.s),
                 ) {
                     Text(
                         "Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.",
-                        color = Warning, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.s))
             }
 
             if (wifiOff) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Radius.s))
                         .background(WarningContainer)
                         .clickable(onClick = onTurnWifiOn)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = Space.m, vertical = Space.s),
                 ) {
                     Text(
                         "WiFi is OFF — tap to turn it on and reach the dash.",
-                        color = Warning, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.s))
             }
 
             if (navState.speedAlertActive) {
-                Text("SLOW DOWN", color = Error, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Text("SLOW DOWN", color = Error, fontSize = TextSize.body, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(Space.s))
             }
 
             Card(
@@ -145,23 +148,23 @@ fun ActiveNavScreen(
                     containerColor = if (navState.arrived) SuccessContainer.copy(alpha = 0.96f)
                                      else DarkSurface.copy(alpha = 0.95f),
                 ),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(Radius.l),
             ) {
                 if (navState.arrived) {
                     // Arrival summary — destination reached. We LINGER here (map stays on the
                     // destination) instead of blanking out; rider taps End Navigation to leave.
                     Column(
-                        modifier = Modifier.padding(20.dp).fillMaxWidth(),
+                        modifier = Modifier.padding(Space.xl).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("Navigation Ended", color = Success, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Navigation Ended", color = Success, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
                         Text(
                             text = navState.destinationName,
                             color = OnSurface,
-                            fontSize = 14.sp,
+                            fontSize = TextSize.body,
                         )
                         navState.summary?.let { s ->
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(Space.l))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -175,7 +178,7 @@ fun ActiveNavScreen(
                     }
                 } else
                 Row(
-                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    modifier = Modifier.padding(Space.l).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -184,38 +187,38 @@ fun ActiveNavScreen(
                             Text(
                                 text = "Rerouting…",
                                 color = GoldAccent,
-                                fontSize = 20.sp,
+                                fontSize = TextSize.headline,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = "Finding a new route from here",
                                 color = OnSurface.copy(alpha = 0.7f),
-                                fontSize = 14.sp,
+                                fontSize = TextSize.body,
                             )
                         } else if (navState.nextInstruction != null) {
                             Text(
                                 text = navState.distToTurnText,
                                 color = GoldAccent,
-                                fontSize = 20.sp,
+                                fontSize = TextSize.headline,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = navState.nextInstruction ?: "",
                                 color = OnSurface,
-                                fontSize = 14.sp,
+                                fontSize = TextSize.body,
                             )
                             if (navState.currentStreet.isNotBlank()) {
                                 Text(
                                     text = "On ${navState.currentStreet}",
                                     color = OnSurface.copy(alpha = 0.55f),
-                                    fontSize = 12.sp,
+                                    fontSize = TextSize.caption,
                                 )
                             }
                         } else {
                             Text(
                                 text = navState.destinationName,
                                 color = OnSurface,
-                                fontSize = 15.sp,
+                                fontSize = TextSize.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                             )
                         }
@@ -224,20 +227,20 @@ fun ActiveNavScreen(
                         Text(
                             text = navState.etaText,
                             color = Success,
-                            fontSize = 24.sp,
+                            fontSize = TextSize.display,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = navState.remainingText,
                             color = OnSurface.copy(alpha = 0.6f),
-                            fontSize = 13.sp,
+                            fontSize = TextSize.small,
                         )
                     }
                 }
             }
 
             fuelCard?.takeIf { !navState.arrived }?.let { card ->
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.s))
                 FuelRow(card, onAdd = viewModel::addFuelStop, onRemove = viewModel::removeFuelStop)
             }
         }
@@ -248,9 +251,9 @@ fun ActiveNavScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()
-                    .padding(start = 20.dp, bottom = 92.dp),
+                    .padding(start = Space.xl, bottom = 92.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 navState.speedLimit?.let { SpeedLimitSign(it) }
                 navState.currentSpeedKmh?.let { CurrentSpeed(it, navState.overSpeedLimit) }
@@ -265,9 +268,9 @@ fun ActiveNavScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(20.dp)
+                .padding(Space.xl)
                 .height(52.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(Radius.m),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (navState.arrived) SuccessContainer else ErrorContainer,
                 contentColor = if (navState.arrived) Success else Error,
@@ -275,7 +278,7 @@ fun ActiveNavScreen(
         ) {
             Text(
                 if (navState.arrived) "Done" else "End Navigation",
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -286,21 +289,21 @@ private fun FuelRow(card: FuelCard, onAdd: (com.recon.dash.fuel.FuelStation) -> 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.m))
             .background(DarkSurface.copy(alpha = 0.95f))
             .heightIn(min = 44.dp)
-            .padding(start = 16.dp, end = 4.dp),
+            .padding(start = Space.l, end = Space.xxs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
     ) {
         Text(
-            card.text, color = OnSurface, fontSize = 14.sp, maxLines = 1,
+            card.text, color = OnSurface, fontSize = TextSize.body, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         card.station?.let { station ->
             TextButton(onClick = { if (card.isStop) onRemove() else onAdd(station) }) {
-                Text(if (card.isStop) "Remove" else "Add stop", color = GoldAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (card.isStop) "Remove" else "Add stop", color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -316,7 +319,7 @@ private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
                 .size(64.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(if (limit.estimated) SpeedSignRedEstimated else SpeedSignRed)
-                .padding(6.dp)
+                .padding(Space.xs)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(Color.White),
             contentAlignment = Alignment.Center,
@@ -329,9 +332,9 @@ private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
             )
         }
         if (limit.estimated) {
-            Text("est.", color = OnSurface.copy(alpha = 0.7f), fontSize = 11.sp,
-                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(DarkSurface.copy(alpha = 0.85f))
-                    .padding(horizontal = 4.dp))
+            Text("est.", color = OnSurface.copy(alpha = 0.7f), fontSize = TextSize.micro,
+                modifier = Modifier.clip(RoundedCornerShape(Radius.xs)).background(DarkSurface.copy(alpha = 0.85f))
+                    .padding(horizontal = Space.xxs))
         }
     }
 }
@@ -340,21 +343,21 @@ private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
 private fun CurrentSpeed(kmh: Int, over: Boolean) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.m))
             .background(if (over) AlertContainer.copy(alpha = 0.95f) else DarkSurface.copy(alpha = 0.92f))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = Space.m, vertical = Space.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(kmh.toString(), color = if (over) Error else OnSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("km/h", color = OnSurface.copy(alpha = 0.6f), fontSize = 11.sp)
+        Text(kmh.toString(), color = if (over) Error else OnSurface, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
+        Text("km/h", color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.micro)
     }
 }
 
 @Composable
 private fun SummaryStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = GoldAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = OnSurface.copy(alpha = 0.6f), fontSize = 12.sp)
+        Text(value, color = GoldAccent, fontSize = TextSize.title, fontWeight = FontWeight.Bold)
+        Text(label, color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.caption)
     }
 }
 
@@ -378,9 +381,9 @@ private fun DashStatusBadge(status: String) {
     val color = if (isConnected) Success else OnSurface.copy(alpha = 0.4f)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(Radius.xs))
             .background(DarkSurface.copy(alpha = 0.9f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = Space.sm, vertical = Space.xxs),
     ) {
         Text(
             text = when {
@@ -389,7 +392,7 @@ private fun DashStatusBadge(status: String) {
                 else -> "Dash not connected"
             },
             color = color,
-            fontSize = 12.sp,
+            fontSize = TextSize.caption,
             fontWeight = FontWeight.Medium,
         )
     }

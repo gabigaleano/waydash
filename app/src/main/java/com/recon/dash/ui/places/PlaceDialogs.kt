@@ -96,7 +96,7 @@ fun EditPlaceDialog(
             }) { Text("Save", color = GoldAccent) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurface.copy(alpha = 0.6f)) } },
-        title = { Text("Edit place", color = OnSurface, fontSize = 20.sp) },
+        title = { Text("Edit place", color = OnSurface, fontSize = TextSize.headline) },
         containerColor = DarkSurface,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -108,9 +108,9 @@ fun EditPlaceDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (place.address.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Space.xxs))
                     Text(com.recon.dash.search.AreaFormat.full(place.address), color = OnSurface.copy(alpha = 0.45f),
-                        fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        fontSize = TextSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     SmallAction(Icons.Rounded.EditLocationAlt, "Change location", OnSurface, onChangeLocation)
@@ -122,7 +122,7 @@ fun EditPlaceDialog(
                 }
 
                 SectionLabel("Type")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     for (t in PRESET_TYPES) {
                         TypeChip(t.presetName(), selected = t == type) {
                             if (iconKey == type.defaultIconKey()) iconKey = t.defaultIconKey()
@@ -149,12 +149,12 @@ fun EditPlaceDialog(
                 if (other != null) {
                     Text(
                         "\"${other.name}\" is ${type.presetName()} now; it will become ${place.typeName}.",
-                        color = GoldAccent.copy(alpha = 0.8f), fontSize = 12.sp,
+                        color = GoldAccent.copy(alpha = 0.8f), fontSize = TextSize.caption,
                     )
                 }
 
                 SectionLabel("Colour")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     items(PLACE_COLORS) { c ->
                         val argb = if (c == Color.Unspecified) 0 else c.toArgb()
                         val shown = if (c == Color.Unspecified) defaultPlaceColor(type) else c
@@ -168,13 +168,13 @@ fun EditPlaceDialog(
                                 .clickable { color = argb },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (c == Color.Unspecified) Text("A", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            if (c == Color.Unspecified) Text("A", color = Color.White, fontSize = TextSize.caption, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
 
                 SectionLabel("Icon")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     items(PlaceIcons.all) { (key, vector) ->
                         val selected = key == iconKey
                         Box(
@@ -200,9 +200,9 @@ fun EditPlaceDialog(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Spacer(Modifier.height(10.dp))
-    Text(text, color = OnSurface.copy(alpha = 0.6f), fontSize = 13.sp)
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(Space.sm))
+    Text(text, color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.small)
+    Spacer(Modifier.height(Space.xxs))
 }
 
 @Composable
@@ -210,7 +210,7 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, fontSize = 13.sp) },
+        label = { Text(label, fontSize = TextSize.small) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = GoldAccent.copy(alpha = 0.25f),
             selectedLabelColor = GoldAccent,
@@ -222,13 +222,13 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+        modifier = Modifier.clip(RoundedCornerShape(Radius.s)).clickable(onClick = onClick)
+            .padding(vertical = Space.s, horizontal = Space.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = color.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, color = color.copy(alpha = 0.9f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(Space.xs))
+        Text(text, color = color.copy(alpha = 0.9f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -251,16 +251,16 @@ fun ChoosePlaceTypeDialog(
                 for (t in PRESET_TYPES + listOfNotNull(freeOther)) {
                     val existing = places[t]
                     Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onChoose(t) }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.s)).clickable { onChoose(t) }
+                            .padding(vertical = Space.sm, horizontal = Space.xxs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(PlaceIcons.forSlot(t), null, tint = GoldAccent, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(Space.m))
                         Column(Modifier.weight(1f)) {
-                            Text(if (t.isOther) "Other (name it yourself)" else t.presetName(), color = OnSurface, fontSize = 15.sp)
+                            Text(if (t.isOther) "Other (name it yourself)" else t.presetName(), color = OnSurface, fontSize = TextSize.bodyLarge)
                             if (existing != null) {
-                                Text("Replaces ${existing.name}", color = OnSurface.copy(alpha = 0.45f), fontSize = 12.sp,
+                                Text("Replaces ${existing.name}", color = OnSurface.copy(alpha = 0.45f), fontSize = TextSize.caption,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

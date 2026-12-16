@@ -1,5 +1,8 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -71,39 +74,39 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = Space.xl)
             .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Back",
                 color = GoldAccent,
-                fontSize = 14.sp,
+                fontSize = TextSize.body,
                 modifier = Modifier
                     .clickable(onClick = onBack)
-                    .padding(end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(end = Space.l, top = Space.s, bottom = Space.s),
             )
-            Text("My bike", color = OnSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("My bike", color = OnSurface, fontSize = TextSize.title, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Space.s))
         Text(
             text = "Shown on the home screen and dash. Its tank turns the dash's fuel gauge into litres.",
             color = OnSurface.copy(alpha = 0.4f),
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
         )
 
         for (model in viewModel.models) {
-            Spacer(Modifier.height(24.dp))
-            Text(model.name, color = OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(Space.xxl))
+            Text(model.name, color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
             Text(
                 "%.1f L tank · %.0f km/l rated".format(model.tankLitres, model.ratedKmPerLitre),
                 color = OnSurfaceDim,
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Space.sm))
             for (pair in model.colors.chunked(2)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     for (color in pair) {
                         val look = BikeLook(model, color)
                         ColorTile(
@@ -116,10 +119,10 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(Space.sm))
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Space.xxl))
     }
 }
 
@@ -132,14 +135,14 @@ private fun ColorTile(
     modifier: Modifier = Modifier,
 ) {
     val thumb by produceState<Bitmap?>(null, look) { value = load(look) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(Radius.m)
     Column(
         modifier = modifier
             .clip(shape)
             .then(if (isSelected) Modifier.border(2.dp, GoldAccent, shape) else Modifier)
             .background(DarkSurface)
             .clickable(onClick = onClick)
-            .padding(10.dp),
+            .padding(Space.sm),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1230f / 785f)) {
             thumb?.let {
@@ -159,7 +162,7 @@ private fun ColorTile(
                         .align(Alignment.TopEnd)
                         .clip(RoundedCornerShape(50))
                         .background(GoldAccent)
-                        .padding(3.dp)
+                        .padding(Space.xxs)
                         .size(12.dp),
                 )
             }
@@ -167,7 +170,7 @@ private fun ColorTile(
         Text(
             look.color.name,
             color = if (isSelected) GoldAccent else OnSurfaceDim,
-            fontSize = 12.sp,
+            fontSize = TextSize.caption,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

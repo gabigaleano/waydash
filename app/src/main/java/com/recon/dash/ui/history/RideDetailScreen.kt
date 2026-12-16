@@ -36,49 +36,49 @@ fun RideDetailScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Space.xl),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Back",
                 color = GoldAccent,
-                fontSize = 14.sp,
+                fontSize = TextSize.body,
                 modifier = Modifier
                     .clickable(onClick = onBack)
-                    .padding(end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(end = Space.l, top = Space.s, bottom = Space.s),
             )
             Text(
                 text = "Ride Detail",
                 color = OnSurface,
-                fontSize = 18.sp,
+                fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
             )
         }
 
         val r = ride
         if (r == null) {
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(Space.huge))
             Text(
                 text = "Loading...",
                 color = OnSurfaceDim,
-                fontSize = 14.sp,
+                fontSize = TextSize.body,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             return
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Space.xxl))
 
         // Date, then where from → where to
         val dateFormat = SimpleDateFormat("EEEE dd MMM yyyy · HH:mm", Locale.getDefault())
         Text(
             text = dateFormat.format(Date(r.startTime)).replaceFirstChar { it.uppercase() },
             color = OnSurfaceDim,
-            fontSize = 13.sp,
+            fontSize = TextSize.small,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Space.m))
         RouteEnds(
             from = ends?.start?.name, fromDetail = ends?.start?.full,
             to = ends?.end?.name ?: r.destinationName.ifBlank { null }, toDetail = ends?.end?.full,
@@ -86,15 +86,15 @@ fun RideDetailScreen(
             fontSize = 17,
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Space.xxl))
 
         // Stats grid
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(Radius.l))
                 .background(DarkSurface)
-                .padding(20.dp),
+                .padding(Space.xl),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             StatBlock(
@@ -114,14 +114,14 @@ fun RideDetailScreen(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Space.m))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(Radius.l))
                 .background(DarkSurface)
-                .padding(20.dp),
+                .padding(Space.xl),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             StatBlock(
@@ -142,13 +142,13 @@ fun RideDetailScreen(
         }
 
         r.fuelLitres?.let { litres ->
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Radius.l))
                     .background(DarkSurface)
-                    .padding(20.dp),
+                    .padding(Space.xl),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 val kml = listOf(r).kmPerLitre()
@@ -171,7 +171,7 @@ fun RideDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.m),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GoldAccent,
                     contentColor = DarkBackground,
@@ -179,21 +179,21 @@ fun RideDetailScreen(
             ) {
                 Text(
                     text = "Navigate Again",
-                    fontSize = 15.sp,
+                    fontSize = TextSize.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
         }
 
         TextButton(
             onClick = { viewModel.delete(); onBack() },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
-            Text("Delete Ride", color = Error, fontSize = 13.sp)
+            Text("Delete Ride", color = Error, fontSize = TextSize.small)
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.xl))
     }
 }
 
@@ -204,23 +204,23 @@ private fun StatBlock(value: String, unit: String, label: String) {
             Text(
                 text = value,
                 color = OnSurface,
-                fontSize = 20.sp,
+                fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
             )
             if (unit.isNotBlank()) {
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(Space.tiny))
                 Text(
                     text = unit,
                     color = OnSurfaceDim,
-                    fontSize = 12.sp,
+                    fontSize = TextSize.caption,
                 )
             }
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(Space.tiny))
         Text(
             text = label,
             color = OnSurfaceDim,
-            fontSize = 11.sp,
+            fontSize = TextSize.micro,
         )
     }
 }

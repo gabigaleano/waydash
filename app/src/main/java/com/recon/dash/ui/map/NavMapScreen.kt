@@ -1,5 +1,8 @@
 package com.recon.dash.ui.map
 
+import com.recon.dash.ui.theme.TextSize
+import com.recon.dash.ui.theme.Space
+import com.recon.dash.ui.theme.Radius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -75,24 +78,24 @@ fun NavMapScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .padding(horizontal = Space.l, vertical = Space.m)
+                .clip(RoundedCornerShape(Radius.pill))
                 .background(DarkSurface)
                 .clickable { onSearchTap() }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = Space.l, vertical = Space.ml),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(24.dp)) {
                 Icon(Icons.Rounded.ArrowBack, "Back", tint = OnSurface.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.m))
             Icon(Icons.Rounded.Search, null, tint = GoldAccent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Where to?", color = OnSurface.copy(alpha = 0.6f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.width(Space.sm))
+            Text("Where to?", color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
         }
 
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Space.l),
             horizontalAlignment = Alignment.End,
         ) {
             if (myLocation != null) {
@@ -101,7 +104,7 @@ fun NavMapScreen(
                 }
             }
             if (pin != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 PickedPlaceCard(
                     place = place,
                     loading = loading,
@@ -110,13 +113,13 @@ fun NavMapScreen(
                     onClose = { pin = null; lookup.clear() },
                 )
             } else {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Space.m))
                 Text(
                     "Long-press the map to drop a pin",
-                    color = OnSurface.copy(alpha = 0.75f), fontSize = 12.sp,
+                    color = OnSurface.copy(alpha = 0.75f), fontSize = TextSize.caption,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(12.dp)).background(DarkSurface.copy(alpha = 0.85f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .clip(RoundedCornerShape(Radius.m)).background(DarkSurface.copy(alpha = 0.85f))
+                        .padding(horizontal = Space.m, vertical = Space.xs),
                 )
             }
         }

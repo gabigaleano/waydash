@@ -65,25 +65,25 @@ fun SearchScreen(
             .background(DarkBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Space.xl),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         if (saveSlot != null) {
             Text(
                 text = if (viewModel.relocate) "New location for: ${slotLabel(saveSlot)}" else "Saving as: ${slotLabel(saveSlot)}",
                 color = GoldAccent,
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 fontWeight = FontWeight.Medium,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Space.m))
         }
 
         // Search field with close button
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             SearchField(
                 value = query,
@@ -105,15 +105,15 @@ fun SearchScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.l))
 
         if (error != null) {
             Text(
                 text = error ?: "",
                 color = OnSurfaceDim,
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Space.s))
         }
 
         // Empty query → show recent searches. Otherwise show live results.
@@ -124,7 +124,7 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "No results found", color = OnSurfaceDim, fontSize = 14.sp)
+                Text(text = "No results found", color = OnSurfaceDim, fontSize = TextSize.body)
             }
         }
 
@@ -132,9 +132,9 @@ fun SearchScreen(
             Text(
                 text = "Recent",
                 color = OnSurfaceDim,
-                fontSize = 12.sp,
+                fontSize = TextSize.caption,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = Space.xxs),
             )
         }
 
@@ -186,11 +186,11 @@ private fun SearchField(
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(Radius.l))
             .background(DarkSurface)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = Space.ml),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Icon(
             imageVector = Icons.Outlined.Search,
@@ -203,7 +203,7 @@ private fun SearchField(
                 Text(
                     text = "Search places",
                     color = OnSurface.copy(alpha = 0.35f),
-                    fontSize = 15.sp,
+                    fontSize = TextSize.bodyLarge,
                 )
             }
             BasicTextField(
@@ -212,7 +212,7 @@ private fun SearchField(
                 singleLine = true,
                 textStyle = TextStyle(
                     color = OnSurface,
-                    fontSize = 15.sp,
+                    fontSize = TextSize.bodyLarge,
                 ),
                 cursorBrush = SolidColor(GoldAccent),
                 modifier = Modifier.fillMaxWidth(),
@@ -226,16 +226,16 @@ private fun PickOnMapRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Radius.sm))
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(vertical = Space.ml, horizontal = Space.xxs),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Map, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text("Choose on map", color = OnSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text("Move the map to set the point", color = OnSurfaceDim, fontSize = 13.sp, maxLines = 1)
+            Text("Choose on map", color = OnSurface, fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
+            Text("Move the map to set the point", color = OnSurfaceDim, fontSize = TextSize.small, maxLines = 1)
         }
     }
 }
@@ -245,10 +245,10 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(Radius.sm))
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp, horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(vertical = Space.ml, horizontal = Space.xxs),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -261,7 +261,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
             Text(
                 text = result.name,
                 color = OnSurface,
-                fontSize = 15.sp,
+                fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
             val sub = listOfNotNull(distance, com.recon.dash.search.AreaFormat.forList(result.address).ifBlank { null }).joinToString(" · ")
@@ -269,7 +269,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
                 Text(
                     text = sub,
                     color = OnSurfaceDim,
-                    fontSize = 13.sp,
+                    fontSize = TextSize.small,
                     maxLines = 1,
                 )
             }
@@ -278,7 +278,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
             Text(
                 text = "Save",
                 color = GoldAccent,
-                fontSize = 13.sp,
+                fontSize = TextSize.small,
                 fontWeight = FontWeight.SemiBold,
             )
         }
