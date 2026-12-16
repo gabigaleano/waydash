@@ -23,6 +23,7 @@ import com.recon.dash.fuel.FuelPlan
 import com.recon.dash.fuel.FuelRange
 import com.recon.dash.fuel.FuelStation
 import com.recon.dash.fuel.FuelStations
+import com.recon.dash.fuel.OnlineFuelStations
 import com.recon.dash.fuel.RideFuel
 import com.recon.dash.fuel.RouteStation
 import com.recon.dash.util.DebugLog
@@ -250,7 +251,10 @@ class ActiveNavViewModel @Inject constructor(
     private val _fuelCard = MutableStateFlow<FuelCard?>(null)
     val fuelCard = _fuelCard.asStateFlow()
 
-    private class Stations(val routeId: Long, val onRoute: List<RouteStation>, val stop: RouteStation?)
+    private class Stations(val routeId: Long, val onRoute: List<RouteStation>, val stops: List<RouteStation>)
+
+    /** Chosen stops still ahead, for the map. */
+    val fuelPins = navSessionManager.fuelStops
 
     @Volatile private var stations: Stations? = null
     private val fuelSaid = HashSet<String>()
@@ -261,12 +265,24 @@ class ActiveNavViewModel @Inject constructor(
     private var lastHeading: Float? = null
     private var lastRawPos: GeoPoint? = null
 
-    private fun loadStations(r: Route) {
-        val stop = navSessionManager.fuelStop.value
+    private var fetchedOnline = false
+
+    /** [online]: the route came from the internet, so it may leave the region the offline index covers. */
+    private fun loadStations(r: Route, online: Boolean) {
+        val stops = navSessionManager.fuelStops.value
         viewModelScope.launch(Dispatchers.Default) {
-            val onRoute = FuelPlan.stationsAlong(r, FuelStations.all())
-            val atStop = stop?.let { FuelPlan.stationsAlong(r, listOf(it)).firstOrNull() }
-            if (route?.routeId == r.routeId) stations = Stations(r.routeId, onRoute, atStop)
+            suspend fun publish(all: List<FuelStation>) {
+                val onRoute = FuelPlan.stationsAlong(r, all)
+                val atStops = FuelPlan.stationsAlong(r, stops)
+                if (route?.routeId == r.routeId) stations = Stations(r.routeId, onRoute, atStops)
+            }
+            val offline = FuelPlan.merge(FuelStations.all(), OnlineFuelStations.known)
+            publish(offline)
+            // Once per trip: a reroute keeps what was found, even without signal.
+            if (online && !fetchedOnline) {
+                fetchedOnline = true
+                OnlineFuelStations.along(r)?.let { publish(FuelPlan.merge(offline, it)) }
+            }
         }
     }
 
@@ -283,11 +299,12 @@ class ActiveNavViewModel @Inject constructor(
         lastRawPos = rawPos
         val now = System.currentTimeMillis()
         val range = rangeNow()
-        navSessionManager.fuelStop.value?.let { stop ->
+        navSessionManager.fuelStops.value.firstOrNull()?.let { stop ->
             val d = GeoPoint.distMeters(rawPos, stop.location)
             stopClosestM = minOf(stopClosestM, d)
             if (d <= STOP_REACHED_M) {
-                navSessionManager.setFuelStop(null)
+                stopClosestM = Double.MAX_VALUE
+                navSessionManager.setFuelStops(navSessionManager.fuelStops.value.drop(1))
                 fuelQuietUntilMs = now + FUEL_QUIET_MS   // the range only catches up after filling up
                 showFuel(null, null)
                 return
@@ -303,9 +320,9 @@ class ActiveNavViewModel @Inject constructor(
         val s = stations?.takeIf { it.routeId == r.routeId } ?: return
         val traveled = r.totalMeters - progress.remainingMeters
 
-        val stop = navSessionManager.fuelStop.value
+        val stop = navSessionManager.fuelStops.value.firstOrNull()
         if (stop != null) {
-            val m = (s.stop ?: return).alongMeters - traveled
+            val m = (s.stops.firstOrNull { it.station == stop } ?: return).alongMeters - traveled
             if (m < 0) return
             // Far away it is only clutter.
             if (m > PILL_WITHIN_M) return showFuel(null, null)
@@ -359,13 +376,15 @@ class ActiveNavViewModel @Inject constructor(
 
     fun addFuelStop(station: FuelStation) {
         stopClosestM = Double.MAX_VALUE
-        navSessionManager.setFuelStop(station)
+        navSessionManager.setFuelStops(listOf(station) + navSessionManager.fuelStops.value.filter { it != station })
         showFuel(FuelCard("Adding fuel stop…", station, isStop = true), null)
         recomputeRoute()
     }
 
+    /** Drops the next stop; the ones after it stay. */
     fun removeFuelStop() {
-        navSessionManager.setFuelStop(null)
+        stopClosestM = Double.MAX_VALUE
+        navSessionManager.setFuelStops(navSessionManager.fuelStops.value.drop(1))
         showFuel(null, null)
         recomputeRoute()
     }
@@ -383,27 +402,27 @@ class ActiveNavViewModel @Inject constructor(
 
     private suspend fun computeRoute(from: GeoPoint, isReroute: Boolean = false, heading: Float? = null) {
         val to = GeoPoint(destLat, destLng)
-        val stop = navSessionManager.fuelStop.value
+        val stops = navSessionManager.fuelStops.value.map { it.location }
         // Track which engine actually produced the route (was a static "valhalla/osrm" string that
         // told us nothing — so we could never tell from logs whether a ride was offline or online).
         var actualSource = "valhalla"
-        var result = router.route(from, to, fromHeading = heading, via = stop?.location)
+        var result = router.route(from, to, fromHeading = heading, via = stops)
         if (result is RouterResult.Failure) {
             val why = (result as RouterResult.Failure).error
             DebugLog.w(TAG) { "Offline (valhalla) route failed, trying OSRM online: $why" }
             com.recon.dash.util.NavLog.route("valhalla_fail", 0.0, 0, reroute = isReroute)
             actualSource = "osrm"
-            result = com.recon.dash.dash.nav.OsrmClient.route(from, to, heading, stop?.location)
+            result = com.recon.dash.dash.nav.OsrmClient.route(from, to, heading, stops)
             // Outside the offline region with no network: the offline route to the border beats nothing.
             if (result is RouterResult.Failure && why is com.recon.dash.dash.nav.RouterError.OffGraph && why.startsAtRider) {
                 actualSource = "valhalla_offgraph"
                 result = why.offline
             }
         }
-        if (result is RouterResult.Failure && stop != null) {
-            // No way through the station: better the plain route than none.
-            navSessionManager.setFuelStop(null)
-            android.widget.Toast.makeText(context, "Couldn't add the fuel stop", android.widget.Toast.LENGTH_LONG).show()
+        if (result is RouterResult.Failure && stops.isNotEmpty()) {
+            // No way through the stations: better the plain route than none.
+            navSessionManager.setFuelStops(emptyList())
+            android.widget.Toast.makeText(context, "Couldn't add the fuel stops", android.widget.Toast.LENGTH_LONG).show()
             return computeRoute(from, isReroute, heading)
         }
         when (result) {
@@ -411,7 +430,7 @@ class ActiveNavViewModel @Inject constructor(
                 route = result.route
                 _routeGeometry.value = result.route.geometry
                 loadSpeedLimits(result.route)
-                loadStations(result.route)
+                loadStations(result.route, online = actualSource == "osrm")
                 voiceManager = VoiceManager.get(context)
                 voiceManager?.resetTrip()
                 // Reroute swaps the route (and resets the progress cursor) WITHOUT re-emitting the
@@ -725,7 +744,7 @@ class ActiveNavViewModel @Inject constructor(
                 val here = _riderPosition.value ?: getLastKnownLocation()
                 val p = navSessionManager.progress.value
                 if (here != null && route != null && p?.arrived != true &&
-                    navSessionManager.fuelStop.value == null &&   // Google would time the route without it
+                    navSessionManager.fuelStops.value.isEmpty() &&   // Google would time the route without it
                     com.recon.dash.search.OfflineSearch.hasInternet()
                 ) {
                     val offline = navSessionManager.offlineEtaSeconds

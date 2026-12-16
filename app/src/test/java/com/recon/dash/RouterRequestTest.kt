@@ -38,12 +38,14 @@ class RouterRequestTest {
     }
 
     @Test
-    fun `a fuel stop is passed through without ending a leg there`() {
-        val r = JSONObject(Router.buildRequest(from, to, RouteOptions(), null, GeoPoint(17.43, 78.32)))
+    fun `fuel stops are passed through without ending a leg there`() {
+        val r = JSONObject(Router.buildRequest(from, to, RouteOptions(), null, listOf(GeoPoint(17.43, 78.32), GeoPoint(17.40, 78.40))))
         val l = r.getJSONArray("locations")
-        assertEquals(3, l.length())
+        assertEquals(4, l.length())
         assertEquals("via", l.getJSONObject(1).getString("type"))
-        assertEquals(to.lat, l.getJSONObject(2).getDouble("lat"), 0.0)
+        assertEquals("via", l.getJSONObject(2).getString("type"))
+        assertEquals(17.40, l.getJSONObject(2).getDouble("lat"), 0.0)
+        assertEquals(to.lat, l.getJSONObject(3).getDouble("lat"), 0.0)
         assertFalse(r.has("alternates"))
     }
 }

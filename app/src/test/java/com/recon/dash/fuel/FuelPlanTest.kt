@@ -69,4 +69,42 @@ class FuelPlanTest {
         assertFalse(FuelStations.isGasOnly("YPF GNC Peaguda Losada"))
         assertFalse(FuelStations.isGasOnly("Axion"))
     }
+
+    @Test fun `a long trip gets a stop per tank, each as late as the reserve allows`() {
+        // 139 km now, 300 km on a full tank: usable 109, then 270 per tank.
+        val st = listOf(at(60.0), at(100.0), at(200.0), at(360.0), at(370.0), at(500.0), at(620.0))
+        val t = FuelPlan.trip(700_000.0, st, 139, true, fullTankKm = 300)
+        assertEquals(TripFuel.Status.REFUEL, t.status)
+        assertEquals(listOf(100.0, 370.0, 620.0), t.stops.map { it.alongMeters / 1000 })
+        assertEquals(100_000.0, t.refuelAt!!.alongMeters, 0.1)
+        assertTrue(t.reachesDestination)
+    }
+
+    @Test fun `a gap longer than a full tank is reported`() {
+        val t = FuelPlan.trip(700_000.0, listOf(at(100.0), at(150.0)), 139, true, fullTankKm = 300)
+        assertEquals(listOf(100.0, 150.0), t.stops.map { it.alongMeters / 1000 })
+        assertFalse(t.reachesDestination)
+    }
+
+    @Test fun `without a full-tank figure the current range is used`() {
+        val t = FuelPlan.trip(250_000.0, listOf(at(100.0), at(200.0)), 139, true)
+        assertEquals(listOf(100.0, 200.0), t.stops.map { it.alongMeters / 1000 })
+    }
+
+    @Test fun `the same station from both sources is kept once`() {
+        val a = FuelStation("YPF", GeoPoint(-34.6, -58.4))
+        val b = FuelStation("YPF Full", GeoPoint(-34.6005, -58.4))   // ~55 m away
+        val c = FuelStation("Ancap", GeoPoint(-34.9, -56.2))
+        assertEquals(listOf("YPF", "Ancap"), FuelPlan.merge(listOf(a), listOf(b, c)).map { it.name })
+    }
+
+    @Test fun `reads OpenStreetMap stations, nodes and buildings`() {
+        val json = """{"elements":[
+            {"type":"node","lat":-34.9,"lon":-56.1,"tags":{"amenity":"fuel","name":"Ancap Punta Carretas"}},
+            {"type":"way","center":{"lat":-34.8,"lon":-55.9},"tags":{"amenity":"fuel","brand":"Petrobras"}},
+            {"type":"node","lat":-34.7,"lon":-56.0,"tags":{"amenity":"fuel","name":"GNC Centro"}}]}"""
+        val s = OnlineFuelStations.parse(json)
+        assertEquals(listOf("Ancap Punta Carretas", "Petrobras"), s.map { it.name })
+        assertEquals(-34.8, s[1].location.lat, 1e-9)
+    }
 }

@@ -14,12 +14,16 @@ data class RouteStation(val station: FuelStation, val alongMeters: Double)
 data class TripFuel(
     val rangeKm: Int?,
     val status: Status,
-    /** Where to refuel: the last station the bike reaches with the reserve untouched. */
+    /** First place to refuel: the last station the bike reaches with the reserve untouched. */
     val refuelAt: RouteStation?,
     /** Range left on arrival, only for [Status.ENOUGH]. */
     val spareKm: Int?,
     /** Longest stretch without a station, when it is long enough to matter. */
     val gap: Gap?,
+    /** Every stop to the destination, each the last reached on the tank before; [refuelAt] first. */
+    val stops: List<RouteStation> = emptyList(),
+    /** False when some stretch after the last stop is too long even on a full tank. */
+    val reachesDestination: Boolean = true,
 ) {
     enum class Status { ENOUGH, REFUEL, OUT_OF_REACH, NO_STATIONS, RANGE_UNKNOWN }
     data class Gap(val fromKm: Int, val lengthKm: Int)
@@ -54,6 +58,14 @@ object FuelPlan {
     private const val PASSED_M = 100.0            // already beside it: too late to announce
     private const val CELL_DEG = 0.01             // ≥ 600 m wide down to Tierra del Fuego
     private const val SAMPLE_M = 400.0            // straight roads have vertices many km apart
+    private const val MIN_LEG_M = 1_000.0
+    private const val MAX_STOPS = 20
+
+    /** Stations nearer than this are one station listed twice (offline index and OpenStreetMap). */
+    private const val SAME_STATION_M = 150.0
+
+    fun merge(a: List<FuelStation>, b: List<FuelStation>): List<FuelStation> =
+        a + b.filter { s -> a.none { GeoPoint.distMeters(it.location, s.location) < SAME_STATION_M } }
 
     fun stationsAlong(route: Route, stations: List<FuelStation>): List<RouteStation> {
         if (stations.isEmpty() || route.geometry.size < 2) return emptyList()
@@ -92,22 +104,45 @@ object FuelPlan {
         return best.map { (st, b) -> RouteStation(st, b.along) }.sortedBy { it.alongMeters }
     }
 
-    /** [hasStationData] is false when the offline index is not installed: say nothing about gaps. */
-    fun trip(totalMeters: Double, stations: List<RouteStation>, rangeKm: Int?, hasStationData: Boolean): TripFuel {
+    /**
+     * [hasStationData] is false when there is no station list for the route: say nothing about gaps.
+     * [fullTankKm] is the range after filling up, for the stops after the first.
+     */
+    fun trip(
+        totalMeters: Double, stations: List<RouteStation>, rangeKm: Int?, hasStationData: Boolean,
+        fullTankKm: Int? = rangeKm,
+    ): TripFuel {
         val gap = if (hasStationData) longestGap(totalMeters, stations) else null
         if (rangeKm == null) return TripFuel(null, TripFuel.Status.RANGE_UNKNOWN, null, null, gap)
         val totalKm = totalMeters / 1000.0
-        val usable = rangeKm - RESERVE_KM
-        if (usable >= totalKm) {
+        if (rangeKm - RESERVE_KM >= totalKm) {
             return TripFuel(rangeKm, TripFuel.Status.ENOUGH, null, (rangeKm - totalKm).toInt(), gap)
         }
-        val reachable = stations.lastOrNull { it.alongMeters / 1000.0 <= usable }
+        val (stops, reaches) = chain(totalMeters, stations, rangeKm, maxOf(fullTankKm ?: rangeKm, rangeKm))
         val status = when {
             !hasStationData || stations.isEmpty() -> TripFuel.Status.NO_STATIONS
-            reachable != null -> TripFuel.Status.REFUEL
+            stops.isNotEmpty() -> TripFuel.Status.REFUEL
             else -> TripFuel.Status.OUT_OF_REACH
         }
-        return TripFuel(rangeKm, status, reachable ?: stations.firstOrNull(), null, gap)
+        return TripFuel(rangeKm, status, stops.firstOrNull() ?: stations.firstOrNull(), null, gap, stops, reaches)
+    }
+
+    /** Fill up as late as the reserve allows, each time: the fewest stops. */
+    internal fun chain(totalMeters: Double, stations: List<RouteStation>, rangeKm: Int, fullTankKm: Int):
+        Pair<List<RouteStation>, Boolean> {
+        val stops = ArrayList<RouteStation>()
+        var at = 0.0
+        var fuelKm = rangeKm
+        while (stops.size < MAX_STOPS) {
+            val usable = (fuelKm - RESERVE_KM) * 1000.0
+            if (totalMeters - at <= usable) return stops to true
+            val next = stations.lastOrNull { it.alongMeters > at + MIN_LEG_M && it.alongMeters - at <= usable }
+                ?: return stops to false
+            stops.add(next)
+            at = next.alongMeters
+            fuelKm = fullTankKm
+        }
+        return stops to false
     }
 
     private fun longestGap(totalMeters: Double, stations: List<RouteStation>): TripFuel.Gap? {

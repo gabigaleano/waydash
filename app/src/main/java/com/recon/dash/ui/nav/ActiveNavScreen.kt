@@ -43,6 +43,7 @@ fun ActiveNavScreen(
     val riderBearing by viewModel.riderBearing.collectAsStateWithLifecycle()
     val travelledGeometry by viewModel.travelledGeometry.collectAsStateWithLifecycle()
     val fuelCard by viewModel.fuelCard.collectAsStateWithLifecycle()
+    val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
     val aheadGeometry by viewModel.aheadGeometry.collectAsStateWithLifecycle()
 
     val alertBorderColor by animateColorAsState(
@@ -73,6 +74,7 @@ fun ActiveNavScreen(
             followRider = true,
             compassTop = 4.dp,   // beside the dash badge, above the turn card
             destination = viewModel.destination,
+            fuelStops = fuelPins,
             riderLocation = riderPosition,
             riderBearing = riderBearing,
         )
