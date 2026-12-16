@@ -72,19 +72,20 @@ class NavSessionManager @Inject constructor() {
     private val _progress = MutableStateFlow<NavProgress?>(null)
     val progress = _progress.asStateFlow()
 
-    /** Station the rider chose to refuel at. Every (re)route goes through it until it is passed. */
-    private val _fuelStop = MutableStateFlow<FuelStation?>(null)
-    val fuelStop = _fuelStop.asStateFlow()
+    /** Stations the rider chose to refuel at, in route order. Every (re)route goes through them; each
+     *  leaves the list once reached or passed. */
+    private val _fuelStops = MutableStateFlow<List<FuelStation>>(emptyList())
+    val fuelStops = _fuelStops.asStateFlow()
+
+    fun setFuelStops(stations: List<FuelStation>) {
+        if (_fuelStops.value == stations) return
+        _fuelStops.value = stations
+        NavLog.event("fuel_stops", stations.joinToString(" | ") { "${it.name} ${it.location.lat},${it.location.lng}" }.ifBlank { "none" })
+    }
 
     /** Short fuel advice for the dash map, null when there is none. */
     private val _fuelPill = MutableStateFlow<String?>(null)
     val fuelPill = _fuelPill.asStateFlow()
-
-    fun setFuelStop(station: FuelStation?) {
-        if (_fuelStop.value == station) return
-        _fuelStop.value = station
-        NavLog.event("fuel_stop", station?.let { "name=${it.name} at=${it.location.lat},${it.location.lng}" } ?: "none")
-    }
 
     fun setFuelPill(text: String?) { _fuelPill.value = text }
 
@@ -197,7 +198,7 @@ class NavSessionManager @Inject constructor() {
         _destinationName.value = ""
         _latestPosition.value = null
         _progress.value = null
-        _fuelStop.value = null
+        _fuelStops.value = emptyList()
         _fuelPill.value = null
         engine = null
         trafficFactor = 1.0

@@ -18,14 +18,14 @@ object OsrmClient {
     private const val BASE = "https://router.project-osrm.org/route/v1/driving"
     private const val UA = "ReconDash/1.0 (motorcycle-nav; single user)"
 
-    /** @param fromHeading rider's travel heading (degrees) at [from]; [via] a place to pass through;
+    /** @param fromHeading rider's travel heading (degrees) at [from]; [via] places to pass through, in order;
      *  see [Router.route]. */
-    suspend fun route(from: GeoPoint, to: GeoPoint, fromHeading: Float? = null, via: GeoPoint? = null): RouterResult = withContext(Dispatchers.IO) {
+    suspend fun route(from: GeoPoint, to: GeoPoint, fromHeading: Float? = null, via: List<GeoPoint> = emptyList()): RouterResult = withContext(Dispatchers.IO) {
         // OSRM `bearings`: one "{bearing},{range}" per coordinate; empty = unconstrained (destination).
-        val bearings = fromHeading?.let { "&bearings=${((it.toInt() % 360) + 360) % 360},45;${if (via != null) ";" else ""}" } ?: ""
-        // waypoints=0;2 keeps one leg, so the stop is passed without an "arrive" there.
-        val stop = via?.let { "${it.lng},${it.lat};" } ?: ""
-        val mode = if (via != null) "&waypoints=0;2" else "&alternatives=true"
+        val bearings = fromHeading?.let { "&bearings=${((it.toInt() % 360) + 360) % 360},45;${";".repeat(via.size)}" } ?: ""
+        // waypoints=0;last keeps one leg, so the stops are passed without an "arrive" there.
+        val stop = via.joinToString("") { "${it.lng},${it.lat};" }
+        val mode = if (via.isNotEmpty()) "&waypoints=0;${via.size + 1}" else "&alternatives=true"
         val url = "$BASE/${from.lng},${from.lat};$stop${to.lng},${to.lat}" +
                 "?overview=full&geometries=polyline&steps=true" + mode + bearings
         try {

@@ -57,6 +57,9 @@ private const val RIDER_LAYER = "rider-layer"
 private const val RIDER_ICON = "rider-arrow"
 private const val PICK_SOURCE = "pick-source"
 private const val PICK_LAYER = "pick-layer"
+private const val FUEL_SOURCE = "fuel-source"
+private const val FUEL_LAYER = "fuel-layer"
+private const val FUEL_ICON = "fuel-pump"
 
 /**
  * MapLibre map wrapper. The MapView + style are created ONCE and reused; the
@@ -76,6 +79,8 @@ fun MapViewComposable(
     aheadGeometry: List<GeoPoint> = emptyList(),
     followRider: Boolean = false,
     destination: GeoPoint? = null,
+    /** Fuel stops, drawn as pumps with the station's name. */
+    fuelStops: List<com.recon.dash.fuel.FuelStation> = emptyList(),
     riderLocation: GeoPoint? = null,
     riderBearing: Float = 0f,
     onMapReady: ((MapLibreMap) -> Unit)? = null,
@@ -103,6 +108,7 @@ fun MapViewComposable(
     val longPress = rememberUpdatedState(onLongPress)
     val cameraIdle = rememberUpdatedState(onCameraIdle)
     val picked = rememberUpdatedState(pickedPoint)
+    val fuel = rememberUpdatedState(fuelStops)
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
     // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
     // map actually reaches under it (a caller that already pads for the status bar would get
@@ -148,6 +154,7 @@ fun MapViewComposable(
                 applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
                     followRider, destination, riderLocation, riderBearing)
                 setPickedPin(style, picked.value)
+                setFuelPins(style, fuel.value)
                 map.addOnMapLongClickListener { ll ->
                     val cb = longPress.value ?: return@addOnMapLongClickListener false
                     cb(GeoPoint(ll.latitude, ll.longitude)); true
@@ -175,6 +182,11 @@ fun MapViewComposable(
             applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
                 followRider, destination, riderLocation, riderBearing)
         }
+    }
+
+    LaunchedEffect(fuelStops) {
+        val style = styleRef[0]
+        if (style != null && style.isFullyLoaded) setFuelPins(style, fuelStops)
     }
 
     LaunchedEffect(pickedPoint) {
@@ -324,19 +336,55 @@ private fun applyRoute(
 }
 
 /**
- * Base map style. With the all-India map installed this is the bundled dark VECTOR style reading
- * the local PMTiles directly (fully offline, crisp at every zoom, bundled glyphs — no network at
- * all). Without it, fall back to online OSM raster tiles so the map isn't blank before download.
+ * Base map style: the bundled dark vector style, drawn from two copies of the same layers.
+ *  - Online (OpenFreeMap, same OpenMapTiles schema) at the bottom: covers every country, so a trip
+ *    into Chile or Uruguay doesn't show an empty map past the border.
+ *  - The downloaded region's PMTiles on top, when installed: fully offline inside the region, and
+ *    its labels win placement over the online duplicates.
+ * Offline outside the region, the online tiles simply don't load.
  */
 private fun baseStyleJson(context: android.content.Context): String {
+    val template = runCatching {
+        context.assets.open("map/style_dark.json").bufferedReader().use { it.readText() }
+    }.getOrNull() ?: return OSM_RASTER_STYLE
     val pmtiles = java.io.File(java.io.File(context.filesDir, "pmtiles"), "region.pmtiles")
-    if (pmtiles.exists() && pmtiles.length() > 0) {
-        val template = runCatching {
-            context.assets.open("map/style_dark.json").bufferedReader().use { it.readText() }
-        }.getOrNull()
-        if (template != null) return template.replace("__PMTILES_URL__", "file://${pmtiles.absolutePath}")
+    val hasLocal = pmtiles.exists() && pmtiles.length() > 0
+    return runCatching {
+        withOnlineLayers(template.replace("__PMTILES_URL__", "file://${pmtiles.absolutePath}"), keepLocal = hasLocal)
+    }.getOrElse { OSM_RASTER_STYLE }
+}
+
+private const val ONLINE_SOURCE = "omt-online"
+private const val ONLINE_TILEJSON = "https://tiles.openfreemap.org/planet"
+
+/**
+ * Adds an online copy of every layer of [styleJson] (source `omt`) right above the background.
+ * With [keepLocal] false the local source and its layers are dropped (no region installed).
+ */
+internal fun withOnlineLayers(styleJson: String, keepLocal: Boolean): String {
+    val style = org.json.JSONObject(styleJson)
+    val sources = style.getJSONObject("sources")
+    sources.put(ONLINE_SOURCE, org.json.JSONObject()
+        .put("type", "vector")
+        .put("url", ONLINE_TILEJSON)
+        .put("attribution", "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"))
+    if (!keepLocal) sources.remove("omt")
+    val layers = style.getJSONArray("layers")
+    val background = ArrayList<org.json.JSONObject>()
+    val online = ArrayList<org.json.JSONObject>()
+    val local = ArrayList<org.json.JSONObject>()
+    for (i in 0 until layers.length()) {
+        val l = layers.getJSONObject(i)
+        if (l.optString("source") != "omt") { background.add(l); continue }
+        online.add(org.json.JSONObject(l.toString()).put("id", "online-" + l.getString("id")).put("source", ONLINE_SOURCE))
+        if (keepLocal) local.add(l)
     }
-    return """
+    style.put("layers", org.json.JSONArray(background + online + local))
+    return style.toString()
+}
+
+/** Last resort if the bundled style can't be read. */
+private val OSM_RASTER_STYLE = """
     {
       "version": 8,
       "sources": {
@@ -349,7 +397,64 @@ private fun baseStyleJson(context: android.content.Context): String {
       },
       "layers": [ { "id": "osm", "type": "raster", "source": "osm" } ]
     }
-    """.trimIndent()
+""".trimIndent()
+
+/**
+ * Pump icons with the station's name under them, above the route and below the rider. The name is
+ * drawn into each icon: a runtime text layer crashed the map's texture renderer when the screen closed.
+ */
+private fun setFuelPins(style: Style, stops: List<com.recon.dash.fuel.FuelStation>) {
+    val features = stops.mapIndexed { i, s ->
+        val icon = "$FUEL_ICON-$i-${s.name.hashCode()}"
+        if (style.getImage(icon) == null) style.addImage(icon, buildFuelBitmap(s.name.ifBlank { "Fuel" }))
+        Feature.fromGeometry(Point.fromLngLat(s.location.lng, s.location.lat)).also { it.addStringProperty("icon", icon) }
+    }
+    val geo = FeatureCollection.fromFeatures(features)
+    val existing = style.getSourceAs<GeoJsonSource>(FUEL_SOURCE)
+    if (existing != null) { existing.setGeoJson(geo); return }
+    if (stops.isEmpty()) return
+    style.addSource(GeoJsonSource(FUEL_SOURCE, geo))
+    val layer = SymbolLayer(FUEL_LAYER, FUEL_SOURCE).withProperties(
+        PropertyFactory.iconImage(org.maplibre.android.style.expressions.Expression.get("icon")),
+        PropertyFactory.iconAnchor(Property.ICON_ANCHOR_TOP),
+        PropertyFactory.iconOffset(arrayOf(0f, -PUMP_PX / 2f)),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    )
+    if (style.getLayer(RIDER_LAYER) != null) style.addLayerBelow(layer, RIDER_LAYER) else style.addLayer(layer)
+}
+
+private const val PUMP_PX = 56
+
+/** Gold disc with a dark petrol pump, and the station's name under it with a dark halo. */
+private fun buildFuelBitmap(name: String): Bitmap {
+    val s = PUMP_PX
+    val label = if (name.length > 22) name.take(21) + "…" else name
+    val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(0xF5, 0xC5, 0x42); textSize = 30f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
+    val halo = Paint(text).apply { color = Color.rgb(0x16, 0x18, 0x1C); style = Paint.Style.STROKE; strokeWidth = 7f }
+    val w = maxOf(s, text.measureText(label).toInt() + 12)
+    val h = s + 40
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val cx = w / 2f
+    val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0xF5, 0xC5, 0x42) }
+    val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x16, 0x18, 0x1C) }
+    c.drawCircle(cx, s / 2f, s / 2f, dark)
+    c.drawCircle(cx, s / 2f, s / 2f - 3f, gold)
+    // Pump body, its window, and the hose.
+    val x = cx - s / 2f
+    c.drawRoundRect(x + 17f, 15f, x + 33f, 42f, 3f, 3f, dark)
+    c.drawRect(x + 20f, 18f, x + 30f, 25f, gold)
+    val hose = Paint(dark).apply { style = Paint.Style.STROKE; strokeWidth = 3f; strokeCap = Paint.Cap.ROUND }
+    c.drawLine(x + 33f, 20f, x + 39f, 25f, hose)
+    c.drawLine(x + 39f, 25f, x + 39f, 36f, hose)
+    c.drawLine(x + 39f, 36f, x + 36f, 38f, hose)
+    c.drawText(label, cx, s + 30f, halo)
+    c.drawText(label, cx, s + 30f, text)
+    return bmp
 }
 
 /** Show/move/hide the map-pick pin (same red pin as the destination, separate source). */

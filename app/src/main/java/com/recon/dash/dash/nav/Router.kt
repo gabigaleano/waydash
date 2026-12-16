@@ -18,6 +18,29 @@ sealed class RouterError {
     data class GraphNotLoaded(val message: String) : RouterError()
     data class NoRouteFound(val from: GeoPoint, val to: GeoPoint) : RouterError()
     data class RoutingFailed(val cause: Throwable) : RouterError()
+    /**
+     * The offline graph routed, but the route starts or ends far from the requested points: the
+     * origin or destination is outside the downloaded region (e.g. a trip into Chile), and Valhalla
+     * snapped it to the nearest road it knows, at the border. Callers try online routing first and
+     * use [offline] only when online routing isn't possible either AND [startsAtRider] (riding
+     * towards the border; a route that starts tens of km from the rider is useless).
+     */
+    data class OffGraph(
+        val offline: RouterResult.Success,
+        val startGapMeters: Double,
+        val endGapMeters: Double,
+    ) : RouterError() {
+        val startsAtRider: Boolean get() = startGapMeters <= OFF_GRAPH_GAP_M
+    }
+}
+
+/** How far a route's ends may land from the requested points before we treat it as [RouterError.OffGraph]. */
+internal const val OFF_GRAPH_GAP_M = 2_000.0
+
+/** Distance from the route's start to [from] and from its end to [to], in metres. */
+internal fun endpointGapsMeters(route: Route, from: GeoPoint, to: GeoPoint): Pair<Double, Double> {
+    val first = route.geometry.firstOrNull() ?: return Double.MAX_VALUE to Double.MAX_VALUE
+    return GeoPoint.distMeters(first, from) to GeoPoint.distMeters(route.geometry.last(), to)
 }
 
 sealed class RouterResult {
@@ -80,7 +103,7 @@ class Router(private val context: Context) {
 
         /** Pure request builder (JVM-testable). */
         internal fun buildRequest(
-            from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: GeoPoint? = null,
+            from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: List<GeoPoint> = emptyList(),
         ): String {
             val root = JSONObject()
             val locations = org.json.JSONArray()
@@ -92,7 +115,7 @@ class Router(private val context: Context) {
             }
             locations.put(origin)
             // "via": passes there, may turn around, but no separate leg, so no "arrived" halfway.
-            via?.let { locations.put(JSONObject().put("lat", it.lat).put("lon", it.lng).put("type", "via")) }
+            via.forEach { locations.put(JSONObject().put("lat", it.lat).put("lon", it.lng).put("type", "via")) }
             locations.put(JSONObject().put("lat", to.lat).put("lon", to.lng))
             root.put("locations", locations)
             root.put("costing", "motorcycle")
@@ -110,7 +133,7 @@ class Router(private val context: Context) {
             root.put("costing_options", costingOptions)
 
             root.put("units", "kilometers")
-            if (options.alternativeRoutes && via == null) root.put("alternates", 2)
+            if (options.alternativeRoutes && via.isEmpty()) root.put("alternates", 2)
             return root.toString()
         }
     }
@@ -168,14 +191,14 @@ class Router(private val context: Context) {
      *                    unknown. Pass it on reroutes: without it Valhalla may snap the origin to
      *                    the opposite direction of the road and start the new route with a U-turn,
      *                    which the rider rides away from → off-route again → reroute loop.
-     * @param via a place to pass through on the way (fuel stop).
+     * @param via places to pass through on the way, in order (fuel stops).
      */
     suspend fun route(
         from: GeoPoint,
         to: GeoPoint,
         options: RouteOptions = RouteOptions(),
         fromHeading: Float? = null,
-        via: GeoPoint? = null,
+        via: List<GeoPoint> = emptyList(),
     ): RouterResult = withContext(Dispatchers.IO) {
         val eng = engine
         val cfg = configPath
@@ -206,10 +229,16 @@ class Router(private val context: Context) {
                 DebugLog.w(TAG) { "No route in response: ${rawResponse.take(200)}" }
                 return@withContext RouterResult.Failure(RouterError.NoRouteFound(from, to))
             }
-            RouterResult.Success(
+            val success = RouterResult.Success(
                 route = routes.first(),
                 alternatives = routes.drop(1),
             )
+            val (startGap, endGap) = endpointGapsMeters(success.route, from, to)
+            if (startGap > OFF_GRAPH_GAP_M || endGap > OFF_GRAPH_GAP_M) {
+                DebugLog.w(TAG) { "Route ends ${startGap.toInt()} m / ${endGap.toInt()} m from origin / destination — outside the offline region" }
+                return@withContext RouterResult.Failure(RouterError.OffGraph(success, startGap, endGap))
+            }
+            success
         } catch (e: Exception) {
             DebugLog.e(TAG, { "Routing exception: ${e.message}" }, e)
             RouterResult.Failure(RouterError.RoutingFailed(e))

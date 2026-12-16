@@ -63,6 +63,7 @@ fun RoutePreviewScreen(
                 zoom = 12.0,
                 routeGeometry = geometry,
                 destination = com.recon.dash.dash.nav.GeoPoint(viewModel.destLat, viewModel.destLng),
+                fuelStops = (state as? RoutePreviewState.Ready)?.fuel?.stops.orEmpty().map { it.station },
                 underStatusBar = false, // the Column above already pads for the status bar
             )
         }
@@ -220,7 +221,7 @@ private fun ReadyContent(
                     color = OnSurface.copy(alpha = 0.7f),
                     fontSize = 14.sp,
                 )
-                state.fuel?.let { FuelLine(it, state.fuelStopAdded, onToggleFuelStop) }
+                state.fuel?.let { FuelLine(it, state.fuelStopAdded, state.fuelSearching, onToggleFuelStop) }
             }
         }
 
@@ -306,16 +307,24 @@ private fun ReadyContent(
 
 /** One line under the route's figures, only when the rider has to do something about fuel. */
 @Composable
-private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, onToggleStop: () -> Unit) {
+private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, searching: Boolean, onToggleStop: () -> Unit) {
     val at = fuel.refuelAt
     val name = at?.station?.name?.ifBlank { "Fuel station" }
     val km = at?.let { (it.alongMeters / 1000).toInt() }
-    val text = when (fuel.status) {
-        TripFuel.Status.REFUEL -> "Refuel by km $km, $name"
+    val stops = fuel.stops.size
+    val text = when {
+        searching && fuel.status != TripFuel.Status.ENOUGH -> "Looking for fuel stations…"
+        else -> when (fuel.status) {
+        TripFuel.Status.REFUEL -> when {
+            !fuel.reachesDestination -> "Not enough stations for the whole trip"
+            stops > 1 -> "$stops fuel stops: km " + fuel.stops.joinToString(", ") { "${(it.alongMeters / 1000).toInt()}" }
+            else -> "Refuel by km $km, $name"
+        }
         TripFuel.Status.OUT_OF_REACH -> "Refuel before leaving"
         TripFuel.Status.NO_STATIONS -> "Not enough fuel, no stations"
         TripFuel.Status.ENOUGH -> null
         TripFuel.Status.RANGE_UNKNOWN -> fuel.gap?.let { "No stations for ${it.lengthKm} km from km ${it.fromKm}" }
+        }
     } ?: return
 
     Row(
@@ -332,9 +341,9 @@ private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, onToggleStop: () -> Uni
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (fuel.status == TripFuel.Status.REFUEL) {
+        if (fuel.status == TripFuel.Status.REFUEL && !searching) {
             Text(
-                text = if (stopAdded) "Added" else "Add stop",
+                text = if (stopAdded) "Added" else if (stops > 1) "Add stops" else "Add stop",
                 color = GoldAccent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -63,7 +63,8 @@ object PhotonClient {
 
     /**
      * Online-only search: Google Places when a key is configured, else Photon. Results farther than
-     * [LOCAL_RADIUS_KM] from the bias point are dropped (Photon happily returns Nevada for "unicenter").
+     * [LOCAL_RADIUS_KM] from the bias point are dropped (Photon happily returns Nevada for "unicenter"),
+     * unless nothing is that close.
      * The search screen calls this AFTER showing offline results, and merges.
      */
     suspend fun searchOnline(
@@ -87,8 +88,13 @@ object PhotonClient {
 
         val online = searchPhoton(trimmed, biasLat, biasLng)
         if (online is SearchOutcome.Success && biasLat != null && biasLng != null) {
-            SearchOutcome.Success(online.results.filter {
+            // Nearby hits only — unless there are none: then the rider is looking for somewhere
+            // far away (another province, Santiago de Chile), so keep everything, nearest first.
+            val near = online.results.filter {
                 haversineKm(biasLat, biasLng, it.location.lat, it.location.lng) <= LOCAL_RADIUS_KM
+            }
+            SearchOutcome.Success(near.ifEmpty {
+                online.results.sortedBy { haversineKm(biasLat, biasLng, it.location.lat, it.location.lng) }
             })
         } else online
     }
