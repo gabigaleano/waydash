@@ -10,8 +10,6 @@ import com.recon.dash.dash.nav.VoiceMode
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
-import com.recon.dash.ui.theme.ThemeMode
-import com.recon.dash.ui.theme.ThemeState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,8 +42,6 @@ class SettingsViewModel @Inject constructor(
     private val _visibleSlots = MutableStateFlow(config.visibleCustomSlots)
     val visibleSlots = _visibleSlots.asStateFlow()
 
-    private val _themeMode = MutableStateFlow(config.themeMode)
-    val themeMode = _themeMode.asStateFlow()
 
     private val _speedAlert = MutableStateFlow(config.speedAlertKmh)
     val speedAlert = _speedAlert.asStateFlow()
@@ -104,14 +100,6 @@ class SettingsViewModel @Inject constructor(
         _musicApp.value = next
     }
 
-    fun cycleTheme() {
-        val modes = ThemeMode.entries
-        val current = ThemeMode.valueOf(_themeMode.value)
-        val next = modes[(current.ordinal + 1) % modes.size]
-        config.themeMode = next.name
-        _themeMode.value = next.name
-        ThemeState.mode = next
-    }
 
     fun cycleSpeedAlert() {
         val current = _speedAlert.value

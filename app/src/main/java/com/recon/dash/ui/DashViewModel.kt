@@ -17,7 +17,6 @@ import com.recon.dash.data.DashWallpaperFit
 import com.recon.dash.data.DashWallpaperKind
 import com.recon.dash.data.WallpaperRepository
 import com.recon.dash.media.MediaSessionListener
-import com.recon.dash.ui.theme.ThemeState
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -435,7 +434,6 @@ class DashViewModel @Inject constructor(
     fun disconnect() {
         appendLog("Disconnecting")
         wasEverStreaming = false
-        ThemeState.forceRiding = false
         silenceJob?.cancel(); silenceJob = null
         navObserveJob?.cancel(); navObserveJob = null
         dashModeJob?.cancel(); dashModeJob = null
@@ -498,7 +496,6 @@ class DashViewModel @Inject constructor(
                         linkLost = false
                         retry.reset()
                         watchForSilence(sess)
-                        ThemeState.forceRiding = true
                         DashKeepAliveService.start(context)
                     }
                     DashState.ERROR -> {

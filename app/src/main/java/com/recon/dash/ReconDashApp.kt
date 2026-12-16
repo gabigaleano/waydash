@@ -4,8 +4,6 @@ import android.app.Application
 import com.recon.dash.dash.DashConfig
 import com.recon.dash.dash.nav.GoogleRoutesClient
 import com.recon.dash.search.PhotonClient
-import com.recon.dash.ui.theme.ThemeMode
-import com.recon.dash.ui.theme.ThemeState
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.HiltAndroidApp
 
@@ -21,8 +19,6 @@ class ReconDashApp : Application() {
         com.recon.dash.fuel.FuelRange.init(this)
         rideTracker.start()
         val config = DashConfig.get(this)
-        ThemeState.mode = runCatching { ThemeMode.valueOf(config.themeMode) }
-            .getOrDefault(ThemeMode.AUTO)
 
         val placesKey = config.googlePlacesApiKey.ifBlank { BuildConfig.GOOGLE_PLACES_KEY }
         PhotonClient.googleApiKey = placesKey

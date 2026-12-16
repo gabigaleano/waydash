@@ -49,7 +49,6 @@ fun SettingsScreen(
     val pendingPairing by dashViewModel.pendingPairingSsid.collectAsStateWithLifecycle()
     val voiceMode by viewModel.voiceMode.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
     val projectWhenIdle by viewModel.projectWhenIdle.collectAsStateWithLifecycle()
@@ -238,15 +237,6 @@ fun SettingsScreen(
         SectionHeader("Display")
         Spacer(Modifier.height(8.dp))
         SettingsCard {
-            SettingsRow(
-                title = "Theme",
-                subtitle = when (themeMode) {
-                    "LIGHT" -> "Light"
-                    "DARK" -> "Dark"
-                    else -> "Auto (system)"
-                },
-                onClick = { viewModel.cycleTheme() },
-            )
             SettingsRow(
                 title = "Dash wallpaper",
                 subtitle = "Shown when not navigating",

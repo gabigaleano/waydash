@@ -48,9 +48,6 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getStringSet(KEY_VISIBLE_SLOTS, null) ?: emptySet()
         set(v) = prefs.edit().putStringSet(KEY_VISIBLE_SLOTS, v).apply()
 
-    var themeMode: String
-        get() = prefs.getString(KEY_THEME, "AUTO") ?: "AUTO"
-        set(v) = prefs.edit().putString(KEY_THEME, v).apply()
 
     var speedAlertKmh: Int
         get() = prefs.getString(KEY_SPEED_ALERT, "0")?.toIntOrNull() ?: 0
@@ -160,7 +157,6 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_PASSWORD = "password"
         private const val KEY_MUSIC_APP = "music_app"
         private const val KEY_VISIBLE_SLOTS = "visible_custom_slots"
-        private const val KEY_THEME = "theme_mode"
         private const val KEY_SPEED_ALERT = "speed_alert_kmh"
         private const val KEY_GOOGLE_PLACES = "google_places_key"
         private const val KEY_PROJECT_IDLE = "project_when_idle"
