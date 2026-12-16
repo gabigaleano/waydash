@@ -1,5 +1,8 @@
 package com.recon.dash.ui.history
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
+
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -66,7 +69,7 @@ fun RideHistoryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Ride History",
+                text = stringResource(R.string.history_title),
                 color = OnSurface,
                 fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
@@ -77,7 +80,7 @@ fun RideHistoryScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(R.string.history_close),
                     tint = OnSurfaceDim,
                     modifier = Modifier.size(22.dp),
                 )
@@ -94,11 +97,11 @@ fun RideHistoryScreen(
                 .padding(Space.l),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            StatBlock(value = "${rides.size}", label = "Rides")
-            StatBlock(value = "%.0f km".format(totalKm), label = "Total")
+            StatBlock(value = "${rides.size}", label = stringResource(R.string.history_rides))
+            StatBlock(value = "%.0f km".format(totalKm), label = stringResource(R.string.history_total))
             val measured = rides.kmPerLitre()
             (measured ?: bike?.model?.ratedKmPerLitre)?.let {
-                StatBlock(value = "%.0f km/l".format(it), label = if (measured != null) "Average" else "Rated")
+                StatBlock(value = "%.0f km/l".format(it), label = stringResource(if (measured != null) R.string.history_average else R.string.history_rated))
             }
         }
 
@@ -110,7 +113,7 @@ fun RideHistoryScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "No rides recorded yet",
+                    text = stringResource(R.string.history_empty),
                     color = OnSurface.copy(alpha = 0.3f),
                     fontSize = TextSize.body,
                 )
@@ -164,8 +167,8 @@ private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
         Spacer(Modifier.height(Space.m))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
             MiniStat("%.1f km".format(ride.distanceMeters / 1000.0))
-            MiniStat("%.0f km/h avg".format(ride.avgSpeedKmh))
-            MiniStat("%.0f km/h max".format(ride.maxSpeedKmh))
+            MiniStat(stringResource(R.string.history_km_avg, "%.0f".format(ride.avgSpeedKmh)))
+            MiniStat(stringResource(R.string.history_km_max, "%.0f".format(ride.maxSpeedKmh)))
             ride.fuelLitres?.let { MiniStat(formatLitres(it)) }
         }
     }
@@ -189,7 +192,7 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             Column {
                 Text(
-                    text = from ?: "Start unknown",
+                    text = from ?: stringResource(R.string.history_start_unknown),
                     color = OnSurface.copy(alpha = if (from != null) 0.75f else 0.35f),
                     fontSize = fontSize.sp,
                     lineHeight = (fontSize + 4).sp,
@@ -200,7 +203,7 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
             }
             Column {
                 Text(
-                    text = to ?: "Free ride (no destination)",
+                    text = to ?: stringResource(R.string.history_free_ride),
                     color = OnSurface,
                     fontSize = fontSize.sp,
                     lineHeight = (fontSize + 4).sp,
@@ -210,7 +213,7 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
                 )
                 toDetail?.let { Text(it, color = OnSurface.copy(alpha = 0.4f), fontSize = (fontSize - 3).sp) }
                 missedDestination?.let {
-                    Text("Headed to $it", color = OnSurface.copy(alpha = 0.55f), fontSize = (fontSize - 2).sp)
+                    Text(stringResource(R.string.history_headed_to, it), color = OnSurface.copy(alpha = 0.55f), fontSize = (fontSize - 2).sp)
                 }
             }
         }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_where_to">Where to?</string>
+    <string name="map_go">Go</string>
+    <string name="map_long_press_hint">Long-press the map to drop a pin</string>
+    <string name="map_move_to_set">Move the map to set %1$s</string>
+    <string name="map_move_to_place_pin">Move the map to place the pin</string>
+    <string name="map_my_location">My location</string>
+    <string name="map_looking_up">Looking up…</string>
+    <string name="map_clear_pin">Clear pin</string>
+    <string name="map_fuel_fallback">Fuel</string>
+</resources>

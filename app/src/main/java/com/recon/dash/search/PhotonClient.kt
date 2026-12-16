@@ -110,7 +110,7 @@ object PhotonClient {
     }
 
     fun droppedPin(lat: Double, lng: Double) = SearchResult(
-        name = "Dropped pin",
+        name = if (java.util.Locale.getDefault().language == "es") "Punto marcado" else "Dropped pin",
         address = String.format(java.util.Locale.US, "%.5f, %.5f", lat, lng),
         location = GeoPoint(lat, lng),
         type = "pin",

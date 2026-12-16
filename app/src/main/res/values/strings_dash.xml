@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dash_state_not_connected">Not connected</string>
+    <string name="dash_state_connecting">Connecting…</string>
+    <string name="dash_state_connected">Connected</string>
+    <string name="dash_state_error">Couldn\'t connect</string>
+    <string name="dash_found_title">Dash found</string>
+    <string name="dash_found_body">Is \"%1$s\" your bike? Pair to connect to it from now on.</string>
+    <string name="dash_pair">Pair</string>
+    <string name="dash_cancel">Cancel</string>
+</resources>

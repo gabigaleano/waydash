@@ -1,5 +1,8 @@
 package com.recon.dash.ui.history
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,7 +45,7 @@ fun RideDetailScreen(
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Back",
+                text = stringResource(R.string.history_back),
                 color = GoldAccent,
                 fontSize = TextSize.body,
                 modifier = Modifier
@@ -50,7 +53,7 @@ fun RideDetailScreen(
                     .padding(end = Space.l, top = Space.s, bottom = Space.s),
             )
             Text(
-                text = "Ride Detail",
+                text = stringResource(R.string.history_detail_title),
                 color = OnSurface,
                 fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
@@ -61,7 +64,7 @@ fun RideDetailScreen(
         if (r == null) {
             Spacer(Modifier.height(Space.huge))
             Text(
-                text = "Loading...",
+                text = stringResource(R.string.history_loading),
                 color = OnSurfaceDim,
                 fontSize = TextSize.body,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -100,17 +103,17 @@ fun RideDetailScreen(
             StatBlock(
                 value = "%.1f".format(r.distanceMeters / 1000.0),
                 unit = "km",
-                label = "Distance",
+                label = stringResource(R.string.history_distance),
             )
             StatBlock(
                 value = formatDuration(r.durationSeconds),
                 unit = "",
-                label = "Duration",
+                label = stringResource(R.string.history_duration),
             )
             StatBlock(
                 value = "%.0f".format(r.avgSpeedKmh),
                 unit = "km/h",
-                label = "Avg Speed",
+                label = stringResource(R.string.history_avg_speed),
             )
         }
 
@@ -127,17 +130,17 @@ fun RideDetailScreen(
             StatBlock(
                 value = "%.0f".format(r.maxSpeedKmh),
                 unit = "km/h",
-                label = "Max Speed",
+                label = stringResource(R.string.history_max_speed),
             )
             StatBlock(
                 value = formatTime(r.startTime),
                 unit = "",
-                label = "Started",
+                label = stringResource(R.string.history_started),
             )
             StatBlock(
                 value = if (r.endTime > 0) formatTime(r.endTime) else "--",
                 unit = "",
-                label = "Ended",
+                label = stringResource(R.string.history_ended),
             )
         }
 
@@ -152,13 +155,13 @@ fun RideDetailScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 val kml = listOf(r).kmPerLitre()
-                StatBlock(value = formatLitres(litres), unit = "", label = "Fuel")
+                StatBlock(value = formatLitres(litres), unit = "", label = stringResource(R.string.history_fuel))
                 StatBlock(
                     value = kml?.let { "%.0f".format(it) } ?: "--",
                     unit = if (kml != null) "km/l" else "",
-                    label = "Consumption",
+                    label = stringResource(R.string.history_consumption),
                 )
-                StatBlock(value = r.fuelCost?.let { "$%.0f".format(it) } ?: "--", unit = "", label = "Fuel cost")
+                StatBlock(value = r.fuelCost?.let { "$%.0f".format(it) } ?: "--", unit = "", label = stringResource(R.string.history_fuel_cost))
             }
         }
 
@@ -178,7 +181,7 @@ fun RideDetailScreen(
                 ),
             ) {
                 Text(
-                    text = "Navigate Again",
+                    text = stringResource(R.string.history_navigate_again),
                     fontSize = TextSize.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -190,7 +193,7 @@ fun RideDetailScreen(
             onClick = { viewModel.delete(); onBack() },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
-            Text("Delete Ride", color = Error, fontSize = TextSize.small)
+            Text(stringResource(R.string.history_delete), color = Error, fontSize = TextSize.small)
         }
 
         Spacer(Modifier.height(Space.xl))

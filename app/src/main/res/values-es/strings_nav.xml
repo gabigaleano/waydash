@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_battery_saver_warning">El ahorro de batería está ACTIVADO: desactívelo para tener GPS confiable con la pantalla bloqueada.</string>
+    <string name="nav_wifi_off_warning">El Wi-Fi está APAGADO: toque para encenderlo y conectar con el tablero.</string>
+    <string name="nav_slow_down">REDUZCA LA VELOCIDAD</string>
+    <string name="nav_ended">Navegación finalizada</string>
+    <string name="nav_stat_distance">Distancia</string>
+    <string name="nav_stat_time">Tiempo</string>
+    <string name="nav_stat_avg_speed">Vel. media</string>
+    <string name="nav_stat_fuel">Nafta</string>
+    <string name="nav_rerouting">Recalculando…</string>
+    <string name="nav_rerouting_detail">Buscando una nueva ruta desde aquí</string>
+    <string name="nav_on_street">En %1$s</string>
+    <string name="nav_end">Finalizar navegación</string>
+    <string name="nav_fuel_add_stop">Agregar parada</string>
+    <string name="nav_speed_estimated">est.</string>
+    <string name="nav_dash_connected">Tablero conectado</string>
+    <string name="nav_close_re_app">Cierre la app de Royal Enfield</string>
+    <string name="nav_dash_not_connected">Tablero desconectado</string>
+    <string name="nav_fuel_station">Estación de servicio</string>
+    <string name="nav_route_unavailable">Ruta no disponible</string>
+    <string name="nav_fuel_stops_failed">No se pudieron agregar las paradas de nafta</string>
+    <string name="nav_fuel_card_stop">Parada de nafta en %1$s, %2$s</string>
+    <string name="nav_fuel_pill_stop">Parada nafta %1$s</string>
+    <string name="nav_fuel_card_refuel">Cargue nafta en %1$s, %2$s</string>
+    <string name="nav_fuel_pill_refuel">Nafta en %1$s</string>
+    <string name="nav_fuel_card_low">Poca nafta, estación en %1$s</string>
+    <string name="nav_fuel_pill_low">Poca nafta, estación %1$s</string>
+    <string name="nav_fuel_card_none">Nafta insuficiente, sin estaciones adelante</string>
+    <string name="nav_fuel_pill_none">Sin nafta adelante</string>
+    <string name="nav_fuel_adding_stop">Agregando parada de nafta…</string>
+    <string name="nav_say_fuel_stop">Parada de nafta en %1$s</string>
+    <string name="nav_say_fuel_station">Estación de servicio en %1$s. %2$s</string>
+    <string name="nav_say_next_one">La siguiente está a %1$s</string>
+    <string name="nav_say_no_more">No hay más en esta ruta</string>
+    <string name="nav_say_low_fuel">Queda poca nafta. Próxima estación en %1$s</string>
+    <string name="nav_say_no_fuel">Nafta insuficiente y no hay estaciones conocidas adelante en esta ruta</string>
+    <plurals name="nav_spoken_km">
+        <item quantity="one">%d kilómetro</item>
+        <item quantity="other">%d kilómetros</item>
+    </plurals>
+</resources>

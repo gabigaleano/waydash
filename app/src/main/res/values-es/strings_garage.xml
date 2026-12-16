@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="garage_title">Garaje</string>
+    <string name="garage_close">Cerrar</string>
+    <string name="garage_service_tracker">Mantenimiento</string>
+    <string name="garage_loading_services">Cargando mantenimientos...</string>
+    <string name="garage_odometer">Odómetro</string>
+    <string name="garage_fuel">Nafta</string>
+    <string name="garage_avg_mileage">Consumo prom.</string>
+    <string name="garage_last_30_days">Últimos 30 días</string>
+    <string name="garage_log_fuel">Cargar nafta</string>
+    <string name="garage_find_fuel">Buscar nafta</string>
+    <string name="garage_nearby_stations">Estaciones cercanas</string>
+    <string name="garage_dismiss">Descartar</string>
+    <string name="garage_km_remaining">Faltan %1$d km</string>
+    <string name="garage_overdue_by">Vencido hace %1$d km</string>
+    <string name="garage_mark_done">Hecho</string>
+    <string name="garage_mark_item_done">Marcar como hecho: %1$s</string>
+    <string name="garage_cost_optional">Costo ($, opcional)</string>
+    <string name="garage_cost">Costo ($)</string>
+    <string name="garage_cost_example_service">ej. 1500</string>
+    <string name="garage_cost_example_fuel">ej. 1250</string>
+    <string name="garage_skip_cost">Sin costo</string>
+    <string name="garage_save">Guardar</string>
+    <string name="garage_log_fuel_title">Cargar nafta</string>
+    <string name="garage_litres">Litros</string>
+    <string name="garage_litres_example">ej. 12,5</string>
+    <string name="garage_odometer_km">Odómetro (km)</string>
+    <string name="garage_odometer_example">ej. 5420</string>
+    <string name="garage_error_no_stations">No hay estaciones de servicio cerca</string>
+    <string name="garage_error_search_failed">Falló la búsqueda. Revise su conexión a internet.</string>
+    <string name="garage_item_engine_oil">Aceite de motor</string>
+    <string name="garage_item_oil_filter">Filtro de aceite</string>
+    <string name="garage_item_air_filter">Filtro de aire</string>
+    <string name="garage_item_chain_lube">Lubricar cadena</string>
+    <string name="garage_item_brake_pads">Revisar pastillas de freno</string>
+    <string name="garage_item_tyre">Revisar neumáticos</string>
+</resources>

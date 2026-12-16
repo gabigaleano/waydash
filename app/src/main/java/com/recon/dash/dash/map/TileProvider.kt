@@ -33,6 +33,11 @@ import java.util.zip.GZIPInputStream
  * (cellular when bound to the dash WiFi), rate-limited to avoid hot loops.
  */
 class TileProvider(context: Context, private val scope: CoroutineScope) {
+    private val appContext = context.applicationContext
+
+    /** Text for the dash map, in the app's language. */
+    fun text(id: Int): String = appContext.getString(id)
+
     companion object {
         private const val TAG = "TileProvider"
         // OSM raster tile server — Play Store compliant, attribution required.

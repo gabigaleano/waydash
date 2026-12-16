@@ -1,5 +1,11 @@
 package com.recon.dash.ui.route
 
+import com.recon.dash.R
+
+import androidx.compose.ui.res.pluralStringResource
+
+import androidx.compose.ui.res.stringResource
+
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -115,7 +121,7 @@ fun RoutePreviewScreen(
                     contentColor = DarkBackground,
                 ),
             ) {
-                Text("Start Navigation", fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.route_start_navigation), fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -142,7 +148,7 @@ private fun LoadingCard() {
                 )
                 Spacer(Modifier.height(Space.m))
                 Text(
-                    text = "Calculating route",
+                    text = stringResource(R.string.route_calculating),
                     color = OnSurface.copy(alpha = 0.6f),
                     fontSize = TextSize.body,
                 )
@@ -185,16 +191,16 @@ private fun ReadyContent(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Download ${state.downloadableRegionName}",
+                            text = stringResource(R.string.route_download_named, state.downloadableRegionName),
                             color = GoldAccent,
                             fontSize = TextSize.small,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = if (state.isOnlineRoute)
-                                "This route was calculated online. Download for offline navigation."
+                                stringResource(R.string.route_calculated_online)
                             else
-                                "You don't have this region offline yet. Download for offline navigation.",
+                                stringResource(R.string.route_not_offline_yet),
                             color = OnSurface.copy(alpha = 0.5f),
                             fontSize = TextSize.micro,
                         )
@@ -221,7 +227,7 @@ private fun ReadyContent(
                 )
                 Spacer(Modifier.height(Space.tiny))
                 Text(
-                    text = "${state.etaText} · ${state.distanceText} · ${state.turnCount} turns",
+                    text = pluralStringResource(R.plurals.route_summary, state.turnCount, state.etaText, state.distanceText, state.turnCount),
                     color = OnSurface.copy(alpha = 0.7f),
                     fontSize = TextSize.body,
                 )
@@ -257,14 +263,14 @@ private fun ReadyContent(
         ) {
             com.recon.dash.dash.nav.RideMode.entries.forEach { m ->
                 ToggleChip(
-                    label = m.label,
+                    label = m.displayName(),
                     selected = state.mode == m,
                     onClick = { onSetMode(m) },
                 )
             }
             // Independent of the mode: applies on top of any.
             ToggleChip(
-                label = "Avoid tolls",
+                label = stringResource(R.string.route_avoid_tolls),
                 selected = state.avoidTolls,
                 onClick = onToggleAvoidTolls,
             )
@@ -273,7 +279,7 @@ private fun ReadyContent(
         if (state.maneuvers.isNotEmpty()) {
             Spacer(Modifier.height(Space.l))
             Text(
-                text = "Directions",
+                text = stringResource(R.string.route_directions),
                 color = OnSurface.copy(alpha = 0.5f),
                 fontSize = TextSize.small,
                 fontWeight = FontWeight.Medium,
@@ -297,7 +303,7 @@ private fun ReadyContent(
                 }
                 if (state.maneuvers.size > 10) {
                     Text(
-                        text = "+${state.maneuvers.size - 10} more",
+                        text = stringResource(R.string.route_more, state.maneuvers.size - 10),
                         color = OnSurface.copy(alpha = 0.35f),
                         fontSize = TextSize.caption,
                     )
@@ -313,21 +319,21 @@ private fun ReadyContent(
 @Composable
 private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, searching: Boolean, onToggleStop: () -> Unit) {
     val at = fuel.refuelAt
-    val name = at?.station?.name?.ifBlank { "Fuel station" }
+    val name = at?.station?.name?.ifBlank { null } ?: stringResource(R.string.route_fuel_station)
     val km = at?.let { (it.alongMeters / 1000).toInt() }
     val stops = fuel.stops.size
     val text = when {
-        searching && fuel.status != TripFuel.Status.ENOUGH -> "Looking for fuel stations…"
+        searching && fuel.status != TripFuel.Status.ENOUGH -> stringResource(R.string.route_fuel_searching)
         else -> when (fuel.status) {
         TripFuel.Status.REFUEL -> when {
-            !fuel.reachesDestination -> "Not enough stations for the whole trip"
-            stops > 1 -> "$stops fuel stops: km " + fuel.stops.joinToString(", ") { "${(it.alongMeters / 1000).toInt()}" }
-            else -> "Refuel by km $km, $name"
+            !fuel.reachesDestination -> stringResource(R.string.route_fuel_not_enough_stations)
+            stops > 1 -> stringResource(R.string.route_fuel_stops_list, stops, fuel.stops.joinToString(", ") { "${(it.alongMeters / 1000).toInt()}" })
+            else -> stringResource(R.string.route_fuel_refuel_by, km ?: 0, name)
         }
-        TripFuel.Status.OUT_OF_REACH -> "Refuel before leaving"
-        TripFuel.Status.NO_STATIONS -> "Not enough fuel, no stations"
+        TripFuel.Status.OUT_OF_REACH -> stringResource(R.string.route_fuel_before_leaving)
+        TripFuel.Status.NO_STATIONS -> stringResource(R.string.route_fuel_no_stations)
         TripFuel.Status.ENOUGH -> null
-        TripFuel.Status.RANGE_UNKNOWN -> fuel.gap?.let { "No stations for ${it.lengthKm} km from km ${it.fromKm}" }
+        TripFuel.Status.RANGE_UNKNOWN -> fuel.gap?.let { stringResource(R.string.route_fuel_gap, it.lengthKm, it.fromKm) }
         }
     } ?: return
 
@@ -347,7 +353,7 @@ private fun FuelLine(fuel: TripFuel, stopAdded: Boolean, searching: Boolean, onT
         )
         if (fuel.status == TripFuel.Status.REFUEL && !searching) {
             Text(
-                text = if (stopAdded) "Added" else if (stops > 1) "Add stops" else "Add stop",
+                text = if (stopAdded) stringResource(R.string.route_added) else if (stops > 1) stringResource(R.string.route_add_stops) else stringResource(R.string.route_add_stop),
                 color = GoldAccent,
                 fontSize = TextSize.small,
                 fontWeight = FontWeight.SemiBold,
@@ -408,7 +414,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Route failed",
+                text = stringResource(R.string.route_failed),
                 color = Error,
                 fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -421,7 +427,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
             )
             Spacer(Modifier.height(Space.l))
             TextButton(onClick = onRetry) {
-                Text("Retry", color = GoldAccent)
+                Text(stringResource(R.string.common_retry), color = GoldAccent)
             }
         }
     }
@@ -436,20 +442,20 @@ private fun NoGraphCard(onDownload: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(Space.xl)) {
             Text(
-                text = "Routing data not available",
+                text = stringResource(R.string.route_no_data),
                 color = OnSurface,
                 fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(Space.s))
             Text(
-                text = "Download your region's map data to enable offline routing.",
+                text = stringResource(R.string.route_no_data_hint),
                 color = OnSurface.copy(alpha = 0.5f),
                 fontSize = TextSize.small,
             )
             Spacer(Modifier.height(Space.l))
             TextButton(onClick = onDownload) {
-                Text("Download Region", color = GoldAccent)
+                Text(stringResource(R.string.route_download_region), color = GoldAccent)
             }
         }
     }
@@ -468,7 +474,7 @@ private fun RegionMissingCard(
     ) {
         Column(modifier = Modifier.padding(Space.xl)) {
             Text(
-                text = "${state.regionName} map not downloaded",
+                text = stringResource(R.string.route_region_not_downloaded, state.regionName),
                 color = OnSurface,
                 fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -476,11 +482,9 @@ private fun RegionMissingCard(
             Spacer(Modifier.height(Space.s))
             Text(
                 text = if (state.available) {
-                    "You're in ${state.regionName}, but its offline map isn't installed. " +
-                        "Download it (${state.sizeMb} MB) to route here."
+                    stringResource(R.string.route_region_not_installed, state.regionName, state.sizeMb)
                 } else {
-                    "You're in ${state.regionName}, but its offline map isn't available yet. " +
-                        "Routing here needs it installed."
+                    stringResource(R.string.route_region_not_available, state.regionName)
                 },
                 color = OnSurface.copy(alpha = 0.6f),
                 fontSize = TextSize.small,
@@ -494,11 +498,11 @@ private fun RegionMissingCard(
                             containerColor = GoldAccent, contentColor = Color.Black,
                         ),
                     ) {
-                        Text("Download ${state.regionName}", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.route_download_named, state.regionName), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 TextButton(onClick = onRetry) {
-                    Text("Retry", color = OnSurface.copy(alpha = 0.7f))
+                    Text(stringResource(R.string.common_retry), color = OnSurface.copy(alpha = 0.7f))
                 }
             }
         }

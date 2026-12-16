@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_where_to">¿A dónde?</string>
+    <string name="map_go">Ir</string>
+    <string name="map_long_press_hint">Mantenga presionado el mapa para marcar un punto</string>
+    <string name="map_move_to_set">Mueva el mapa para fijar %1$s</string>
+    <string name="map_move_to_place_pin">Mueva el mapa para ubicar el punto</string>
+    <string name="map_my_location">Mi ubicación</string>
+    <string name="map_looking_up">Buscando…</string>
+    <string name="map_clear_pin">Quitar punto</string>
+    <string name="map_fuel_fallback">Nafta</string>
+</resources>

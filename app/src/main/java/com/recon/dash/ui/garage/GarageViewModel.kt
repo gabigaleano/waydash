@@ -1,5 +1,7 @@
 package com.recon.dash.ui.garage
 
+import com.recon.dash.R
+
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -104,13 +106,13 @@ class GarageViewModel @Inject constructor(
             _nearbyFuel.value = when (outcome) {
                 is SearchOutcome.Success -> {
                     if (outcome.results.isEmpty()) {
-                        NearbyFuelState.Error("No fuel stations found nearby")
+                        NearbyFuelState.Error(context.getString(R.string.garage_error_no_stations))
                     } else {
                         NearbyFuelState.Results(outcome.results)
                     }
                 }
                 is SearchOutcome.Failure -> {
-                    NearbyFuelState.Error("Search failed. Check internet connection.")
+                    NearbyFuelState.Error(context.getString(R.string.garage_error_search_failed))
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.R
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -124,7 +125,7 @@ class SettingsViewModel @Inject constructor(
             totalBytes > 1_000_000_000 -> "%.1f GB".format(totalBytes / 1_000_000_000.0)
             totalBytes > 1_000_000 -> "%.1f MB".format(totalBytes / 1_000_000.0)
             totalBytes > 0 -> "%.0f KB".format(totalBytes / 1_000.0)
-            else -> "Empty"
+            else -> context.getString(R.string.settings_cache_empty)
         }
     }
 }

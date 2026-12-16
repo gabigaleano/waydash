@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.recon.dash.R
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,13 +65,13 @@ fun SavedPlacesScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Saved Places",
+                text = stringResource(R.string.places_saved_places),
                 color = OnSurface,
                 fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
             )
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.Close, "Close", tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Close, stringResource(R.string.common_close), tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
             }
         }
 
@@ -85,8 +87,8 @@ fun SavedPlacesScreen(
             items(filledSlots, key = { it.name }) { slot ->
                 val place = places[slot]!!
                 PlaceTile(
-                    label = place.name,
-                    subtitle = place.typeName,
+                    label = slot.displayLabel(place.name),
+                    subtitle = place.displayTypeName(),
                     icon = com.recon.dash.data.PlaceIcons.forPlace(place),
                     color = placeColor(place),
                     onClick = { onPlaceTap(place) },
@@ -156,7 +158,7 @@ private fun PlaceTile(
                 onClick = onClick, onLongClick = onEdit),
     ) {
     IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).padding(Space.xxs).size(36.dp)) {
-        Icon(Icons.Rounded.Edit, "Edit", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.Edit, stringResource(R.string.common_edit), tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
     }
     Column(
         modifier = Modifier
@@ -215,12 +217,12 @@ private fun AddPlaceTile(onClick: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 imageVector = Icons.Outlined.Add,
-                contentDescription = "Add place",
+                contentDescription = stringResource(R.string.places_add_place),
                 tint = OnSurfaceDim,
                 modifier = Modifier.size(36.dp),
             )
             Spacer(Modifier.height(Space.xs))
-            Text("Add place", color = OnSurfaceDim, fontSize = TextSize.caption)
+            Text(stringResource(R.string.places_add_place), color = OnSurfaceDim, fontSize = TextSize.caption)
         }
     }
 }

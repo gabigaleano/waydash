@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Historial</string>
+    <string name="history_close">Cerrar</string>
+    <string name="history_rides">Viajes</string>
+    <string name="history_total">Total</string>
+    <string name="history_average">Promedio</string>
+    <string name="history_rated">Homologado</string>
+    <string name="history_empty">Aún no hay viajes registrados</string>
+    <string name="history_km_avg">%1$s km/h prom.</string>
+    <string name="history_km_max">%1$s km/h máx.</string>
+    <string name="history_start_unknown">Origen desconocido</string>
+    <string name="history_free_ride">Viaje libre (sin destino)</string>
+    <string name="history_headed_to">Iba hacia %1$s</string>
+    <string name="history_unknown_place">Lugar desconocido</string>
+    <string name="history_ride_end">Fin del viaje</string>
+    <string name="history_back">Atrás</string>
+    <string name="history_detail_title">Detalle del viaje</string>
+    <string name="history_loading">Cargando...</string>
+    <string name="history_distance">Distancia</string>
+    <string name="history_duration">Duración</string>
+    <string name="history_avg_speed">Vel. prom.</string>
+    <string name="history_max_speed">Vel. máx.</string>
+    <string name="history_started">Inicio</string>
+    <string name="history_ended">Fin</string>
+    <string name="history_fuel">Nafta</string>
+    <string name="history_consumption">Consumo</string>
+    <string name="history_fuel_cost">Costo nafta</string>
+    <string name="history_navigate_again">Navegar de nuevo</string>
+    <string name="history_delete">Eliminar viaje</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="places_type_home">Casa</string>
+    <string name="places_type_office">Oficina</string>
+    <string name="places_type_gym">Gimnasio</string>
+    <string name="places_type_friend_1">Amigo 1</string>
+    <string name="places_type_friend_2">Amigo 2</string>
+    <string name="places_type_fuel">Nafta</string>
+    <string name="places_type_food">Comida</string>
+    <string name="places_type_other">Otro</string>
+
+    <string name="places_saved_places">Lugares guardados</string>
+    <string name="places_pinned">Fijos</string>
+    <string name="places_custom">Personalizados</string>
+    <string name="places_tap_to_set">Toque para elegir</string>
+    <string name="places_clear">Quitar</string>
+    <string name="places_add_place">Agregar lugar</string>
+
+    <string name="places_edit_place">Editar lugar</string>
+    <string name="places_name">Nombre</string>
+    <string name="places_change_location">Cambiar ubicación</string>
+    <string name="places_tap_to_confirm">Toque para confirmar</string>
+    <string name="places_type">Tipo</string>
+    <string name="places_type_name_hint">Nombre del tipo (ej.: Mecánico)</string>
+    <string name="places_swap_note">\"%1$s\" es %2$s ahora; pasará a ser %3$s.</string>
+    <string name="places_colour">Color</string>
+    <string name="places_icon">Ícono</string>
+    <string name="places_choose_type_title">¿Qué tipo de lugar?</string>
+    <string name="places_other_name_it">Otro (póngale nombre)</string>
+    <string name="places_replaces">Reemplaza a %1$s</string>
+</resources>

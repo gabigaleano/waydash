@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_battery_saver_warning">Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.</string>
+    <string name="nav_wifi_off_warning">WiFi is OFF — tap to turn it on and reach the dash.</string>
+    <string name="nav_slow_down">SLOW DOWN</string>
+    <string name="nav_ended">Navigation Ended</string>
+    <string name="nav_stat_distance">Distance</string>
+    <string name="nav_stat_time">Time</string>
+    <string name="nav_stat_avg_speed">Avg speed</string>
+    <string name="nav_stat_fuel">Fuel</string>
+    <string name="nav_rerouting">Rerouting…</string>
+    <string name="nav_rerouting_detail">Finding a new route from here</string>
+    <string name="nav_on_street">On %1$s</string>
+    <string name="nav_end">End Navigation</string>
+    <string name="nav_fuel_add_stop">Add stop</string>
+    <string name="nav_speed_estimated">est.</string>
+    <string name="nav_dash_connected">Dash connected</string>
+    <string name="nav_close_re_app">Close the Royal Enfield app</string>
+    <string name="nav_dash_not_connected">Dash not connected</string>
+    <string name="nav_fuel_station">Fuel station</string>
+    <string name="nav_route_unavailable">Route unavailable</string>
+    <string name="nav_fuel_stops_failed">Couldn\'t add the fuel stops</string>
+    <string name="nav_fuel_card_stop">Fuel stop in %1$s, %2$s</string>
+    <string name="nav_fuel_pill_stop">Fuel stop %1$s</string>
+    <string name="nav_fuel_card_refuel">Refuel in %1$s, %2$s</string>
+    <string name="nav_fuel_pill_refuel">Fuel in %1$s</string>
+    <string name="nav_fuel_card_low">Low fuel, station in %1$s</string>
+    <string name="nav_fuel_pill_low">Low fuel, station %1$s</string>
+    <string name="nav_fuel_card_none">Not enough fuel, no stations ahead</string>
+    <string name="nav_fuel_pill_none">No fuel ahead</string>
+    <string name="nav_fuel_adding_stop">Adding fuel stop…</string>
+    <string name="nav_say_fuel_stop">Fuel stop in %1$s</string>
+    <string name="nav_say_fuel_station">Fuel station in %1$s. %2$s</string>
+    <string name="nav_say_next_one">The next one is %1$s away</string>
+    <string name="nav_say_no_more">There are no more on this route</string>
+    <string name="nav_say_low_fuel">Low on fuel. Next station in %1$s</string>
+    <string name="nav_say_no_fuel">Not enough fuel, and no known stations ahead on this route</string>
+    <plurals name="nav_spoken_km">
+        <item quantity="one">%d kilometer</item>
+        <item quantity="other">%d kilometers</item>
+    </plurals>
+</resources>

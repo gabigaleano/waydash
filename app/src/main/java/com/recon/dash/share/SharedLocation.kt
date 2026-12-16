@@ -86,7 +86,7 @@ object SharedLocation {
             DebugLog.i(TAG) { "resolve: lines=${lines.size} url=${url?.take(80)}" }
 
             fun nameFor(u: String?): String =
-                lines.firstOrNull() ?: u?.let { nameFromUrl(it) } ?: "Shared location"
+                lines.firstOrNull() ?: u?.let { nameFromUrl(it) } ?: if (java.util.Locale.getDefault().language == "es") "Ubicación compartida" else "Shared location"
 
             coordinatesIn(text)?.let { return@withContext SharedDestination(nameFor(url), it) }
 

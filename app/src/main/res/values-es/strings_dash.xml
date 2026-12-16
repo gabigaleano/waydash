@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dash_state_not_connected">Sin conexión</string>
+    <string name="dash_state_connecting">Conectando…</string>
+    <string name="dash_state_connected">Conectado</string>
+    <string name="dash_state_error">No se pudo conectar</string>
+    <string name="dash_found_title">Tablero encontrado</string>
+    <string name="dash_found_body">¿\"%1$s\" es su moto? Vincule para conectarse a ella de ahora en adelante.</string>
+    <string name="dash_pair">Vincular</string>
+    <string name="dash_cancel">Cancelar</string>
+</resources>

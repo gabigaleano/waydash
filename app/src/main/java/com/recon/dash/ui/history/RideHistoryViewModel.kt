@@ -1,5 +1,8 @@
 package com.recon.dash.ui.history
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recon.dash.data.RideRecord
@@ -15,6 +18,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RideHistoryViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dao: RideRecordDao,
     bikes: com.recon.dash.data.BikeArtStore,
 ) : ViewModel() {
@@ -43,7 +47,7 @@ class RideHistoryViewModel @Inject constructor(
         viewModelScope.launch {
             for (ride in list) {
                 if (_ends.value.containsKey(ride.id)) continue
-                val ends = RidePlaces.forRide(ride)
+                val ends = RidePlaces.forRide(ride, context)
                 _ends.value = _ends.value + (ride.id to ends)
             }
         }

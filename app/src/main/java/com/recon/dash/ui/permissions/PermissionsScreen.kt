@@ -1,5 +1,7 @@
 package com.recon.dash.ui.permissions
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -91,8 +93,8 @@ fun PermissionsScreen(
 
     val items = buildList {
         add(PermissionItem(
-            title = "Location",
-            description = "GPS position for navigation and dash map",
+            title = stringResource(R.string.perm_location_title),
+            description = stringResource(R.string.perm_location_desc),
             granted = locationGranted,
             action = {
                 locationLauncher.launch(arrayOf(
@@ -102,8 +104,8 @@ fun PermissionsScreen(
             },
         ))
         add(PermissionItem(
-            title = "Background location",
-            description = "Keep streaming to dash with screen off",
+            title = stringResource(R.string.perm_bg_location_title),
+            description = stringResource(R.string.perm_bg_location_desc),
             granted = bgLocationGranted,
             action = {
                 if (locationGranted) {
@@ -117,8 +119,8 @@ fun PermissionsScreen(
             },
         ))
         add(PermissionItem(
-            title = "Notification listener",
-            description = "Read music metadata from Spotify, YT Music",
+            title = stringResource(R.string.perm_listener_title),
+            description = stringResource(R.string.perm_listener_desc),
             granted = notifListenerGranted,
             action = {
                 context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -126,15 +128,15 @@ fun PermissionsScreen(
         ))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(PermissionItem(
-                title = "Notifications",
-                description = "Show streaming status while riding",
+                title = stringResource(R.string.perm_notifications_title),
+                description = stringResource(R.string.perm_notifications_desc),
                 granted = notifPostGranted,
                 action = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
             ))
         }
         add(PermissionItem(
-            title = "Phone (optional)",
-            description = "Show incoming calls on the dash",
+            title = stringResource(R.string.perm_phone_title),
+            description = stringResource(R.string.perm_phone_desc),
             granted = phoneGranted,
             action = {
                 phoneLauncher.launch(arrayOf(
@@ -164,7 +166,7 @@ fun PermissionsScreen(
         )
         Spacer(Modifier.height(Space.s))
         Text(
-            text = "Permissions needed to ride",
+            text = stringResource(R.string.perm_heading),
             color = OnSurface.copy(alpha = 0.5f),
             fontSize = TextSize.body,
         )
@@ -190,11 +192,11 @@ fun PermissionsScreen(
                     contentColor = DarkBackground,
                 ),
             ) {
-                Text("Continue", fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.perm_continue), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
         } else {
             Text(
-                text = "Grant all permissions to continue",
+                text = stringResource(R.string.perm_grant_all),
                 color = OnSurface.copy(alpha = 0.35f),
                 fontSize = TextSize.small,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -233,14 +235,14 @@ private fun PermissionRow(item: PermissionItem) {
         Spacer(Modifier.width(Space.m))
         if (item.granted) {
             Text(
-                text = "Granted",
+                text = stringResource(R.string.perm_granted),
                 color = statusColor,
                 fontSize = TextSize.caption,
                 fontWeight = FontWeight.SemiBold,
             )
         } else {
             TextButton(onClick = item.action) {
-                Text("Grant", color = GoldAccent, fontSize = TextSize.small)
+                Text(stringResource(R.string.perm_grant), color = GoldAccent, fontSize = TextSize.small)
             }
         }
     }

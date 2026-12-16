@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.recon.dash.R
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
@@ -100,8 +101,8 @@ class SearchViewModel @Inject constructor(
                     is SearchOutcome.Failure -> if (offline.isEmpty()) {
                         _error.value = when (outcome.error) {
                             is SearchError.NetworkFailed ->
-                                if (OfflineSearch.isAvailable) null else "Network error, check connection"
-                            is SearchError.ParseFailed -> "Unexpected response"
+                                if (OfflineSearch.isAvailable) null else context.getString(R.string.search_error_network)
+                            is SearchError.ParseFailed -> context.getString(R.string.search_error_unexpected)
                             SearchError.EmptyQuery -> null
                         }
                     }

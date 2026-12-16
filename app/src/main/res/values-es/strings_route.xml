@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_start_navigation">Iniciar navegación</string>
+    <string name="route_calculating">Calculando ruta</string>
+    <string name="route_download_named">Descargar %1$s</string>
+    <string name="route_calculated_online">Esta ruta se calculó en línea. Descárguela para navegar sin conexión.</string>
+    <string name="route_not_offline_yet">Aún no tiene esta región sin conexión. Descárguela para navegar sin conexión.</string>
+    <plurals name="route_summary">
+        <item quantity="one">%1$s · %2$s · %3$d giro</item>
+        <item quantity="other">%1$s · %2$s · %3$d giros</item>
+    </plurals>
+    <string name="route_avoid_tolls">Evitar peajes</string>
+    <string name="route_directions">Indicaciones</string>
+    <string name="route_more">+%1$d más</string>
+    <string name="route_fuel_station">Estación de servicio</string>
+    <string name="route_fuel_searching">Buscando estaciones de servicio…</string>
+    <string name="route_fuel_not_enough_stations">Faltan estaciones para todo el viaje</string>
+    <string name="route_fuel_stops_list">%1$d paradas de nafta: km %2$s</string>
+    <string name="route_fuel_refuel_by">Cargue nafta antes del km %1$d, %2$s</string>
+    <string name="route_fuel_before_leaving">Cargue nafta antes de salir</string>
+    <string name="route_fuel_no_stations">Nafta insuficiente, sin estaciones</string>
+    <string name="route_fuel_gap">Sin estaciones por %1$d km desde el km %2$d</string>
+    <string name="route_added">Agregada</string>
+    <string name="route_add_stops">Agregar paradas</string>
+    <string name="route_add_stop">Agregar parada</string>
+    <string name="route_failed">Falló la ruta</string>
+    <string name="route_no_data">Datos de rutas no disponibles</string>
+    <string name="route_no_data_hint">Descargue los datos del mapa de su región para usar rutas sin conexión.</string>
+    <string name="route_download_region">Descargar región</string>
+    <string name="route_region_not_downloaded">Mapa de %1$s sin descargar</string>
+    <string name="route_region_not_installed">Está en %1$s, pero su mapa sin conexión no está instalado. Descárguelo (%2$d MB) para trazar rutas aquí.</string>
+    <string name="route_region_not_available">Está en %1$s, pero su mapa sin conexión aún no está disponible. Para trazar rutas aquí debe estar instalado.</string>
+    <string name="route_destination_default">Destino</string>
+    <string name="route_error_no_route">No se encontró ruta al destino</string>
+    <string name="route_error_routing">Error de ruta: %1$s</string>
+</resources>

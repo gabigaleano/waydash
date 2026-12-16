@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tap_to_choose">Toque para elegir</string>
+    <string name="home_you_are_here">Está aquí</string>
+    <string name="home_eta_away">A %1$s</string>
+    <string name="home_rides">Viajes</string>
+    <string name="home_garage">Garage</string>
+    <string name="home_places">Lugares</string>
+    <string name="home_settings">Ajustes</string>
+    <string name="home_wifi_off">Wi-Fi apagado</string>
+    <string name="home_dash_connected">Tablero conectado</string>
+    <string name="home_connecting">Conectando…</string>
+    <string name="home_close_official_app">Cerrar la app oficial</string>
+    <string name="home_dash_disconnected">Tablero desconectado</string>
+    <string name="home_range">Autonomía</string>
+    <string name="home_last_range">Última autonomía</string>
+    <string name="home_search_destination">Buscar destino</string>
+    <string name="home_open_map">Abrir mapa</string>
+</resources>

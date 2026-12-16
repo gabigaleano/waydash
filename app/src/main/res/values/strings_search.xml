@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_new_location_for">New location for: %1$s</string>
+    <string name="search_saving_as">Saving as: %1$s</string>
+    <string name="search_no_results">No results found</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_placeholder">Search places</string>
+    <string name="search_choose_on_map">Choose on map</string>
+    <string name="search_move_map_hint">Move the map to set the point</string>
+    <string name="search_error_network">Network error, check connection</string>
+    <string name="search_error_unexpected">Unexpected response</string>
+</resources>

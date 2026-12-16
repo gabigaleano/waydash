@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.recon.dash.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,12 +88,12 @@ fun NavMapScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(24.dp)) {
-                Icon(Icons.Rounded.ArrowBack, "Back", tint = OnSurface.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.ArrowBack, stringResource(R.string.common_back), tint = OnSurface.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(Space.m))
             Icon(Icons.Rounded.Search, null, tint = GoldAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(Space.sm))
-            Text("Where to?", color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.map_where_to), color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
         }
 
         Column(
@@ -108,14 +110,14 @@ fun NavMapScreen(
                 PickedPlaceCard(
                     place = place,
                     loading = loading,
-                    actionLabel = "Go",
+                    actionLabel = stringResource(R.string.map_go),
                     onAction = { place?.let(onGoTo) },
                     onClose = { pin = null; lookup.clear() },
                 )
             } else {
                 Spacer(Modifier.height(Space.m))
                 Text(
-                    "Long-press the map to drop a pin",
+                    stringResource(R.string.map_long_press_hint),
                     color = OnSurface.copy(alpha = 0.75f), fontSize = TextSize.caption,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                         .clip(RoundedCornerShape(Radius.m)).background(DarkSurface.copy(alpha = 0.85f))

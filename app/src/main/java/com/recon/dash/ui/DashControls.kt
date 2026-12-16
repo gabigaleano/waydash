@@ -1,5 +1,7 @@
 package com.recon.dash.ui
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -15,13 +17,14 @@ import androidx.compose.ui.unit.sp
 import com.recon.dash.dash.DashState
 import com.recon.dash.ui.theme.*
 
+@Composable
 fun DashState.riderLabel(): Pair<String, Color> = when (this) {
-    DashState.IDLE -> "Not connected" to OnSurfaceDim
-    DashState.CONNECTING -> "Connecting…" to Warning
-    DashState.AUTHENTICATING -> "Connecting…" to Warning
-    DashState.READY -> "Connected" to Success
-    DashState.STREAMING -> "Connected" to Success
-    DashState.ERROR -> "Couldn't connect" to Error
+    DashState.IDLE -> stringResource(R.string.dash_state_not_connected) to OnSurfaceDim
+    DashState.CONNECTING -> stringResource(R.string.dash_state_connecting) to Warning
+    DashState.AUTHENTICATING -> stringResource(R.string.dash_state_connecting) to Warning
+    DashState.READY -> stringResource(R.string.dash_state_connected) to Success
+    DashState.STREAMING -> stringResource(R.string.dash_state_connected) to Success
+    DashState.ERROR -> stringResource(R.string.dash_state_error) to Error
 }
 
 /** "Dash found — pair with RE_xxx?" card. */
@@ -35,9 +38,9 @@ fun DashPairingCard(ssid: String, onPair: () -> Unit, onCancel: () -> Unit) {
             .border(1.dp, GoldAccent.copy(alpha = 0.4f), RoundedCornerShape(Radius.m))
             .padding(Space.l),
     ) {
-        Text("Dash found", color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.dash_found_title), color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(Space.xxs))
-        Text("Is \"$ssid\" your bike? Pair to connect to it from now on.", color = OnSurface, fontSize = TextSize.body)
+        Text(stringResource(R.string.dash_found_body, ssid), color = OnSurface, fontSize = TextSize.body)
         Spacer(Modifier.height(Space.m))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             Button(
@@ -45,13 +48,13 @@ fun DashPairingCard(ssid: String, onPair: () -> Unit, onCancel: () -> Unit) {
                 modifier = Modifier.weight(1f).height(44.dp),
                 shape = RoundedCornerShape(Radius.sm),
                 colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = DarkBackground),
-            ) { Text("Pair", fontSize = TextSize.body, fontWeight = FontWeight.SemiBold) }
+            ) { Text(stringResource(R.string.dash_pair), fontSize = TextSize.body, fontWeight = FontWeight.SemiBold) }
             OutlinedButton(
                 onClick = onCancel,
                 modifier = Modifier.weight(1f).height(44.dp),
                 shape = RoundedCornerShape(Radius.sm),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = OnSurface.copy(alpha = 0.7f)),
-            ) { Text("Cancel", fontSize = TextSize.body) }
+            ) { Text(stringResource(R.string.dash_cancel), fontSize = TextSize.body) }
         }
     }
 }

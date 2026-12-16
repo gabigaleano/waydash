@@ -231,7 +231,7 @@ class RegionManager @Inject constructor(
         if (isDownloading) return
         downloadJob = scope.launch {
             val manifest = manifest(forceRefresh = true) ?: run {
-                _downloadState.value = DownloadState.Failed("Couldn't load the region manifest — check the connection")
+                _downloadState.value = DownloadState.Failed(context.getString(com.recon.dash.R.string.region_manifest_failed))
                 return@launch
             }
             val kinds = (kind?.let { listOf(it) } ?: RegionAsset.entries).filter { manifest.asset(it) != null }
@@ -248,7 +248,7 @@ class RegionManager @Inject constructor(
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     DebugLog.e(TAG, { "$title download failed: ${e.message}" }, e)
-                    _downloadState.value = DownloadState.Failed("$title download failed: ${e.message}")
+                    _downloadState.value = DownloadState.Failed(context.getString(com.recon.dash.R.string.region_download_failed, title, e.message ?: ""))
                     return@launch
                 }
             }

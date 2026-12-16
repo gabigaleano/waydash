@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.speech.tts.TextToSpeech
+import com.recon.dash.R
 import com.recon.dash.util.DebugLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,10 +49,33 @@ class VoiceManager private constructor(context: Context) {
         if (tts != null) return
         tts = TextToSpeech(app) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) tts?.language = Locale.getDefault()
+            if (ttsReady) matchLanguage()
             else DebugLog.w(TAG) { "TextToSpeech init failed: $status" }
         }
     }
+
+    /** Language the phrases are in: the app's, which the rider can set apart from the phone's. */
+    private fun appLocale(): Locale = app.resources.configuration.locales[0] ?: Locale.getDefault()
+
+    @Volatile private var voiceLanguage: String? = null
+
+    /**
+     * Speak in the app's language. Spanish prefers a Latin American voice (es-US is Google's
+     * neutral one), then any Spanish voice the phone has.
+     */
+    private fun matchLanguage() {
+        val engine = tts ?: return
+        val lang = appLocale().language
+        if (lang == voiceLanguage) return
+        val candidates = if (lang == "es") listOf(Locale("es", "US"), Locale("es", "419"), Locale("es", "MX"), Locale("es"))
+                         else listOf(appLocale(), Locale(lang))
+        val pick = candidates.firstOrNull { engine.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }
+        if (pick != null) engine.language = pick
+        voiceLanguage = lang
+        DebugLog.i(TAG) { "Voice language: $lang -> ${pick ?: "engine default"}" }
+    }
+
+    private fun str(id: Int, vararg args: Any): String = app.getString(id, *args)
 
     private fun chime() {
         runCatching {
@@ -62,6 +86,7 @@ class VoiceManager private constructor(context: Context) {
 
     private fun speak(text: String) {
         ensureTts()
+        if (ttsReady) matchLanguage()
         if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, text.hashCode().toString())
         else chime() // engine not ready yet → at least beep
     }
@@ -82,7 +107,7 @@ class VoiceManager private constructor(context: Context) {
         // Arrival (announced once).
         if (atDestination && !arrived) {
             arrived = true
-            if (_mode.value == VoiceMode.FULL) speak("You have arrived at your destination") else chime()
+            if (_mode.value == VoiceMode.FULL) speak(str(R.string.voice_arrived)) else chime()
             return
         }
         if (!atDestination) arrived = false
@@ -96,11 +121,11 @@ class VoiceManager private constructor(context: Context) {
         when {
             distanceM in 0.0..NEAR_M && !nearDone -> {
                 nearDone = true; farDone = true
-                if (_mode.value == VoiceMode.FULL) speak("Now, ${turnPhrase(maneuver)}") else chime()
+                if (_mode.value == VoiceMode.FULL) speak(str(R.string.voice_now, turnPhrase(maneuver))) else chime()
             }
             distanceM in NEAR_M..FAR_M && !farDone -> {
                 farDone = true
-                if (_mode.value == VoiceMode.FULL) speak("In ${roundDist(distanceM)}, ${turnPhrase(maneuver)}") else chime()
+                if (_mode.value == VoiceMode.FULL) speak(str(R.string.voice_in, roundDist(distanceM), turnPhrase(maneuver))) else chime()
             }
         }
     }
@@ -110,7 +135,7 @@ class VoiceManager private constructor(context: Context) {
         when (_mode.value) {
             VoiceMode.OFF -> Unit
             VoiceMode.CHIME -> chime()
-            VoiceMode.FULL -> speak("Rerouting")
+            VoiceMode.FULL -> speak(str(R.string.voice_rerouting))
         }
     }
 
@@ -124,6 +149,7 @@ class VoiceManager private constructor(context: Context) {
             }
             VoiceMode.FULL -> {
                 ensureTts()
+                if (ttsReady) matchLanguage()
                 if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, text.hashCode().toString()) else chime()
             }
         }
@@ -139,28 +165,36 @@ class VoiceManager private constructor(context: Context) {
     }
 
     private fun turnPhrase(m: Maneuver): String = when (m.type) {
-        ManeuverType.TURN_LEFT    -> "turn left"
-        ManeuverType.TURN_RIGHT   -> "turn right"
-        ManeuverType.SLIGHT_LEFT  -> "slight left"
-        ManeuverType.SLIGHT_RIGHT -> "slight right"
-        ManeuverType.KEEP_LEFT    -> "keep left"
-        ManeuverType.KEEP_RIGHT   -> "keep right"
-        ManeuverType.MERGE_LEFT   -> "merge left"
-        ManeuverType.MERGE_RIGHT  -> "merge right"
-        ManeuverType.FERRY        -> "take the ferry"
-        ManeuverType.SHARP_LEFT   -> "sharp left"
-        ManeuverType.SHARP_RIGHT  -> "sharp right"
-        ManeuverType.UTURN        -> "make a U-turn"
-        ManeuverType.ROUNDABOUT   -> "enter the roundabout"
-        ManeuverType.ARRIVE       -> "you have arrived"
-        else                      -> "continue straight"
+        ManeuverType.TURN_LEFT    -> str(R.string.voice_turn_left)
+        ManeuverType.TURN_RIGHT   -> str(R.string.voice_turn_right)
+        ManeuverType.SLIGHT_LEFT  -> str(R.string.voice_slight_left)
+        ManeuverType.SLIGHT_RIGHT -> str(R.string.voice_slight_right)
+        ManeuverType.KEEP_LEFT    -> str(R.string.voice_keep_left)
+        ManeuverType.KEEP_RIGHT   -> str(R.string.voice_keep_right)
+        ManeuverType.MERGE_LEFT   -> str(R.string.voice_merge_left)
+        ManeuverType.MERGE_RIGHT  -> str(R.string.voice_merge_right)
+        ManeuverType.FERRY        -> str(R.string.voice_ferry)
+        ManeuverType.SHARP_LEFT   -> str(R.string.voice_sharp_left)
+        ManeuverType.SHARP_RIGHT  -> str(R.string.voice_sharp_right)
+        ManeuverType.UTURN        -> str(R.string.voice_uturn)
+        ManeuverType.ROUNDABOUT   -> roundaboutPhrase(m.roundaboutExitCount)
+        ManeuverType.ARRIVE       -> str(R.string.voice_arrive_short)
+        else                      -> str(R.string.voice_continue)
     }
 
+    /** "take the third exit" for exits 1–8, else just "enter the roundabout". */
+    private fun roundaboutPhrase(exit: Int): String {
+        val ordinals = app.resources.getStringArray(R.array.voice_ordinals)
+        return if (exit in 1..ordinals.size) str(R.string.voice_roundabout_exit, ordinals[exit - 1])
+        else str(R.string.voice_roundabout)
+    }
+
+    /** Distance as spoken, in the app's language ("1,5 kilómetros" in Spanish). */
     private fun roundDist(m: Double): String = when {
-        m >= 1000 -> "%.1f kilometers".format(m / 1000.0)
-        m >= 500  -> "500 meters"
-        m >= 200  -> "200 meters"
-        else      -> "${(m / 50).toInt() * 50} meters"
+        m >= 1000 -> str(R.string.voice_km, String.format(appLocale(), "%.1f", m / 1000.0))
+        m >= 500  -> str(R.string.voice_m, 500)
+        m >= 200  -> str(R.string.voice_m, 200)
+        else      -> str(R.string.voice_m, (m / 50).toInt() * 50)
     }
 
     companion object {

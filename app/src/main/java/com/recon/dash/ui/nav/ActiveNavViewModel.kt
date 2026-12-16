@@ -1,5 +1,7 @@
 package com.recon.dash.ui.nav
 
+import com.recon.dash.R
+
 import android.content.Context
 import android.location.Location
 import android.location.LocationListener
@@ -326,9 +328,9 @@ class ActiveNavViewModel @Inject constructor(
             if (m < 0) return
             // Far away it is only clutter.
             if (m > PILL_WITHIN_M) return showFuel(null, null)
-            showFuel(FuelCard("Fuel stop in ${formatDistance(m)}, ${stopName(stop)}", stop, isStop = true),
-                "Fuel stop ${formatDistance(m)}")
-            if (m <= FUEL_NEAR_M) sayFuel("stop:${stop.location}", "Fuel stop in ${spokenKm(m)}")
+            showFuel(FuelCard(context.getString(R.string.nav_fuel_card_stop, formatDistance(m), stopName(stop)), stop, isStop = true),
+                context.getString(R.string.nav_fuel_pill_stop, formatDistance(m)))
+            if (m <= FUEL_NEAR_M) sayFuel("stop:${stop.location}", context.getString(R.string.nav_say_fuel_stop, spokenKm(m)))
             return
         }
         // Parked (maybe at the pump) the range is about to change; keep what is on screen.
@@ -339,22 +341,25 @@ class ActiveNavViewModel @Inject constructor(
         val distance = formatDistance(advice.distanceMeters)
         when (advice.kind) {
             RideFuel.Kind.REFUEL_HERE -> {
-                showFuel(FuelCard("Refuel in $distance, ${stopName(at)}", at),
-                    "Fuel in $distance")
-                val words = "Fuel station in ${spokenKm(advice.distanceMeters)}. " +
-                    (advice.followingMeters?.let { "The next one is ${spokenKm(it)} away" } ?: "There are no more on this route")
+                showFuel(FuelCard(context.getString(R.string.nav_fuel_card_refuel, distance, stopName(at)), at),
+                    context.getString(R.string.nav_fuel_pill_refuel, distance))
+                val words = context.getString(
+                    R.string.nav_say_fuel_station, spokenKm(advice.distanceMeters),
+                    advice.followingMeters?.let { context.getString(R.string.nav_say_next_one, spokenKm(it)) }
+                        ?: context.getString(R.string.nav_say_no_more),
+                )
                 sayFuel("here:${at?.location}", words)
                 if (advice.distanceMeters <= FUEL_NEAR_M) sayFuel("near:${at?.location}", words)
             }
             RideFuel.Kind.LOW -> {
-                showFuel(FuelCard("Low fuel, station in $distance", at),
-                    "Low fuel, station $distance")
-                sayFuel("low:${at?.location}", "Low on fuel. Next station in ${spokenKm(advice.distanceMeters)}")
+                showFuel(FuelCard(context.getString(R.string.nav_fuel_card_low, distance), at),
+                    context.getString(R.string.nav_fuel_pill_low, distance))
+                sayFuel("low:${at?.location}", context.getString(R.string.nav_say_low_fuel, spokenKm(advice.distanceMeters)))
             }
             RideFuel.Kind.NONE_AHEAD -> {
-                showFuel(FuelCard("Not enough fuel, no stations ahead", null),
-                    "No fuel ahead")
-                sayFuel("none", "Not enough fuel, and no known stations ahead on this route")
+                showFuel(FuelCard(context.getString(R.string.nav_fuel_card_none), null),
+                    context.getString(R.string.nav_fuel_pill_none))
+                sayFuel("none", context.getString(R.string.nav_say_no_fuel))
             }
         }
     }
@@ -370,14 +375,14 @@ class ActiveNavViewModel @Inject constructor(
         voiceManager?.announceFuel(words)
     }
 
-    private fun stopName(s: FuelStation?) = s?.name?.ifBlank { null } ?: "Fuel station"
+    private fun stopName(s: FuelStation?) = s?.name?.ifBlank { null } ?: context.getString(R.string.nav_fuel_station)
     private fun spokenKm(m: Double): String =
-        Math.round(m / 1000).coerceAtLeast(1).let { if (it == 1L) "1 kilometer" else "$it kilometers" }
+        Math.round(m / 1000).coerceAtLeast(1).toInt().let { context.resources.getQuantityString(R.plurals.nav_spoken_km, it, it) }
 
     fun addFuelStop(station: FuelStation) {
         stopClosestM = Double.MAX_VALUE
         navSessionManager.setFuelStops(listOf(station) + navSessionManager.fuelStops.value.filter { it != station })
-        showFuel(FuelCard("Adding fuel stop…", station, isStop = true), null)
+        showFuel(FuelCard(context.getString(R.string.nav_fuel_adding_stop), station, isStop = true), null)
         recomputeRoute()
     }
 
@@ -422,7 +427,7 @@ class ActiveNavViewModel @Inject constructor(
         if (result is RouterResult.Failure && stops.isNotEmpty()) {
             // No way through the stations: better the plain route than none.
             navSessionManager.setFuelStops(emptyList())
-            android.widget.Toast.makeText(context, "Couldn't add the fuel stops", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, context.getString(R.string.nav_fuel_stops_failed), android.widget.Toast.LENGTH_LONG).show()
             return computeRoute(from, isReroute, heading)
         }
         when (result) {
@@ -463,7 +468,7 @@ class ActiveNavViewModel @Inject constructor(
             is RouterResult.Failure -> {
                 _navState.value = NavDisplayState(
                     etaText = "--",
-                    remainingText = "Route unavailable",
+                    remainingText = context.getString(R.string.nav_route_unavailable),
                     destinationName = destName,
                 )
                 DebugLog.w(TAG) { "Route failed (offline + online): ${result.error}" }

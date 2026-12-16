@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tap_to_choose">Tap to choose</string>
+    <string name="home_you_are_here">You are here</string>
+    <string name="home_eta_away">%1$s away</string>
+    <string name="home_rides">Trips</string>
+    <string name="home_garage">Garage</string>
+    <string name="home_places">Places</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_wifi_off">Wi-Fi off</string>
+    <string name="home_dash_connected">Dash connected</string>
+    <string name="home_connecting">Connecting…</string>
+    <string name="home_close_official_app">Close the official app</string>
+    <string name="home_dash_disconnected">Dash disconnected</string>
+    <string name="home_range">Range</string>
+    <string name="home_last_range">Last range</string>
+    <string name="home_search_destination">Search destination</string>
+    <string name="home_open_map">Open map</string>
+</resources>

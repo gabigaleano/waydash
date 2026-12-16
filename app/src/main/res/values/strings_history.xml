@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Ride History</string>
+    <string name="history_close">Close</string>
+    <string name="history_rides">Rides</string>
+    <string name="history_total">Total</string>
+    <string name="history_average">Average</string>
+    <string name="history_rated">Rated</string>
+    <string name="history_empty">No rides recorded yet</string>
+    <string name="history_km_avg">%1$s km/h avg</string>
+    <string name="history_km_max">%1$s km/h max</string>
+    <string name="history_start_unknown">Start unknown</string>
+    <string name="history_free_ride">Free ride (no destination)</string>
+    <string name="history_headed_to">Headed to %1$s</string>
+    <string name="history_unknown_place">Unknown place</string>
+    <string name="history_ride_end">Ride end</string>
+    <string name="history_back">Back</string>
+    <string name="history_detail_title">Ride Detail</string>
+    <string name="history_loading">Loading...</string>
+    <string name="history_distance">Distance</string>
+    <string name="history_duration">Duration</string>
+    <string name="history_avg_speed">Avg Speed</string>
+    <string name="history_max_speed">Max Speed</string>
+    <string name="history_started">Started</string>
+    <string name="history_ended">Ended</string>
+    <string name="history_fuel">Fuel</string>
+    <string name="history_consumption">Consumption</string>
+    <string name="history_fuel_cost">Fuel cost</string>
+    <string name="history_navigate_again">Navigate Again</string>
+    <string name="history_delete">Delete Ride</string>
+</resources>

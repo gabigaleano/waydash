@@ -21,7 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.recon.dash.R
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,15 +61,15 @@ fun ManagePlacesScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Saved Places", color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.places_saved_places), color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.Close, "Close", tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Close, stringResource(R.string.common_close), tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
             }
         }
 
         Spacer(Modifier.height(Space.xxl))
 
-        Text("Pinned", color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.places_pinned), color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(Space.s))
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(DarkSurface).padding(vertical = Space.xxs),
@@ -78,7 +80,7 @@ fun ManagePlacesScreen(
 
         Spacer(Modifier.height(Space.xl))
 
-        Text("Custom", color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.places_custom), color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.small, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(Space.s))
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(DarkSurface).padding(vertical = Space.xxs),
@@ -122,6 +124,7 @@ private fun PlaceRow(
 ) {
     val place = places[slot]
     val icon = place?.let { PlaceIcons.forPlace(it) } ?: PlaceIcons.forSlot(slot)
+    val tapToSet = stringResource(R.string.places_tap_to_set)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -137,10 +140,10 @@ private fun PlaceRow(
         }
         Spacer(Modifier.width(Space.m))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = place?.name ?: slot.presetName(), color = OnSurface, fontSize = TextSize.bodyLarge)
-            if (place != null) Text(place.typeName, color = GoldAccent.copy(alpha = 0.7f), fontSize = TextSize.caption)
+            Text(text = place?.let { slot.displayLabel(it.name) } ?: slot.displayName(), color = OnSurface, fontSize = TextSize.bodyLarge)
+            if (place != null) Text(place.displayTypeName(), color = GoldAccent.copy(alpha = 0.7f), fontSize = TextSize.caption)
             Text(
-                text = place?.address?.let { com.recon.dash.search.AreaFormat.forList(it) }?.ifBlank { "Tap to set" } ?: "Tap to set",
+                text = place?.address?.let { com.recon.dash.search.AreaFormat.forList(it) }?.ifBlank { tapToSet } ?: tapToSet,
                 color = OnSurface.copy(alpha = 0.45f),
                 fontSize = TextSize.small,
                 maxLines = 1,
@@ -149,10 +152,10 @@ private fun PlaceRow(
         }
         if (place != null) {
             IconButton(onClick = { onEdit(slot) }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.Edit, "Edit", tint = OnSurface.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Edit, stringResource(R.string.common_edit), tint = OnSurface.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
             }
             Text(
-                text = "Clear",
+                text = stringResource(R.string.places_clear),
                 color = Error.copy(alpha = 0.8f),
                 fontSize = TextSize.small,
                 modifier = Modifier.clickable { onClear(slot) }.padding(Space.s),

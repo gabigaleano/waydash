@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import com.recon.dash.ui.places.displayLabel
+import com.recon.dash.ui.places.displayName
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,20 +102,20 @@ fun HomeScreen(
             Spacer(Modifier.height(Space.l))
 
             Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                for ((slot, label, icon, color) in listOf(
-                    Quad(FavoriteSlot.HOME, "Casa", Icons.Rounded.Home, TileBlue),
-                    Quad(FavoriteSlot.OFFICE, "Oficina", Icons.Rounded.Work, TileGreen),
+                for ((slot, icon, color) in listOf(
+                    Triple(FavoriteSlot.HOME, Icons.Rounded.Home, TileBlue),
+                    Triple(FavoriteSlot.OFFICE, Icons.Rounded.Work, TileGreen),
                 )) {
                     val place = favorites[slot]
                     val subtitle = when {
-                        place == null -> "Tocá para elegir"
-                        etas[slot] == 0 -> "Estás acá"
-                        etas[slot] != null -> "A ${formatMinutes(etas[slot]!!)}"
+                        place == null -> stringResource(R.string.home_tap_to_choose)
+                        etas[slot] == 0 -> stringResource(R.string.home_you_are_here)
+                        etas[slot] != null -> stringResource(R.string.home_eta_away, formatMinutes(etas[slot]!!))
                         place.address.isNotBlank() -> place.address
-                        else -> place.name
+                        else -> slot.displayLabel(place.name)
                     }
                     DestinationCard(
-                        label = label,
+                        label = slot.displayName(),
                         subtitle = subtitle,
                         icon = icon,
                         color = color,
@@ -134,10 +137,10 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SecondaryButton("Viajes", Icons.Rounded.Route, TileOrange, onRidesTap)
-                SecondaryButton("Garage", Icons.Rounded.Build, OnSurfaceDim, onGarageTap)
-                SecondaryButton("Lugares", Icons.Rounded.Bookmarks, TileTeal, onPlacesTap)
-                SecondaryButton("Ajustes", Icons.Rounded.Settings, OnSurfaceDim, onSettingsTap)
+                SecondaryButton(stringResource(R.string.home_rides), Icons.Rounded.Route, TileOrange, onRidesTap)
+                SecondaryButton(stringResource(R.string.home_garage), Icons.Rounded.Build, OnSurfaceDim, onGarageTap)
+                SecondaryButton(stringResource(R.string.home_places), Icons.Rounded.Bookmarks, TileTeal, onPlacesTap)
+                SecondaryButton(stringResource(R.string.home_settings), Icons.Rounded.Settings, OnSurfaceDim, onSettingsTap)
             }
             Spacer(Modifier.height(Space.l))
         }
@@ -153,8 +156,6 @@ fun HomeScreen(
         }
     }
 }
-
-private data class Quad(val slot: FavoriteSlot, val label: String, val icon: ImageVector, val color: Color)
 
 private fun formatMinutes(min: Int): String =
     if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)}"
@@ -198,11 +199,11 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
             )
             Text(
                 text = when {
-                    wifiOff -> "Wi-Fi apagado"
-                    connected -> "Dash conectado"
-                    connecting -> "Conectando…"
-                    heldByOtherApp -> "Cerrá la app oficial"
-                    else -> "Dash desconectado"
+                    wifiOff -> stringResource(R.string.home_wifi_off)
+                    connected -> stringResource(R.string.home_dash_connected)
+                    connecting -> stringResource(R.string.home_connecting)
+                    heldByOtherApp -> stringResource(R.string.home_close_official_app)
+                    else -> stringResource(R.string.home_dash_disconnected)
                 },
                 color = if (connected) OnSurface else OnSurfaceDim,
                 fontSize = TextSize.small,
@@ -226,7 +227,7 @@ private fun BikeHero(
                 Text("$rangeKm km", color = OnSurface, fontSize = TextSize.hero, fontWeight = FontWeight.SemiBold)
                 // With the bike off this is the last value the dash sent.
                 Text(
-                    if (connected) "Autonomía" else "Última autonomía",
+                    stringResource(if (connected) R.string.home_range else R.string.home_last_range),
                     color = OnSurfaceDim,
                     fontSize = TextSize.small,
                 )
@@ -289,7 +290,7 @@ private fun SearchPill(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Icon(Icons.Outlined.Search, null, tint = OnSurfaceDim, modifier = Modifier.size(20.dp))
-        Text("Buscar destino", color = OnSurfaceDim, fontSize = TextSize.button)
+        Text(stringResource(R.string.home_search_destination), color = OnSurfaceDim, fontSize = TextSize.button)
     }
 }
 
@@ -378,7 +379,7 @@ private fun MapCard(
             ) {
                 Icon(Icons.Rounded.Navigation, null, tint = GoldAccent, modifier = Modifier.size(22.dp))
             }
-            Text("Abrir mapa", color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.home_open_map), color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
         }
     }
 }

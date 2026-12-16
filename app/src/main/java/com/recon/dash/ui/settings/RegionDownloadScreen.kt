@@ -1,5 +1,7 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -49,7 +51,7 @@ fun RegionDownloadScreen(
     val metered by viewModel.metered.collectAsStateWithLifecycle()
 
     val busy = downloadState is DownloadState.Downloading
-    val region = manifest?.name ?: "Region"
+    val region = manifest?.name ?: stringResource(R.string.settings_maps_region_default)
 
     Column(
         modifier = Modifier
@@ -66,26 +68,25 @@ fun RegionDownloadScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Offline Maps", color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings_maps_title), color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.settings_close), tint = OnSurfaceDim, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(Modifier.height(Space.xxs))
         Text(
-            "Download $region once: the map, the routing and the address search. Everything then works " +
-                "with no signal, airplane mode or the phone on the dash's WiFi.",
+            stringResource(R.string.settings_maps_intro, region),
             color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption,
         )
         Spacer(Modifier.height(Space.l))
 
         if (manifest == null) {
             StatusCard(
-                if (manifestError) "Couldn't load the list of offline regions. Check the connection and retry."
-                else "Loading offline regions…",
+                if (manifestError) stringResource(R.string.settings_maps_load_error)
+                else stringResource(R.string.settings_maps_loading),
                 if (manifestError) Error else OnSurfaceDim,
             )
-            if (manifestError) TextButton(onClick = { viewModel.loadManifest() }) { Text("Retry", color = GoldAccent) }
+            if (manifestError) TextButton(onClick = { viewModel.loadManifest() }) { Text(stringResource(R.string.settings_maps_retry), color = GoldAccent) }
             return@Column
         }
         val m = manifest!!
@@ -94,10 +95,10 @@ fun RegionDownloadScreen(
         when (val s = downloadState) {
             is DownloadState.Downloading -> {
                 DownloadProgressCard(s)
-                TextButton(onClick = { viewModel.cancel() }) { Text("Pause", color = OnSurface.copy(alpha = 0.6f)) }
+                TextButton(onClick = { viewModel.cancel() }) { Text(stringResource(R.string.settings_maps_pause), color = OnSurface.copy(alpha = 0.6f)) }
                 Spacer(Modifier.height(Space.s))
             }
-            is DownloadState.Complete -> { StatusCard("${s.regionName} installed", Success); Spacer(Modifier.height(Space.l)) }
+            is DownloadState.Complete -> { StatusCard(stringResource(R.string.settings_maps_installed, s.regionName), Success); Spacer(Modifier.height(Space.l)) }
             is DownloadState.Failed -> { StatusCard(s.message, Error); Spacer(Modifier.height(Space.l)) }
             else -> {}
         }
@@ -112,13 +113,13 @@ fun RegionDownloadScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = Color.Black),
             ) {
                 Text(
-                    if (anyUpdate && allInstalled) "Update $region" else "Download all $region · ${fmtSize(m.totalDownloadMb)}",
+                    if (anyUpdate && allInstalled) stringResource(R.string.settings_maps_update_region, region) else stringResource(R.string.settings_maps_download_all, region, fmtSize(m.totalDownloadMb)),
                     fontWeight = FontWeight.SemiBold,
                 )
             }
             Text(
-                (if (metered) "You're on mobile data — WiFi recommended. " else "") +
-                    "Uses ${fmtSize(m.totalInstalledMb)} on the phone. Interrupted downloads resume.",
+                (if (metered) stringResource(R.string.settings_maps_metered) else "") +
+                    stringResource(R.string.settings_maps_uses, fmtSize(m.totalInstalledMb)),
                 color = if (metered) GoldAccent else OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption,
             )
             Spacer(Modifier.height(Space.xl))
@@ -131,49 +132,49 @@ fun RegionDownloadScreen(
                     .background(DarkSurface).padding(Space.l),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(fmtSize(installedSizeMb) + " on device", color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium)
-                Text("data ${m.version}", color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
+                Text(stringResource(R.string.settings_maps_on_device, fmtSize(installedSizeMb)), color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.settings_maps_data_version, m.version), color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
             }
             Spacer(Modifier.height(Space.l))
         }
 
-        SectionLabel("Map (what you see)")
+        SectionLabel(stringResource(R.string.settings_maps_section_map))
         AssetCard(
-            title = "$region map",
-            subtitle = "~${fmtSize(m.map.sizeMb)} · phone and dash map",
+            title = stringResource(R.string.settings_maps_map_title, region),
+            subtitle = stringResource(R.string.settings_maps_map_subtitle, fmtSize(m.map.sizeMb)),
             installed = status[RegionAsset.MAP]?.installed == true,
             updateAvailable = status[RegionAsset.MAP]?.updateAvailable == true,
             busy = busy,
-            deleteTitle = "Delete $region map?",
-            deleteBody = "The map falls back to online tiles until you download it again.",
+            deleteTitle = stringResource(R.string.settings_maps_delete_map_title, region),
+            deleteBody = stringResource(R.string.settings_maps_delete_map_body),
             onDownload = { viewModel.download(RegionAsset.MAP) },
             onDelete = { viewModel.delete(RegionAsset.MAP) },
         )
         Spacer(Modifier.height(Space.xl))
 
-        SectionLabel("Routing (how routes are found)")
+        SectionLabel(stringResource(R.string.settings_maps_section_routing))
         AssetCard(
-            title = "$region routing",
-            subtitle = "~${fmtSize(m.routing.sizeMb)} · motorcycle routes anywhere in $region",
+            title = stringResource(R.string.settings_maps_routing_title, region),
+            subtitle = stringResource(R.string.settings_maps_routing_subtitle, fmtSize(m.routing.sizeMb), region),
             installed = status[RegionAsset.ROUTING]?.installed == true,
             updateAvailable = status[RegionAsset.ROUTING]?.updateAvailable == true,
             busy = busy,
-            deleteTitle = "Delete $region routing?",
-            deleteBody = "Navigation falls back to online routing until you download it again.",
+            deleteTitle = stringResource(R.string.settings_maps_delete_routing_title, region),
+            deleteBody = stringResource(R.string.settings_maps_delete_routing_body),
             onDownload = { viewModel.download(RegionAsset.ROUTING) },
             onDelete = { viewModel.delete(RegionAsset.ROUTING) },
         )
         m.search?.let { s ->
             Spacer(Modifier.height(Space.xl))
-            SectionLabel("Search (find addresses offline)")
+            SectionLabel(stringResource(R.string.settings_maps_section_search))
             AssetCard(
-                title = "$region addresses & places",
-                subtitle = "~${fmtSize(s.sizeMb)} download · ${fmtSize(s.installedMb)} on device · \"Street 1234, Town\"",
+                title = stringResource(R.string.settings_maps_search_title, region),
+                subtitle = stringResource(R.string.settings_maps_search_subtitle, fmtSize(s.sizeMb), fmtSize(s.installedMb)),
                 installed = status[RegionAsset.SEARCH]?.installed == true,
                 updateAvailable = status[RegionAsset.SEARCH]?.updateAvailable == true,
                 busy = busy,
-                deleteTitle = "Delete offline search?",
-                deleteBody = "Search will only work with an internet connection.",
+                deleteTitle = stringResource(R.string.settings_maps_delete_search_title),
+                deleteBody = stringResource(R.string.settings_maps_delete_search_body),
                 onDownload = { viewModel.download(RegionAsset.SEARCH) },
                 onDelete = { viewModel.delete(RegionAsset.SEARCH) },
             )
@@ -189,8 +190,9 @@ fun RegionDownloadScreen(
     Spacer(Modifier.height(Space.s))
 }
 
+@Composable
 private fun fmtSize(mb: Int): String =
-    if (mb >= 1024) "%.1f GB".format(mb / 1024f) else "$mb MB"
+    if (mb >= 1024) stringResource(R.string.settings_maps_size_gb, mb / 1024f) else stringResource(R.string.settings_maps_size_mb, mb)
 
 /** A single downloadable asset (map or routing) with download / update / delete affordances. */
 @Composable
@@ -214,23 +216,23 @@ private fun AssetCard(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Text(title, color = OnSurface, fontSize = TextSize.body)
-                if (updateAvailable) Text("Update available", color = GoldAccent, fontSize = TextSize.micro)
+                if (updateAvailable) Text(stringResource(R.string.settings_maps_update_available), color = GoldAccent, fontSize = TextSize.micro)
             }
             Text(subtitle, color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
         }
         when {
             busy -> Text("…", color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.small)
-            updateAvailable -> TextButton(onClick = onDownload) { Text("Update", color = GoldAccent, fontSize = TextSize.small) }
-            installed -> Text("Delete", color = Error, fontSize = TextSize.small, modifier = Modifier.clickable { confirm = true })
-            else -> TextButton(onClick = onDownload) { Text("Download", color = GoldAccent, fontSize = TextSize.small) }
+            updateAvailable -> TextButton(onClick = onDownload) { Text(stringResource(R.string.settings_maps_update), color = GoldAccent, fontSize = TextSize.small) }
+            installed -> Text(stringResource(R.string.settings_maps_delete), color = Error, fontSize = TextSize.small, modifier = Modifier.clickable { confirm = true })
+            else -> TextButton(onClick = onDownload) { Text(stringResource(R.string.settings_maps_download), color = GoldAccent, fontSize = TextSize.small) }
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(deleteTitle) },
         text = { Text(deleteBody) },
-        confirmButton = { TextButton(onClick = { onDelete(); confirm = false }) { Text("Delete", color = Error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onDelete(); confirm = false }) { Text(stringResource(R.string.settings_maps_delete), color = Error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.settings_maps_cancel)) } },
     )
 }
 
@@ -239,7 +241,7 @@ private fun DownloadProgressCard(state: DownloadState.Downloading) {
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(DarkSurface).padding(Space.l),
     ) {
-        Text("Downloading ${state.regionName}", color = OnSurface, fontSize = TextSize.body)
+        Text(stringResource(R.string.settings_maps_downloading, state.regionName), color = OnSurface, fontSize = TextSize.body)
         Spacer(Modifier.height(Space.s))
         LinearProgressIndicator(
             progress = { state.progress },

@@ -114,7 +114,30 @@ object OsrmClient {
         )
     }
 
-    private fun buildInstruction(type: ManeuverType, road: String): String = when (type) {
+    private fun buildInstruction(type: ManeuverType, road: String): String =
+        if (java.util.Locale.getDefault().language == "es") buildInstructionEs(type, road) else buildInstructionEn(type, road)
+
+    /** Spanish (neutral) instruction text, matching the app language. */
+    private fun buildInstructionEs(type: ManeuverType, road: String): String = when (type) {
+        ManeuverType.DEPART -> "Salga por $road"
+        ManeuverType.ARRIVE -> "Llegó a su destino"
+        ManeuverType.TURN_LEFT -> "Gire a la izquierda en $road"
+        ManeuverType.TURN_RIGHT -> "Gire a la derecha en $road"
+        ManeuverType.SLIGHT_LEFT -> "Gire levemente a la izquierda en $road"
+        ManeuverType.SLIGHT_RIGHT -> "Gire levemente a la derecha en $road"
+        ManeuverType.KEEP_LEFT -> "Manténgase a la izquierda en $road"
+        ManeuverType.KEEP_RIGHT -> "Manténgase a la derecha en $road"
+        ManeuverType.MERGE_LEFT -> "Incorpórese por la izquierda en $road"
+        ManeuverType.MERGE_RIGHT -> "Incorpórese por la derecha en $road"
+        ManeuverType.FERRY -> "Tome el ferry"
+        ManeuverType.SHARP_LEFT -> "Gire cerrado a la izquierda en $road"
+        ManeuverType.SHARP_RIGHT -> "Gire cerrado a la derecha en $road"
+        ManeuverType.UTURN -> "Dé la vuelta en U"
+        ManeuverType.ROUNDABOUT -> "En la rotonda, tome $road"
+        ManeuverType.CONTINUE -> "Siga por $road"
+    }
+
+    private fun buildInstructionEn(type: ManeuverType, road: String): String = when (type) {
         ManeuverType.DEPART -> "Head out on $road"
         ManeuverType.ARRIVE -> "Arrive at destination"
         ManeuverType.TURN_LEFT -> "Turn left onto $road"

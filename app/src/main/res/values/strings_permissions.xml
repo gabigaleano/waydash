@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perm_location_title">Location</string>
+    <string name="perm_location_desc">GPS position for navigation and dash map</string>
+    <string name="perm_bg_location_title">Background location</string>
+    <string name="perm_bg_location_desc">Keep streaming to dash with screen off</string>
+    <string name="perm_listener_title">Notification listener</string>
+    <string name="perm_listener_desc">Read music metadata from Spotify, YT Music</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_desc">Show streaming status while riding</string>
+    <string name="perm_phone_title">Phone (optional)</string>
+    <string name="perm_phone_desc">Show incoming calls on the dash</string>
+    <string name="perm_heading">Permissions needed to ride</string>
+    <string name="perm_continue">Continue</string>
+    <string name="perm_grant_all">Grant all permissions to continue</string>
+    <string name="perm_granted">Granted</string>
+    <string name="perm_grant">Grant</string>
+</resources>

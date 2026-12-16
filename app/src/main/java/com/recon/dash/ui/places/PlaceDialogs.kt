@@ -22,7 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.recon.dash.R
 import androidx.compose.ui.unit.sp
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
@@ -93,17 +95,17 @@ fun EditPlaceDialog(
             TextButton(onClick = {
                 onSave(PlaceEdit(name.trim().ifBlank { place.name }, iconKey, type,
                     typeName.trim().ifBlank { "Other" }, color))
-            }) { Text("Save", color = GoldAccent) }
+            }) { Text(stringResource(R.string.common_save), color = GoldAccent) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurface.copy(alpha = 0.6f)) } },
-        title = { Text("Edit place", color = OnSurface, fontSize = TextSize.headline) },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel), color = OnSurface.copy(alpha = 0.6f)) } },
+        title = { Text(stringResource(R.string.places_edit_place), color = OnSurface, fontSize = TextSize.headline) },
         containerColor = DarkSurface,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.places_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -113,24 +115,24 @@ fun EditPlaceDialog(
                         fontSize = TextSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SmallAction(Icons.Rounded.EditLocationAlt, "Change location", OnSurface, onChangeLocation)
+                    SmallAction(Icons.Rounded.EditLocationAlt, stringResource(R.string.places_change_location), OnSurface, onChangeLocation)
                     SmallAction(
                         Icons.Rounded.DeleteOutline,
-                        if (confirmDelete) "Tap to confirm" else "Delete",
+                        if (confirmDelete) stringResource(R.string.places_tap_to_confirm) else stringResource(R.string.common_delete),
                         TileRed,
                     ) { if (confirmDelete) onDelete() else confirmDelete = true }
                 }
 
-                SectionLabel("Type")
+                SectionLabel(stringResource(R.string.places_type))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     for (t in PRESET_TYPES) {
-                        TypeChip(t.presetName(), selected = t == type) {
+                        TypeChip(t.displayName(), selected = t == type) {
                             if (iconKey == type.defaultIconKey()) iconKey = t.defaultIconKey()
                             type = t
                         }
                     }
                     if (otherSlot != null) {
-                        TypeChip("Other", selected = type.isOther) {
+                        TypeChip(stringResource(R.string.places_type_other), selected = type.isOther) {
                             if (iconKey == type.defaultIconKey()) iconKey = otherSlot.defaultIconKey()
                             type = otherSlot
                         }
@@ -140,7 +142,7 @@ fun EditPlaceDialog(
                     OutlinedTextField(
                         value = typeName,
                         onValueChange = { typeName = it },
-                        label = { Text("Type name (e.g. Mechanic)") },
+                        label = { Text(stringResource(R.string.places_type_name_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -148,12 +150,12 @@ fun EditPlaceDialog(
                 val other = places[type]?.takeIf { type != place.slot }
                 if (other != null) {
                     Text(
-                        "\"${other.name}\" is ${type.presetName()} now; it will become ${place.typeName}.",
+                        stringResource(R.string.places_swap_note, other.name, type.displayName(), place.displayTypeName()),
                         color = GoldAccent.copy(alpha = 0.8f), fontSize = TextSize.caption,
                     )
                 }
 
-                SectionLabel("Colour")
+                SectionLabel(stringResource(R.string.places_colour))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     items(PLACE_COLORS) { c ->
                         val argb = if (c == Color.Unspecified) 0 else c.toArgb()
@@ -173,7 +175,7 @@ fun EditPlaceDialog(
                     }
                 }
 
-                SectionLabel("Icon")
+                SectionLabel(stringResource(R.string.places_icon))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     items(PlaceIcons.all) { (key, vector) ->
                         val selected = key == iconKey
@@ -242,8 +244,8 @@ fun ChoosePlaceTypeDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = OnSurface.copy(alpha = 0.6f)) } },
-        title = { Text("What kind of place?", color = OnSurface) },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel), color = OnSurface.copy(alpha = 0.6f)) } },
+        title = { Text(stringResource(R.string.places_choose_type_title), color = OnSurface) },
         containerColor = DarkSurface,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -258,9 +260,9 @@ fun ChoosePlaceTypeDialog(
                         Icon(PlaceIcons.forSlot(t), null, tint = GoldAccent, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(Space.m))
                         Column(Modifier.weight(1f)) {
-                            Text(if (t.isOther) "Other (name it yourself)" else t.presetName(), color = OnSurface, fontSize = TextSize.bodyLarge)
+                            Text(if (t.isOther) stringResource(R.string.places_other_name_it) else t.displayName(), color = OnSurface, fontSize = TextSize.bodyLarge)
                             if (existing != null) {
-                                Text("Replaces ${existing.name}", color = OnSurface.copy(alpha = 0.45f), fontSize = TextSize.caption,
+                                Text(stringResource(R.string.places_replaces, existing.slot.displayLabel(existing.name)), color = OnSurface.copy(alpha = 0.45f), fontSize = TextSize.caption,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

@@ -23,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.recon.dash.R
+import com.recon.dash.ui.places.displayName
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,7 +39,6 @@ import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
-import com.recon.dash.data.presetName
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.RecentSearchStore
 import com.recon.dash.search.SearchResult
@@ -170,11 +172,11 @@ fun PickOnMapScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Rounded.ArrowBack, "Back", tint = OnSurface.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.ArrowBack, stringResource(R.string.common_back), tint = OnSurface.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(Space.s))
             Text(
-                text = if (saveSlot != null) "Move the map to set ${saveSlot.presetName()}" else "Move the map to place the pin",
+                text = if (saveSlot != null) stringResource(R.string.map_move_to_set, saveSlot.displayName()) else stringResource(R.string.map_move_to_place_pin),
                 color = OnSurface.copy(alpha = 0.75f), fontSize = TextSize.body, fontWeight = FontWeight.Medium,
             )
         }
@@ -190,7 +192,7 @@ fun PickOnMapScreen(
             PickedPlaceCard(
                 place = place,
                 loading = loading,
-                actionLabel = if (saveSlot != null) "Save" else "Go",
+                actionLabel = stringResource(if (saveSlot != null) R.string.common_save else R.string.map_go),
                 onAction = { viewModel.confirm { onPicked(it, saveSlot != null) } },
                 onClose = null,
             )
@@ -204,7 +206,7 @@ internal fun RecenterButton(onClick: () -> Unit) {
         modifier = Modifier.size(48.dp).clip(CircleShape).background(DarkSurface).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.MyLocation, "My location", tint = GoldAccent, modifier = Modifier.size(24.dp))
+        Icon(Icons.Rounded.MyLocation, stringResource(R.string.map_my_location), tint = GoldAccent, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -229,7 +231,7 @@ internal fun PickedPlaceCard(
             Text(
                 text = when {
                     place == null -> "…"
-                    loading && place.type == "pin" -> "Looking up…"
+                    loading && place.type == "pin" -> stringResource(R.string.map_looking_up)
                     else -> place.name
                 },
                 color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold,
@@ -252,7 +254,7 @@ internal fun PickedPlaceCard(
         }
         if (onClose != null) {
             IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.Close, "Clear pin", tint = OnSurfaceDim, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Close, stringResource(R.string.map_clear_pin), tint = OnSurfaceDim, modifier = Modifier.size(20.dp))
             }
         }
     }

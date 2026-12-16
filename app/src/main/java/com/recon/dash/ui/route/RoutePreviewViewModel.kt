@@ -1,5 +1,7 @@
 package com.recon.dash.ui.route
 
+import com.recon.dash.R
+
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -89,7 +91,7 @@ class RoutePreviewViewModel @Inject constructor(
     private val _selectedGeometry = MutableStateFlow<List<com.recon.dash.dash.nav.GeoPoint>>(emptyList())
     val selectedGeometry = _selectedGeometry.asStateFlow()
 
-    private val destName: String = savedStateHandle.get<String>("destName") ?: "Destination"
+    private val destName: String = savedStateHandle.get<String>("destName") ?: context.getString(R.string.route_destination_default)
     val destLat: Double = savedStateHandle.get<String>("destLat")?.toDoubleOrNull() ?: 0.0
     val destLng: Double = savedStateHandle.get<String>("destLng")?.toDoubleOrNull() ?: 0.0
     private val originLat: Double = savedStateHandle.get<String>("originLat")?.toDoubleOrNull() ?: 0.0
@@ -183,9 +185,9 @@ class RoutePreviewViewModel @Inject constructor(
                     } else {
                         val msg = when (val err = result.error) {
                             is com.recon.dash.dash.nav.RouterError.GraphNotLoaded -> err.message
-                            is com.recon.dash.dash.nav.RouterError.NoRouteFound -> "No route found to destination"
-                            is com.recon.dash.dash.nav.RouterError.RoutingFailed -> "Routing error: ${err.cause.message}"
-                            is com.recon.dash.dash.nav.RouterError.OffGraph -> "No route found to destination"
+                            is com.recon.dash.dash.nav.RouterError.NoRouteFound -> context.getString(R.string.route_error_no_route)
+                            is com.recon.dash.dash.nav.RouterError.RoutingFailed -> context.getString(R.string.route_error_routing, err.cause.message)
+                            is com.recon.dash.dash.nav.RouterError.OffGraph -> context.getString(R.string.route_error_no_route)
                         }
                         _state.value = RoutePreviewState.Error(msg)
                     }

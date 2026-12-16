@@ -105,7 +105,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
         } else {
             android.widget.Toast.makeText(
-                context, "Couldn't find a location in what was shared", android.widget.Toast.LENGTH_LONG,
+                context, context.getString(com.recon.dash.R.string.share_not_found), android.widget.Toast.LENGTH_LONG,
             ).show()
         }
     }
@@ -113,7 +113,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             confirmButton = {},
-            title = { androidx.compose.material3.Text("Opening shared location…") },
+            title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.recon.dash.R.string.share_opening)) },
             text = { androidx.compose.material3.LinearProgressIndicator() },
         )
     }

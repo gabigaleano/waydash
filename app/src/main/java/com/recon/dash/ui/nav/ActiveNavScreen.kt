@@ -1,5 +1,9 @@
 package com.recon.dash.ui.nav
 
+import com.recon.dash.R
+
+import androidx.compose.ui.res.stringResource
+
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -113,7 +117,7 @@ fun ActiveNavScreen(
                         .padding(horizontal = Space.m, vertical = Space.s),
                 ) {
                     Text(
-                        "Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.",
+                        stringResource(R.string.nav_battery_saver_warning),
                         color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
                     )
                 }
@@ -130,7 +134,7 @@ fun ActiveNavScreen(
                         .padding(horizontal = Space.m, vertical = Space.s),
                 ) {
                     Text(
-                        "WiFi is OFF — tap to turn it on and reach the dash.",
+                        stringResource(R.string.nav_wifi_off_warning),
                         color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
                     )
                 }
@@ -138,7 +142,7 @@ fun ActiveNavScreen(
             }
 
             if (navState.speedAlertActive) {
-                Text("SLOW DOWN", color = Error, fontSize = TextSize.body, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.nav_slow_down), color = Error, fontSize = TextSize.body, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(Space.s))
             }
 
@@ -157,7 +161,7 @@ fun ActiveNavScreen(
                         modifier = Modifier.padding(Space.xl).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("Navigation Ended", color = Success, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.nav_ended), color = Success, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
                         Text(
                             text = navState.destinationName,
                             color = OnSurface,
@@ -169,10 +173,10 @@ fun ActiveNavScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                             ) {
-                                SummaryStat("Distance", formatSummaryDistance(s.distanceMeters))
-                                SummaryStat("Time", formatSummaryDuration(s.durationSeconds))
-                                SummaryStat("Avg speed", "${s.avgSpeedKmh.toInt()} km/h")
-                                s.fuelLitres?.let { SummaryStat("Fuel", com.recon.dash.data.formatLitres(it)) }
+                                SummaryStat(stringResource(R.string.nav_stat_distance), formatSummaryDistance(s.distanceMeters))
+                                SummaryStat(stringResource(R.string.nav_stat_time), formatSummaryDuration(s.durationSeconds))
+                                SummaryStat(stringResource(R.string.nav_stat_avg_speed), "${s.avgSpeedKmh.toInt()} km/h")
+                                s.fuelLitres?.let { SummaryStat(stringResource(R.string.nav_stat_fuel), com.recon.dash.data.formatLitres(it)) }
                             }
                         }
                     }
@@ -185,13 +189,13 @@ fun ActiveNavScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         if (navState.rerouting) {
                             Text(
-                                text = "Rerouting…",
+                                text = stringResource(R.string.nav_rerouting),
                                 color = GoldAccent,
                                 fontSize = TextSize.headline,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Finding a new route from here",
+                                text = stringResource(R.string.nav_rerouting_detail),
                                 color = OnSurface.copy(alpha = 0.7f),
                                 fontSize = TextSize.body,
                             )
@@ -209,7 +213,7 @@ fun ActiveNavScreen(
                             )
                             if (navState.currentStreet.isNotBlank()) {
                                 Text(
-                                    text = "On ${navState.currentStreet}",
+                                    text = stringResource(R.string.nav_on_street, navState.currentStreet),
                                     color = OnSurface.copy(alpha = 0.55f),
                                     fontSize = TextSize.caption,
                                 )
@@ -277,7 +281,7 @@ fun ActiveNavScreen(
             ),
         ) {
             Text(
-                if (navState.arrived) "Done" else "End Navigation",
+                if (navState.arrived) stringResource(R.string.common_done) else stringResource(R.string.nav_end),
                 fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold,
             )
         }
@@ -303,7 +307,7 @@ private fun FuelRow(card: FuelCard, onAdd: (com.recon.dash.fuel.FuelStation) -> 
         )
         card.station?.let { station ->
             TextButton(onClick = { if (card.isStop) onRemove() else onAdd(station) }) {
-                Text(if (card.isStop) "Remove" else "Add stop", color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
+                Text(if (card.isStop) stringResource(R.string.common_remove) else stringResource(R.string.nav_fuel_add_stop), color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -332,7 +336,7 @@ private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
             )
         }
         if (limit.estimated) {
-            Text("est.", color = OnSurface.copy(alpha = 0.7f), fontSize = TextSize.micro,
+            Text(stringResource(R.string.nav_speed_estimated), color = OnSurface.copy(alpha = 0.7f), fontSize = TextSize.micro,
                 modifier = Modifier.clip(RoundedCornerShape(Radius.xs)).background(DarkSurface.copy(alpha = 0.85f))
                     .padding(horizontal = Space.xxs))
         }
@@ -387,9 +391,9 @@ private fun DashStatusBadge(status: String) {
     ) {
         Text(
             text = when {
-                isConnected -> "Dash connected"
-                heldByOtherApp -> "Close the Royal Enfield app"
-                else -> "Dash not connected"
+                isConnected -> stringResource(R.string.nav_dash_connected)
+                heldByOtherApp -> stringResource(R.string.nav_close_re_app)
+                else -> stringResource(R.string.nav_dash_not_connected)
             },
             color = color,
             fontSize = TextSize.caption,

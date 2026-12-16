@@ -1,5 +1,8 @@
 package com.recon.dash.ui.history
 
+import com.recon.dash.R
+import android.content.Context
+
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.data.RideRecord
 import com.recon.dash.search.AreaFormat
@@ -48,7 +51,7 @@ object RidePlaces {
     /** Ends up to this far from the destination count as having reached it (parking, one-ways). */
     private const val REACHED_M = 300.0
 
-    suspend fun forRide(ride: RideRecord): RideEnds {
+    suspend fun forRide(ride: RideRecord, context: Context): RideEnds {
         val stop = GeoPoint(ride.endLat, ride.endLng)
         val start = lookup(ride.startLat, ride.startLng)
         val stopPlace = lookup(stop.lat, stop.lng)
@@ -59,14 +62,14 @@ object RidePlaces {
         return RideEnds(
             start = start,
             end = when {
-                missed -> stopPlace ?: RidePlace("Unknown place", null, null)
+                missed -> stopPlace ?: RidePlace(context.getString(R.string.history_unknown_place), null, null)
                 chosen != null -> RidePlace(chosen, stopPlace?.short, stopPlace?.full)
                 else -> stopPlace
             },
             missedDestination = chosen.takeIf { missed },
             again = chosenAt ?: stop,
             // Without the destination's position the ride's end is all there is: name it as such.
-            againName = (if (chosenAt != null) chosen else stopPlace?.cardLine() ?: chosen) ?: "Ride end",
+            againName = (if (chosenAt != null) chosen else stopPlace?.cardLine() ?: chosen) ?: context.getString(R.string.history_ride_end),
         )
     }
 

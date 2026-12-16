@@ -148,8 +148,8 @@ class DashKeepAliveService : Service() {
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID, "Dash streaming", NotificationManager.IMPORTANCE_LOW
-                ).apply { description = "Keeps the map streaming to the Tripper Dash" }
+                    CHANNEL_ID, getString(R.string.notif_streaming_channel), NotificationManager.IMPORTANCE_LOW
+                ).apply { description = getString(R.string.notif_streaming_channel_desc) }
             )
         }
     }
@@ -167,8 +167,8 @@ class DashKeepAliveService : Service() {
             @Suppress("DEPRECATION") Notification.Builder(this)
 
         return builder
-            .setContentTitle("Recon Dash is running")
-            .setContentText("Connected to the dash or looking for it. Screen can stay off.")
+            .setContentTitle(getString(R.string.notif_running_title))
+            .setContentText(getString(R.string.notif_running_text))
             .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .setContentIntent(open)

@@ -1,5 +1,8 @@
 package com.recon.dash.ui.history
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,6 +16,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RideDetailViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dao: RideRecordDao,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -29,7 +33,7 @@ class RideDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val r = dao.getById(rideId)
             _ride.value = r
-            if (r != null) _ends.value = RidePlaces.forRide(r)
+            if (r != null) _ends.value = RidePlaces.forRide(r, context)
         }
     }
 

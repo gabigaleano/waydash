@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="places_type_home">Home</string>
+    <string name="places_type_office">Office</string>
+    <string name="places_type_gym">Gym</string>
+    <string name="places_type_friend_1">Friend 1</string>
+    <string name="places_type_friend_2">Friend 2</string>
+    <string name="places_type_fuel">Fuel</string>
+    <string name="places_type_food">Food</string>
+    <string name="places_type_other">Other</string>
+
+    <string name="places_saved_places">Saved Places</string>
+    <string name="places_pinned">Pinned</string>
+    <string name="places_custom">Custom</string>
+    <string name="places_tap_to_set">Tap to set</string>
+    <string name="places_clear">Clear</string>
+    <string name="places_add_place">Add place</string>
+
+    <string name="places_edit_place">Edit place</string>
+    <string name="places_name">Name</string>
+    <string name="places_change_location">Change location</string>
+    <string name="places_tap_to_confirm">Tap to confirm</string>
+    <string name="places_type">Type</string>
+    <string name="places_type_name_hint">Type name (e.g. Mechanic)</string>
+    <string name="places_swap_note">\"%1$s\" is %2$s now; it will become %3$s.</string>
+    <string name="places_colour">Colour</string>
+    <string name="places_icon">Icon</string>
+    <string name="places_choose_type_title">What kind of place?</string>
+    <string name="places_other_name_it">Other (name it yourself)</string>
+    <string name="places_replaces">Replaces %1$s</string>
+</resources>

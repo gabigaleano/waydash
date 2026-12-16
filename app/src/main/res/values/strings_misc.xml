@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_mode_fastest">Fastest</string>
+    <string name="route_mode_balanced">Balanced</string>
+    <string name="route_mode_avoid_highways">Avoid highways</string>
+    <string name="route_mode_explore">Explore</string>
+    <string name="route_mode_shortest">Shortest</string>
+    <string name="region_manifest_failed">Couldn\'t load the region manifest — check the connection</string>
+    <string name="region_download_failed">%1$s download failed: %2$s</string>
+    <string name="share_not_found">Couldn\'t find a location in what was shared</string>
+    <string name="share_opening">Opening shared location…</string>
+</resources>

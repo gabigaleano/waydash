@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="garage_title">Garage</string>
+    <string name="garage_close">Close</string>
+    <string name="garage_service_tracker">Service Tracker</string>
+    <string name="garage_loading_services">Loading service items...</string>
+    <string name="garage_odometer">Odometer</string>
+    <string name="garage_fuel">Fuel</string>
+    <string name="garage_avg_mileage">Avg mileage</string>
+    <string name="garage_last_30_days">Last 30 days</string>
+    <string name="garage_log_fuel">Log fuel</string>
+    <string name="garage_find_fuel">Find fuel</string>
+    <string name="garage_nearby_stations">Nearby Fuel Stations</string>
+    <string name="garage_dismiss">Dismiss</string>
+    <string name="garage_km_remaining">%1$d km remaining</string>
+    <string name="garage_overdue_by">Overdue by %1$d km</string>
+    <string name="garage_mark_done">Mark done</string>
+    <string name="garage_mark_item_done">Mark %1$s Done</string>
+    <string name="garage_cost_optional">Cost ($, optional)</string>
+    <string name="garage_cost">Cost ($)</string>
+    <string name="garage_cost_example_service">e.g. 1500</string>
+    <string name="garage_cost_example_fuel">e.g. 1250</string>
+    <string name="garage_skip_cost">Skip cost</string>
+    <string name="garage_save">Save</string>
+    <string name="garage_log_fuel_title">Log Fuel</string>
+    <string name="garage_litres">Litres</string>
+    <string name="garage_litres_example">e.g. 12.5</string>
+    <string name="garage_odometer_km">Odometer (km)</string>
+    <string name="garage_odometer_example">e.g. 5420</string>
+    <string name="garage_error_no_stations">No fuel stations found nearby</string>
+    <string name="garage_error_search_failed">Search failed. Check internet connection.</string>
+    <string name="garage_item_engine_oil">Engine oil</string>
+    <string name="garage_item_oil_filter">Oil filter</string>
+    <string name="garage_item_air_filter">Air filter</string>
+    <string name="garage_item_chain_lube">Chain lube</string>
+    <string name="garage_item_brake_pads">Brake pads inspect</string>
+    <string name="garage_item_tyre">Tyre inspect</string>
+</resources>

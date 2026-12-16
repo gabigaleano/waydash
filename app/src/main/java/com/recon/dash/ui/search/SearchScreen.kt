@@ -31,11 +31,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.recon.dash.R
+import com.recon.dash.ui.places.displayName
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.util.LocationHelper
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.FavoriteSlot
-import com.recon.dash.data.presetName
 import com.recon.dash.search.SearchResult
 import com.recon.dash.ui.theme.*
 
@@ -71,7 +73,7 @@ fun SearchScreen(
 
         if (saveSlot != null) {
             Text(
-                text = if (viewModel.relocate) "New location for: ${slotLabel(saveSlot)}" else "Saving as: ${slotLabel(saveSlot)}",
+                text = stringResource(if (viewModel.relocate) R.string.search_new_location_for else R.string.search_saving_as, saveSlot.displayName()),
                 color = GoldAccent,
                 fontSize = TextSize.small,
                 fontWeight = FontWeight.Medium,
@@ -98,7 +100,7 @@ fun SearchScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(R.string.common_close),
                     tint = OnSurfaceDim,
                     modifier = Modifier.size(22.dp),
                 )
@@ -124,13 +126,13 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "No results found", color = OnSurfaceDim, fontSize = TextSize.body)
+                Text(text = stringResource(R.string.search_no_results), color = OnSurfaceDim, fontSize = TextSize.body)
             }
         }
 
         if (showRecents) {
             Text(
-                text = "Recent",
+                text = stringResource(R.string.search_recent),
                 color = OnSurfaceDim,
                 fontSize = TextSize.caption,
                 fontWeight = FontWeight.Medium,
@@ -201,7 +203,7 @@ private fun SearchField(
         Box(modifier = Modifier.weight(1f)) {
             if (value.isEmpty()) {
                 Text(
-                    text = "Search places",
+                    text = stringResource(R.string.search_placeholder),
                     color = OnSurface.copy(alpha = 0.35f),
                     fontSize = TextSize.bodyLarge,
                 )
@@ -234,8 +236,8 @@ private fun PickOnMapRow(onClick: () -> Unit) {
     ) {
         Icon(Icons.Rounded.Map, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text("Choose on map", color = OnSurface, fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
-            Text("Move the map to set the point", color = OnSurfaceDim, fontSize = TextSize.small, maxLines = 1)
+            Text(stringResource(R.string.search_choose_on_map), color = OnSurface, fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.search_move_map_hint), color = OnSurfaceDim, fontSize = TextSize.small, maxLines = 1)
         }
     }
 }
@@ -276,7 +278,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
         }
         if (saveMode) {
             Text(
-                text = "Save",
+                text = stringResource(R.string.common_save),
                 color = GoldAccent,
                 fontSize = TextSize.small,
                 fontWeight = FontWeight.SemiBold,
@@ -284,8 +286,6 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
         }
     }
 }
-
-private fun slotLabel(slot: FavoriteSlot): String = slot.presetName()
 
 /** "350 m", "1.3 km", "24 km" — straight-line distance from the rider. */
 private fun formatDistance(m: Double): String = when {

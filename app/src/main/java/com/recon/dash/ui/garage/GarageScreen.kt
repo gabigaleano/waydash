@@ -1,5 +1,8 @@
 package com.recon.dash.ui.garage
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -63,7 +66,7 @@ fun GarageScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Garage",
+                text = stringResource(R.string.garage_title),
                 color = OnSurface,
                 fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
@@ -74,7 +77,7 @@ fun GarageScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(R.string.garage_close),
                     tint = OnSurfaceDim,
                     modifier = Modifier.size(22.dp),
                 )
@@ -116,7 +119,7 @@ fun GarageScreen(
 
             // Service items
             Text(
-                text = "Service Tracker",
+                text = stringResource(R.string.garage_service_tracker),
                 color = OnSurface.copy(alpha = 0.5f),
                 fontSize = TextSize.small,
                 fontWeight = FontWeight.Medium,
@@ -127,7 +130,7 @@ fun GarageScreen(
 
             serviceSheetItem?.let { item ->
                 ServiceDoneSheet(
-                    itemName = item.item.name,
+                    itemName = serviceItemName(item.item.name),
                     onDismiss = { serviceSheetItem = null },
                     onSubmit = { cost ->
                         viewModel.markServiceDone(item.item.id, cost)
@@ -157,7 +160,7 @@ fun GarageScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "Loading service items...",
+                            text = stringResource(R.string.garage_loading_services),
                             color = OnSurfaceDim,
                             fontSize = TextSize.body,
                         )
@@ -168,6 +171,18 @@ fun GarageScreen(
             Spacer(Modifier.height(Space.xxxl))
         }
     }
+}
+
+/** Default service items are stored with English names; show them translated, rider-made ones as typed. */
+@Composable
+private fun serviceItemName(name: String): String = when (name) {
+    "Engine oil" -> stringResource(R.string.garage_item_engine_oil)
+    "Oil filter" -> stringResource(R.string.garage_item_oil_filter)
+    "Air filter" -> stringResource(R.string.garage_item_air_filter)
+    "Chain lube" -> stringResource(R.string.garage_item_chain_lube)
+    "Brake pads inspect" -> stringResource(R.string.garage_item_brake_pads)
+    "Tyre inspect" -> stringResource(R.string.garage_item_tyre)
+    else -> name
 }
 
 @Composable
@@ -192,7 +207,7 @@ private fun OdometerCard(odometer: Int) {
             )
             Column {
                 Text(
-                    text = "Odometer",
+                    text = stringResource(R.string.garage_odometer),
                     color = OnSurface.copy(alpha = 0.5f),
                     fontSize = TextSize.caption,
                 )
@@ -220,7 +235,7 @@ private fun FuelStatsCard(
     ) {
         Column(modifier = Modifier.padding(Space.xl)) {
             Text(
-                text = "Fuel",
+                text = stringResource(R.string.garage_fuel),
                 color = OnSurface,
                 fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -233,7 +248,7 @@ private fun FuelStatsCard(
             ) {
                 Column {
                     Text(
-                        text = "Avg mileage",
+                        text = stringResource(R.string.garage_avg_mileage),
                         color = OnSurface.copy(alpha = 0.5f),
                         fontSize = TextSize.caption,
                     )
@@ -246,7 +261,7 @@ private fun FuelStatsCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Last 30 days",
+                        text = stringResource(R.string.garage_last_30_days),
                         color = OnSurface.copy(alpha = 0.5f),
                         fontSize = TextSize.caption,
                     )
@@ -280,7 +295,7 @@ private fun FuelStatsCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(Space.xs))
-                    Text("Log fuel", fontSize = TextSize.small, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.garage_log_fuel), fontSize = TextSize.small, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
                     onClick = onFindFuel,
@@ -294,7 +309,7 @@ private fun FuelStatsCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(Space.xs))
-                    Text("Find fuel", fontSize = TextSize.small)
+                    Text(stringResource(R.string.garage_find_fuel), fontSize = TextSize.small)
                 }
             }
         }
@@ -319,7 +334,7 @@ private fun NearbyFuelCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Nearby Fuel Stations",
+                    text = stringResource(R.string.garage_nearby_stations),
                     color = OnSurface,
                     fontSize = TextSize.body,
                     fontWeight = FontWeight.SemiBold,
@@ -330,7 +345,7 @@ private fun NearbyFuelCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = stringResource(R.string.garage_dismiss),
                         tint = OnSurfaceDim,
                         modifier = Modifier.size(16.dp),
                     )
@@ -418,9 +433,9 @@ private fun ServiceRow(
         ServiceStatus.OVERDUE -> Error
     }
     val statusText = when (displayItem.status) {
-        ServiceStatus.OK -> "${displayItem.remainingKm} km remaining"
-        ServiceStatus.DUE_SOON -> "${displayItem.remainingKm} km remaining"
-        ServiceStatus.OVERDUE -> "Overdue by ${-displayItem.remainingKm} km"
+        ServiceStatus.OK -> stringResource(R.string.garage_km_remaining, displayItem.remainingKm)
+        ServiceStatus.DUE_SOON -> stringResource(R.string.garage_km_remaining, displayItem.remainingKm)
+        ServiceStatus.OVERDUE -> stringResource(R.string.garage_overdue_by, -displayItem.remainingKm)
     }
 
     Row(
@@ -438,7 +453,7 @@ private fun ServiceRow(
         Spacer(Modifier.width(Space.m))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = displayItem.item.name,
+                text = serviceItemName(displayItem.item.name),
                 color = OnSurface,
                 fontSize = TextSize.bodyLarge,
             )
@@ -453,7 +468,7 @@ private fun ServiceRow(
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Text(
-                text = "Mark done",
+                text = stringResource(R.string.garage_mark_done),
                 color = GoldAccent,
                 fontSize = TextSize.caption,
             )
@@ -484,7 +499,7 @@ private fun ServiceDoneSheet(
                 .padding(bottom = Space.xxxl),
         ) {
             Text(
-                text = "Mark $itemName Done",
+                text = stringResource(R.string.garage_mark_item_done, itemName),
                 color = OnSurface,
                 fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
@@ -494,8 +509,8 @@ private fun ServiceDoneSheet(
             SheetTextField(
                 value = cost,
                 onValueChange = { cost = it },
-                label = "Cost (\$, optional)",
-                placeholder = "e.g. 1500",
+                label = stringResource(R.string.garage_cost_optional),
+                placeholder = stringResource(R.string.garage_cost_example_service),
             )
             Spacer(Modifier.height(Space.xxl))
 
@@ -509,7 +524,7 @@ private fun ServiceDoneSheet(
                     shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = OnSurface),
                 ) {
-                    Text("Skip cost", fontSize = TextSize.body)
+                    Text(stringResource(R.string.garage_skip_cost), fontSize = TextSize.body)
                 }
                 Button(
                     onClick = { onSubmit(cost.toDoubleOrNull() ?: 0.0) },
@@ -521,7 +536,7 @@ private fun ServiceDoneSheet(
                     ),
                     enabled = cost.toDoubleOrNull() != null && cost.toDoubleOrNull()!! > 0,
                 ) {
-                    Text("Save", fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.garage_save), fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -554,7 +569,7 @@ private fun FuelLogSheet(
                 .padding(bottom = Space.xxxl),
         ) {
             Text(
-                text = "Log Fuel",
+                text = stringResource(R.string.garage_log_fuel_title),
                 color = OnSurface,
                 fontSize = TextSize.title,
                 fontWeight = FontWeight.Bold,
@@ -564,24 +579,24 @@ private fun FuelLogSheet(
             SheetTextField(
                 value = litres,
                 onValueChange = { litres = it },
-                label = "Litres",
-                placeholder = "e.g. 12.5",
+                label = stringResource(R.string.garage_litres),
+                placeholder = stringResource(R.string.garage_litres_example),
             )
             Spacer(Modifier.height(Space.m))
 
             SheetTextField(
                 value = cost,
                 onValueChange = { cost = it },
-                label = "Cost (\$)",
-                placeholder = "e.g. 1250",
+                label = stringResource(R.string.garage_cost),
+                placeholder = stringResource(R.string.garage_cost_example_fuel),
             )
             Spacer(Modifier.height(Space.m))
 
             SheetTextField(
                 value = odo,
                 onValueChange = { odo = it },
-                label = "Odometer (km)",
-                placeholder = "e.g. 5420",
+                label = stringResource(R.string.garage_odometer_km),
+                placeholder = stringResource(R.string.garage_odometer_example),
             )
             Spacer(Modifier.height(Space.xxl))
 
@@ -604,7 +619,7 @@ private fun FuelLogSheet(
                     && cost.toDoubleOrNull() != null
                     && odo.toIntOrNull() != null,
             ) {
-                Text("Save", fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.garage_save), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
         }
     }

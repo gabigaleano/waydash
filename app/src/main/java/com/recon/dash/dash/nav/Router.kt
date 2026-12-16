@@ -133,6 +133,8 @@ class Router(private val context: Context) {
             root.put("costing_options", costingOptions)
 
             root.put("units", "kilometers")
+            // Turn instructions in the app language (Spanish or English).
+            root.put("language", if (java.util.Locale.getDefault().language == "es") "es-ES" else "en-US")
             if (options.alternativeRoutes && via.isEmpty()) root.put("alternates", 2)
             return root.toString()
         }

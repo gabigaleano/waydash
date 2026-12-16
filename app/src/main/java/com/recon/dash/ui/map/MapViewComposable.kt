@@ -154,7 +154,7 @@ fun MapViewComposable(
                 applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
                     followRider, destination, riderLocation, riderBearing)
                 setPickedPin(style, picked.value)
-                setFuelPins(style, fuel.value)
+                setFuelPins(context, style, fuel.value)
                 map.addOnMapLongClickListener { ll ->
                     val cb = longPress.value ?: return@addOnMapLongClickListener false
                     cb(GeoPoint(ll.latitude, ll.longitude)); true
@@ -186,7 +186,7 @@ fun MapViewComposable(
 
     LaunchedEffect(fuelStops) {
         val style = styleRef[0]
-        if (style != null && style.isFullyLoaded) setFuelPins(style, fuelStops)
+        if (style != null && style.isFullyLoaded) setFuelPins(context, style, fuelStops)
     }
 
     LaunchedEffect(pickedPoint) {
@@ -403,10 +403,10 @@ private val OSM_RASTER_STYLE = """
  * Pump icons with the station's name under them, above the route and below the rider. The name is
  * drawn into each icon: a runtime text layer crashed the map's texture renderer when the screen closed.
  */
-private fun setFuelPins(style: Style, stops: List<com.recon.dash.fuel.FuelStation>) {
+private fun setFuelPins(context: android.content.Context, style: Style, stops: List<com.recon.dash.fuel.FuelStation>) {
     val features = stops.mapIndexed { i, s ->
         val icon = "$FUEL_ICON-$i-${s.name.hashCode()}"
-        if (style.getImage(icon) == null) style.addImage(icon, buildFuelBitmap(s.name.ifBlank { "Fuel" }))
+        if (style.getImage(icon) == null) style.addImage(icon, buildFuelBitmap(s.name.ifBlank { context.getString(com.recon.dash.R.string.map_fuel_fallback) }))
         Feature.fromGeometry(Point.fromLngLat(s.location.lng, s.location.lat)).also { it.addStringProperty("icon", icon) }
     }
     val geo = FeatureCollection.fromFeatures(features)

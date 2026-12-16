@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import com.recon.dash.R
 import com.recon.dash.dash.NavSessionManager
 import com.recon.dash.dash.nav.GeoPoint
 
@@ -271,9 +272,9 @@ class MapRenderer(private val tiles: TileProvider) {
 
         if (f.gpsLost || f.gpsWeak || f.rerouting || f.fuelPill != null) {
             val label = when {
-                f.gpsLost -> "GPS lost"
-                f.gpsWeak -> "GPS weak"
-                f.rerouting -> "Rerouting…"
+                f.gpsLost -> tiles.text(R.string.dashmap_gps_lost)
+                f.gpsWeak -> tiles.text(R.string.dashmap_gps_weak)
+                f.rerouting -> tiles.text(R.string.dashmap_rerouting)
                 else -> f.fuelPill.orEmpty()
             }
             gpsPillText.color = when {
@@ -302,7 +303,7 @@ class MapRenderer(private val tiles: TileProvider) {
 
         // ── Standby when nothing to show (dark text on the light map bg) ──
         if (f.riderLat == null && f.destLat == null) {
-            val msg = "Recon Dash · waiting for GPS"
+            val msg = tiles.text(R.string.dashmap_waiting_gps)
             standbyPaint.getTextBounds(msg, 0, msg.length, textBounds)
             canvas.drawText(msg, (w - textBounds.width()) / 2f, h / 2f, standbyPaint)
         }

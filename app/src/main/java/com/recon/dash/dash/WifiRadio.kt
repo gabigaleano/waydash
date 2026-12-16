@@ -54,7 +54,7 @@ object WifiRadio {
         val nm = context.getSystemService(NotificationManager::class.java)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Avisos del tablero", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_dash_alerts), NotificationManager.IMPORTANCE_HIGH),
             )
             Notification.Builder(context, CHANNEL_ID)
         } else {
@@ -65,8 +65,8 @@ object WifiRadio {
             nm.notify(
                 NOTIF_ID,
                 builder
-                    .setContentTitle("El WiFi está apagado")
-                    .setContentText("Tocá para encenderlo y volver a conectar el tablero.")
+                    .setContentTitle(context.getString(R.string.notif_wifi_off_title))
+                    .setContentText(context.getString(R.string.notif_wifi_off_text))
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentIntent(tap)
                     .setOnlyAlertOnce(true)

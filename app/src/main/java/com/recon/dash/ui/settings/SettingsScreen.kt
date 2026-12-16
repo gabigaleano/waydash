@@ -1,5 +1,7 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -74,7 +76,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Settings",
+                text = stringResource(R.string.settings_title),
                 color = OnSurface,
                 fontSize = TextSize.headline,
                 fontWeight = FontWeight.Bold,
@@ -85,7 +87,7 @@ fun SettingsScreen(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(R.string.settings_close),
                     tint = OnSurfaceDim,
                     modifier = Modifier.size(22.dp),
                 )
@@ -94,14 +96,15 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(Space.xxl))
 
-        SectionHeader("Bike")
+        SectionHeader(stringResource(R.string.settings_section_bike))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
             val shown = bikeChosen ?: bike
             SettingsRow(
-                title = if (bikeChosen == null) "Choose your bike" else "${shown!!.model.name} · ${shown.color.name}",
-                subtitle = if (bikeChosen == null) "Needed to measure fuel use"
-                           else "%.1f L tank · %.0f km/l rated".format(shown!!.model.tankLitres, shown.model.ratedKmPerLitre),
+                title = if (bikeChosen == null) stringResource(R.string.settings_bike_choose)
+                        else stringResource(R.string.settings_bike_model_color, shown!!.model.name, shown.color.name),
+                subtitle = if (bikeChosen == null) stringResource(R.string.settings_bike_needed)
+                           else stringResource(R.string.settings_bike_specs, shown!!.model.tankLitres, shown.model.ratedKmPerLitre),
                 onClick = onBikeTap,
                 highlight = bikeChosen == null,
             )
@@ -110,17 +113,17 @@ fun SettingsScreen(
         Spacer(Modifier.height(Space.xl))
 
         // -- Home Screen --
-        SectionHeader("Home Screen")
+        SectionHeader(stringResource(R.string.settings_section_home))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
-                title = "Default music app",
+                title = stringResource(R.string.settings_music_app),
                 subtitle = when {
                     musicApp.contains("spotify") -> "Spotify"
-                    musicApp.contains("youtube.music") -> "YT Music"
+                    musicApp.contains("youtube.music") -> stringResource(R.string.settings_music_ytmusic)
                     musicApp.contains("amazon.mp3") -> "Amazon Music"
                     musicApp.contains("apple") -> "Apple Music"
-                    musicApp.isBlank() -> "Auto-detect"
+                    musicApp.isBlank() -> stringResource(R.string.settings_music_auto)
                     else -> musicApp
                 },
                 onClick = { viewModel.cycleMusicApp() },
@@ -131,8 +134,8 @@ fun SettingsScreen(
 
         SettingsCard {
             SettingsRow(
-                title = "Manage saved places",
-                subtitle = "Edit or clear Home, Office and custom places",
+                title = stringResource(R.string.settings_places_title),
+                subtitle = stringResource(R.string.settings_places_subtitle),
                 onClick = onManagePlacesTap,
             )
         }
@@ -140,14 +143,14 @@ fun SettingsScreen(
         Spacer(Modifier.height(Space.xl))
 
         // -- Dash Connection --
-        SectionHeader("Dash")
+        SectionHeader(stringResource(R.string.settings_section_dash))
         Spacer(Modifier.height(Space.s))
         val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
         val wifiOff by dashViewModel.wifiOff.collectAsStateWithLifecycle()
         val wifiContext = androidx.compose.ui.platform.LocalContext.current
         val (stateLabel, stateColor) = when {
-            wifiOff -> "The phone's Wi-Fi is off" to Error
-            heldByOtherApp -> "Another app is using the dash. Close the Royal Enfield app" to Error
+            wifiOff -> stringResource(R.string.settings_wifi_off) to Error
+            heldByOtherApp -> stringResource(R.string.settings_other_app) to Error
             else -> dashState.riderLabel()
         }
         val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR
@@ -157,7 +160,7 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (ssid.isBlank()) "Not paired" else "Paired with $ssid", color = OnSurface, fontSize = TextSize.bodyLarge)
+                    Text(if (ssid.isBlank()) stringResource(R.string.settings_not_paired) else stringResource(R.string.settings_paired_with, ssid), color = OnSurface, fontSize = TextSize.bodyLarge)
                     Text(stateLabel, color = stateColor, fontSize = TextSize.small)
                 }
                 TextButton(onClick = {
@@ -169,10 +172,10 @@ fun SettingsScreen(
                 }) {
                     Text(
                         when {
-                            !idle -> "Disconnect"
-                            wifiOff -> "Turn on"
-                            ssid.isBlank() -> "Pair dash"
-                            else -> "Connect"
+                            !idle -> stringResource(R.string.settings_disconnect)
+                            wifiOff -> stringResource(R.string.settings_turn_on)
+                            ssid.isBlank() -> stringResource(R.string.settings_pair_dash)
+                            else -> stringResource(R.string.settings_connect)
                         },
                         color = if (idle) GoldAccent else Error,
                     )
@@ -180,21 +183,21 @@ fun SettingsScreen(
             }
             if (ssid.isBlank() && pendingPairing == null && dashState == com.recon.dash.dash.DashState.CONNECTING) {
                 Text(
-                    "Looking for the dash… turn the bike on. If it isn't found, join its RE_ WiFi once in Android settings.",
+                    stringResource(R.string.settings_looking_for_dash),
                     color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.caption,
                     modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xxs),
                 )
             }
             if (ssid.isNotBlank()) {
                 SettingsToggleRow(
-                    title = "Connect by itself",
-                    subtitle = "Open the app, then turn the bike on. Keeps looking 5 min after you leave the app",
+                    title = stringResource(R.string.settings_autoconnect_title),
+                    subtitle = stringResource(R.string.settings_autoconnect_subtitle),
                     checked = autoConnect,
                     onToggle = { viewModel.toggleAutoConnect() },
                 )
                 SettingsRow(
-                    title = "Forget dash",
-                    subtitle = "To pair with another bike",
+                    title = stringResource(R.string.settings_forget_dash),
+                    subtitle = stringResource(R.string.settings_forget_dash_subtitle),
                     onClick = { dashViewModel.forgetDash() },
                 )
             }
@@ -206,15 +209,15 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(Space.xl))
 
-        SectionHeader("Voice Navigation")
+        SectionHeader(stringResource(R.string.settings_section_voice))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
-                title = "Mode",
+                title = stringResource(R.string.settings_voice_mode),
                 subtitle = when (voiceMode) {
-                    "OFF" -> "Silent"
-                    "CHIME" -> "Beep before turns"
-                    "FULL" -> "Spoken directions"
+                    "OFF" -> stringResource(R.string.settings_voice_silent)
+                    "CHIME" -> stringResource(R.string.settings_voice_chime)
+                    "FULL" -> stringResource(R.string.settings_voice_full)
                     else -> voiceMode
                 },
                 onClick = { viewModel.cycleVoiceMode() },
@@ -224,34 +227,66 @@ fun SettingsScreen(
         Spacer(Modifier.height(Space.xl))
 
         // -- Riding --
-        SectionHeader("Riding")
+        SectionHeader(stringResource(R.string.settings_section_riding))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
-                title = "Speed alert",
-                subtitle = if (speedAlert == 0) "Off" else "$speedAlert km/h",
+                title = stringResource(R.string.settings_speed_alert),
+                subtitle = if (speedAlert == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_speed_kmh, speedAlert),
                 onClick = { viewModel.cycleSpeedAlert() },
             )
         }
 
         Spacer(Modifier.height(Space.xl))
 
-        SectionHeader("Data")
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            SectionHeader(stringResource(R.string.settings_section_language))
+            Spacer(Modifier.height(Space.s))
+            SettingsCard { LanguageRow() }
+            Spacer(Modifier.height(Space.xl))
+        }
+
+        SectionHeader(stringResource(R.string.settings_section_data))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
             SettingsRow(
-                title = "Routing graph",
-                subtitle = if (viewModel.hasGraph) "Installed" else "Not downloaded",
+                title = stringResource(R.string.settings_routing_graph),
+                subtitle = if (viewModel.hasGraph) stringResource(R.string.settings_installed) else stringResource(R.string.settings_not_downloaded),
                 onClick = onRegionTap,
             )
             SettingsRow(
-                title = "Tile cache",
+                title = stringResource(R.string.settings_tile_cache),
                 subtitle = viewModel.tileCacheSize,
             )
         }
 
         Spacer(Modifier.height(Space.xxxl))
     }
+}
+
+/** App language (Android 13+ per-app language): tap cycles system -> Español -> English. */
+@androidx.annotation.RequiresApi(33)
+@Composable
+private fun LanguageRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lm = remember { context.getSystemService(android.app.LocaleManager::class.java) }
+    var tag by remember { mutableStateOf(lm.applicationLocales.toLanguageTags().substringBefore('-')) }
+    // Language names stay in their own language.
+    val options = listOf(
+        "" to stringResource(R.string.settings_language_system),
+        "es" to stringResource(R.string.settings_language_es),
+        "en" to stringResource(R.string.settings_language_en),
+    )
+    SettingsRow(
+        title = options.firstOrNull { it.first == tag }?.second ?: options[0].second,
+        subtitle = stringResource(R.string.settings_language_subtitle),
+        onClick = {
+            val next = options[(options.indexOfFirst { it.first == tag }.coerceAtLeast(0) + 1) % options.size].first
+            tag = next
+            lm.applicationLocales = if (next.isEmpty()) android.os.LocaleList.getEmptyLocaleList()
+            else android.os.LocaleList.forLanguageTags(next)
+        },
+    )
 }
 
 private fun slotLabel(slot: FavoriteSlot): String = slot.presetName()

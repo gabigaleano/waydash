@@ -1,5 +1,7 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.R
+import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
@@ -73,18 +75,18 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
         Spacer(Modifier.height(Space.l))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Back",
+                text = stringResource(R.string.settings_back),
                 color = GoldAccent,
                 fontSize = TextSize.body,
                 modifier = Modifier
                     .clickable(onClick = onBack)
                     .padding(end = Space.l, top = Space.s, bottom = Space.s),
             )
-            Text("My bike", color = OnSurface, fontSize = TextSize.title, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings_my_bike), color = OnSurface, fontSize = TextSize.title, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(Space.s))
         Text(
-            text = "Shown on the home screen and dash. Its tank turns the dash's fuel gauge into litres.",
+            text = stringResource(R.string.settings_bike_picker_hint),
             color = OnSurface.copy(alpha = 0.4f),
             fontSize = TextSize.small,
         )
@@ -93,7 +95,7 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
             Spacer(Modifier.height(Space.xxl))
             Text(model.name, color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
             Text(
-                "%.1f L tank · %.0f km/l rated".format(model.tankLitres, model.ratedKmPerLitre),
+                stringResource(R.string.settings_bike_specs, model.tankLitres, model.ratedKmPerLitre),
                 color = OnSurfaceDim,
                 fontSize = TextSize.small,
             )
