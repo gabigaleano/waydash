@@ -153,7 +153,7 @@ private fun PlaceRow(
             }
             Text(
                 text = "Clear",
-                color = Color(0xFFFF453A).copy(alpha = 0.8f),
+                color = Error.copy(alpha = 0.8f),
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onClear(slot) }.padding(8.dp),
             )

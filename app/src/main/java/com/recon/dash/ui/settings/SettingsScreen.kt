@@ -29,6 +29,7 @@ import com.recon.dash.ui.riderLabel
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.data.presetName
 import com.recon.dash.ui.theme.DarkBackground
+import com.recon.dash.ui.theme.Error
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
@@ -144,8 +145,8 @@ fun SettingsScreen(
         val wifiOff by dashViewModel.wifiOff.collectAsStateWithLifecycle()
         val wifiContext = androidx.compose.ui.platform.LocalContext.current
         val (stateLabel, stateColor) = when {
-            wifiOff -> "The phone's Wi-Fi is off" to Color(0xFFFF453A)
-            heldByOtherApp -> "Another app is using the dash. Close the Royal Enfield app" to Color(0xFFFF453A)
+            wifiOff -> "The phone's Wi-Fi is off" to Error
+            heldByOtherApp -> "Another app is using the dash. Close the Royal Enfield app" to Error
             else -> dashState.riderLabel()
         }
         val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR
@@ -172,7 +173,7 @@ fun SettingsScreen(
                             ssid.isBlank() -> "Pair dash"
                             else -> "Connect"
                         },
-                        color = if (idle) GoldAccent else Color(0xFFFF453A),
+                        color = if (idle) GoldAccent else Error,
                     )
                 }
             }

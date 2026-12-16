@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.recon.dash.ui.theme.DarkBackground
+import com.recon.dash.ui.theme.Warning
+import com.recon.dash.ui.theme.Success
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
@@ -202,7 +204,7 @@ fun PermissionsScreen(
 
 @Composable
 private fun PermissionRow(item: PermissionItem) {
-    val statusColor = if (item.granted) Color(0xFF10B981) else Color(0xFFF59E0B)
+    val statusColor = if (item.granted) Success else Warning
 
     Row(
         modifier = Modifier

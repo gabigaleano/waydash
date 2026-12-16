@@ -38,6 +38,7 @@ import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.RecentSearchStore
 import com.recon.dash.search.SearchResult
 import com.recon.dash.ui.theme.DarkBackground
+import com.recon.dash.ui.theme.PinRed
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
@@ -146,7 +147,7 @@ fun PickOnMapScreen(
         Icon(
             imageVector = Icons.Rounded.Place,
             contentDescription = null,
-            tint = Color(0xFFEA4335),
+            tint = PinRed,
             modifier = Modifier.align(Alignment.Center).offset(y = (-22).dp).size(48.dp),
         )
         Box(

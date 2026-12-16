@@ -26,6 +26,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.DownloadState
 import com.recon.dash.data.RegionAsset
 import com.recon.dash.ui.theme.DarkBackground
+import com.recon.dash.ui.theme.Success
+import com.recon.dash.ui.theme.Error
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
@@ -78,7 +80,7 @@ fun RegionDownloadScreen(
             StatusCard(
                 if (manifestError) "Couldn't load the list of offline regions. Check the connection and retry."
                 else "Loading offline regions…",
-                if (manifestError) Color(0xFFEF4444) else OnSurfaceDim,
+                if (manifestError) Error else OnSurfaceDim,
             )
             if (manifestError) TextButton(onClick = { viewModel.loadManifest() }) { Text("Retry", color = GoldAccent) }
             return@Column
@@ -92,8 +94,8 @@ fun RegionDownloadScreen(
                 TextButton(onClick = { viewModel.cancel() }) { Text("Pause", color = OnSurface.copy(alpha = 0.6f)) }
                 Spacer(Modifier.height(8.dp))
             }
-            is DownloadState.Complete -> { StatusCard("${s.regionName} installed", Color(0xFF10B981)); Spacer(Modifier.height(16.dp)) }
-            is DownloadState.Failed -> { StatusCard(s.message, Color(0xFFEF4444)); Spacer(Modifier.height(16.dp)) }
+            is DownloadState.Complete -> { StatusCard("${s.regionName} installed", Success); Spacer(Modifier.height(16.dp)) }
+            is DownloadState.Failed -> { StatusCard(s.message, Error); Spacer(Modifier.height(16.dp)) }
             else -> {}
         }
 
@@ -126,7 +128,7 @@ fun RegionDownloadScreen(
                     .background(DarkSurface).padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(fmtSize(installedSizeMb) + " on device", color = Color(0xFF10B981), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(fmtSize(installedSizeMb) + " on device", color = Success, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text("data ${m.version}", color = OnSurface.copy(alpha = 0.4f), fontSize = 12.sp)
             }
             Spacer(Modifier.height(16.dp))
@@ -216,7 +218,7 @@ private fun AssetCard(
         when {
             busy -> Text("…", color = OnSurface.copy(alpha = 0.4f), fontSize = 13.sp)
             updateAvailable -> TextButton(onClick = onDownload) { Text("Update", color = GoldAccent, fontSize = 13.sp) }
-            installed -> Text("Delete", color = Color(0xFFEF4444), fontSize = 13.sp, modifier = Modifier.clickable { confirm = true })
+            installed -> Text("Delete", color = Error, fontSize = 13.sp, modifier = Modifier.clickable { confirm = true })
             else -> TextButton(onClick = onDownload) { Text("Download", color = GoldAccent, fontSize = 13.sp) }
         }
     }
@@ -224,7 +226,7 @@ private fun AssetCard(
         onDismissRequest = { confirm = false },
         title = { Text(deleteTitle) },
         text = { Text(deleteBody) },
-        confirmButton = { TextButton(onClick = { onDelete(); confirm = false }) { Text("Delete", color = Color(0xFFEF4444)) } },
+        confirmButton = { TextButton(onClick = { onDelete(); confirm = false }) { Text("Delete", color = Error) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
     )
 }

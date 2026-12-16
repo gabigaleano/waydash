@@ -21,6 +21,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
+import com.recon.dash.ui.theme.WarningContainer
+import com.recon.dash.ui.theme.Warning
+import com.recon.dash.ui.theme.SuccessContainer
+import com.recon.dash.ui.theme.Success
+import com.recon.dash.ui.theme.SpeedSignRedEstimated
+import com.recon.dash.ui.theme.SpeedSignRed
+import com.recon.dash.ui.theme.ErrorContainer
+import com.recon.dash.ui.theme.Error
+import com.recon.dash.ui.theme.AlertContainer
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
@@ -47,7 +56,7 @@ fun ActiveNavScreen(
     val aheadGeometry by viewModel.aheadGeometry.collectAsStateWithLifecycle()
 
     val alertBorderColor by animateColorAsState(
-        targetValue = if (navState.speedAlertActive) Color(0xFFFF453A) else Color.Transparent,
+        targetValue = if (navState.speedAlertActive) Error else Color.Transparent,
         animationSpec = if (navState.speedAlertActive) {
             repeatable(Int.MAX_VALUE, tween(500), RepeatMode.Reverse)
         } else tween(300),
@@ -97,12 +106,12 @@ fun ActiveNavScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF4A2E00))
+                        .background(WarningContainer)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
                         "Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.",
-                        color = Color(0xFFFFB020), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = Warning, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -113,27 +122,27 @@ fun ActiveNavScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF4A2E00))
+                        .background(WarningContainer)
                         .clickable(onClick = onTurnWifiOn)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
                         "WiFi is OFF — tap to turn it on and reach the dash.",
-                        color = Color(0xFFFFB020), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = Warning, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
             }
 
             if (navState.speedAlertActive) {
-                Text("SLOW DOWN", color = Color(0xFFFF453A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("SLOW DOWN", color = Error, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
             }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (navState.arrived) Color(0xFF14351F).copy(alpha = 0.96f)
+                    containerColor = if (navState.arrived) SuccessContainer.copy(alpha = 0.96f)
                                      else DarkSurface.copy(alpha = 0.95f),
                 ),
                 shape = RoundedCornerShape(16.dp),
@@ -145,7 +154,7 @@ fun ActiveNavScreen(
                         modifier = Modifier.padding(20.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("Navigation Ended", color = Color(0xFF7ED957), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Navigation Ended", color = Success, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text(
                             text = navState.destinationName,
                             color = OnSurface,
@@ -214,7 +223,7 @@ fun ActiveNavScreen(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = navState.etaText,
-                            color = Color(0xFF7ED957),
+                            color = Success,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -260,8 +269,8 @@ fun ActiveNavScreen(
                 .height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (navState.arrived) Color(0xFF14351F) else Color(0xFF3A2020),
-                contentColor = if (navState.arrived) Color(0xFF7ED957) else Color(0xFFCC6666),
+                containerColor = if (navState.arrived) SuccessContainer else ErrorContainer,
+                contentColor = if (navState.arrived) Success else Error,
             ),
         ) {
             Text(
@@ -306,7 +315,7 @@ private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
             modifier = Modifier
                 .size(64.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(if (limit.estimated) Color(0xFFE57373) else Color(0xFFD32F2F))
+                .background(if (limit.estimated) SpeedSignRedEstimated else SpeedSignRed)
                 .padding(6.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(Color.White),
@@ -332,11 +341,11 @@ private fun CurrentSpeed(kmh: Int, over: Boolean) {
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (over) Color(0xFF5A1414).copy(alpha = 0.95f) else DarkSurface.copy(alpha = 0.92f))
+            .background(if (over) AlertContainer.copy(alpha = 0.95f) else DarkSurface.copy(alpha = 0.92f))
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(kmh.toString(), color = if (over) Color(0xFFFF453A) else OnSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(kmh.toString(), color = if (over) Error else OnSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("km/h", color = OnSurface.copy(alpha = 0.6f), fontSize = 11.sp)
     }
 }
@@ -366,7 +375,7 @@ private fun formatSummaryDuration(seconds: Long): String {
 private fun DashStatusBadge(status: String) {
     val isConnected = status == "Streaming"
     val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
-    val color = if (isConnected) Color(0xFF10B981) else OnSurface.copy(alpha = 0.4f)
+    val color = if (isConnected) Success else OnSurface.copy(alpha = 0.4f)
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))

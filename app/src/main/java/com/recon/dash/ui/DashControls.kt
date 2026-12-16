@@ -16,12 +16,12 @@ import com.recon.dash.dash.DashState
 import com.recon.dash.ui.theme.*
 
 fun DashState.riderLabel(): Pair<String, Color> = when (this) {
-    DashState.IDLE -> "Not connected" to Color(0xFF8E8E93)
-    DashState.CONNECTING -> "Connecting…" to Color(0xFFF59E0B)
-    DashState.AUTHENTICATING -> "Connecting…" to Color(0xFFF59E0B)
-    DashState.READY -> "Connected" to Color(0xFF30D158)
-    DashState.STREAMING -> "Connected" to Color(0xFF30D158)
-    DashState.ERROR -> "Couldn't connect" to Color(0xFFFF453A)
+    DashState.IDLE -> "Not connected" to OnSurfaceDim
+    DashState.CONNECTING -> "Connecting…" to Warning
+    DashState.AUTHENTICATING -> "Connecting…" to Warning
+    DashState.READY -> "Connected" to Success
+    DashState.STREAMING -> "Connected" to Success
+    DashState.ERROR -> "Couldn't connect" to Error
 }
 
 /** "Dash found — pair with RE_xxx?" card. */

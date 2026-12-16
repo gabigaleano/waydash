@@ -41,18 +41,18 @@ val PRESET_TYPES: List<FavoriteSlot> = listOf(
 
 /** Card colours to choose from; [Color.Unspecified] = the type's default. */
 val PLACE_COLORS: List<Color> = listOf(
-    Color.Unspecified, TileBlue, TileTeal, TileGreen, TileOrange, TilePink, Color(0xFFFF453A),
-    TilePurple, Color(0xFF5E5CE6), Color(0xFF8E8E93), Color(0xFFA2845E),
+    Color.Unspecified, TileBlue, TileTeal, TileGreen, TileOrange, TilePink, TileRed,
+    TilePurple, TileIndigo, TileGray, TileBrown,
 )
 
 /** Default card colour per type. */
 fun defaultPlaceColor(slot: FavoriteSlot): Color = when (slot) {
     FavoriteSlot.HOME -> TileBlue
-    FavoriteSlot.OFFICE -> Color(0xFF8E8E93)
+    FavoriteSlot.OFFICE -> TileGray
     FavoriteSlot.GYM -> TileOrange
     FavoriteSlot.FRIEND_1 -> TilePink
     FavoriteSlot.FRIEND_2 -> TileTeal
-    FavoriteSlot.FUEL -> Color(0xFF5E5CE6)
+    FavoriteSlot.FUEL -> TileIndigo
     FavoriteSlot.FOOD -> TileGreen
     else -> TilePurple
 }
@@ -117,7 +117,7 @@ fun EditPlaceDialog(
                     SmallAction(
                         Icons.Rounded.DeleteOutline,
                         if (confirmDelete) "Tap to confirm" else "Delete",
-                        Color(0xFFFF453A),
+                        TileRed,
                     ) { if (confirmDelete) onDelete() else confirmDelete = true }
                 }
 

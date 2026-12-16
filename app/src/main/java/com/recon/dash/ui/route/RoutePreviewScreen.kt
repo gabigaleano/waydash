@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.fuel.TripFuel
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
+import com.recon.dash.ui.theme.Error
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
@@ -405,7 +406,7 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
         ) {
             Text(
                 text = "Route failed",
-                color = Color(0xFFEF4444),
+                color = Error,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )
