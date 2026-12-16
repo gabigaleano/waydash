@@ -656,6 +656,7 @@ class DashViewModel @Inject constructor(
                             travelledRoute = progress.traveledGeometry,
                             rerouting = progress.offRoute,
                             fuelPill = navSessionManager.fuelPill.value,
+                            speedSign = navSessionManager.speedSign.value,
                         ))
                     } else if (idle != null) {
                         idle.draw(

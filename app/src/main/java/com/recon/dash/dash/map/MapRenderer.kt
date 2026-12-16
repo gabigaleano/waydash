@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import com.recon.dash.dash.NavSessionManager
 import com.recon.dash.dash.nav.GeoPoint
 
 /**
@@ -45,6 +46,7 @@ class MapRenderer(private val tiles: TileProvider) {
         val gpsLost: Boolean = false,
         val rerouting: Boolean = false,    // top pill "Rerouting…" (GPS pills take precedence)
         val fuelPill: String? = null,      // same pill, only when none of the above needs it
+        val speedSign: NavSessionManager.SpeedSign? = null, // round limit sign, right edge
     )
 
     private val bgColor   = Color.rgb(229, 227, 223) // Google Maps land colour, behind missing tiles
@@ -86,6 +88,15 @@ class MapRenderer(private val tiles: TileProvider) {
         textSize = 13f
         isFakeBoldText = true
         textAlign = Paint.Align.CENTER
+    }
+
+    // Speed-limit sign: white disc, red ring, like the road sign and the phone's sign.
+    private val signRingPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val signDiscPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val signHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 255, 69, 58) }
+    private val signShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 0, 0, 0) }
+    private val signTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK; isFakeBoldText = true; textAlign = Paint.Align.CENTER
     }
 
     // Reused across frames
@@ -269,6 +280,8 @@ class MapRenderer(private val tiles: TileProvider) {
             canvas.drawText(label, center, top + 6f - font.ascent, gpsPillText)
         }
 
+        f.speedSign?.let { drawSpeedSign(canvas, it, w, h) }
+
         // No other on-map text overlays — the dash's own widgets show name/turn, and the
         // round bezel clips anything near the top edge.
 
@@ -278,5 +291,25 @@ class MapRenderer(private val tiles: TileProvider) {
             standbyPaint.getTextBounds(msg, 0, msg.length, textBounds)
             canvas.drawText(msg, (w - textBounds.width()) / 2f, h / 2f, standbyPaint)
         }
+    }
+
+    /**
+     * Right edge, a little above the middle: the dash draws its own turn arrows on the left,
+     * and the round bezel clips the corners. Estimated limits get a lighter ring, as on the
+     * phone; over the limit a red halo surrounds the sign.
+     */
+    private fun drawSpeedSign(canvas: Canvas, sign: NavSessionManager.SpeedSign, w: Int, h: Int) {
+        val r = 30f
+        val cx = w - 34f - r
+        val cy = h * 0.42f
+        if (sign.over) canvas.drawCircle(cx, cy, r + 7f, signHaloPaint)
+        canvas.drawCircle(cx, cy + 2f, r, signShadowPaint)
+        signRingPaint.color = if (sign.limit.estimated) Color.rgb(229, 115, 115) else Color.rgb(211, 47, 47)
+        canvas.drawCircle(cx, cy, r, signRingPaint)
+        canvas.drawCircle(cx, cy, r - 6f, signDiscPaint)
+        val text = sign.limit.kmh.toString()
+        signTextPaint.textSize = if (text.length >= 3) 22f else 26f
+        val fm = signTextPaint.fontMetrics
+        canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, signTextPaint)
     }
 }

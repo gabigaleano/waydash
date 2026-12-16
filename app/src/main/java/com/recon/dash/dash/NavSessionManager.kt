@@ -89,6 +89,14 @@ class NavSessionManager @Inject constructor() {
 
     fun setFuelPill(text: String?) { _fuelPill.value = text }
 
+    /** Speed limit of the stretch being ridden, for the sign on the dash map; null when unknown. */
+    data class SpeedSign(val limit: com.recon.dash.speed.SpeedLimit, val over: Boolean)
+
+    private val _speedSign = MutableStateFlow<SpeedSign?>(null)
+    val speedSign = _speedSign.asStateFlow()
+
+    fun setSpeedSign(sign: SpeedSign?) { _speedSign.value = sign }
+
     private var engine: NavEngine? = null
 
     // Live-traffic correction on the offline ETA (1.0 = no traffic data). Kept across reroutes —
@@ -200,6 +208,7 @@ class NavSessionManager @Inject constructor() {
         _progress.value = null
         _fuelStops.value = emptyList()
         _fuelPill.value = null
+        _speedSign.value = null
         engine = null
         trafficFactor = 1.0
         lastOfflineEtaS = 0.0

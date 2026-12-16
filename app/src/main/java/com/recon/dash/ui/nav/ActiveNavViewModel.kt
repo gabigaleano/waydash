@@ -621,6 +621,9 @@ class ActiveNavViewModel @Inject constructor(
             else profile.at(r.totalMeters - progress.remainingMeters)
         }
 
+        val over = limit != null && speedKmh > limit.kmh + SPEED_LIMIT_TOLERANCE_KMH
+        navSessionManager.setSpeedSign(limit?.let { NavSessionManager.SpeedSign(it, over) })
+
         _navState.value = NavDisplayState(
             etaText = formatEta(progress.etaSeconds),
             remainingText = formatDistance(progress.remainingMeters),
@@ -635,7 +638,7 @@ class ActiveNavViewModel @Inject constructor(
             batterySaverOn = isBatterySaverOn(),
             speedLimit = limit,
             currentSpeedKmh = if (speedKmh >= 3f) Math.round(speedKmh) else null,
-            overSpeedLimit = limit != null && speedKmh > limit.kmh + SPEED_LIMIT_TOLERANCE_KMH,
+            overSpeedLimit = over,
         )
 
         // Stay quiet about the OLD route's turns while the rider is off it (suspected or
