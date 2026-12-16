@@ -46,8 +46,6 @@ class SettingsViewModel @Inject constructor(
     private val _speedAlert = MutableStateFlow(config.speedAlertKmh)
     val speedAlert = _speedAlert.asStateFlow()
 
-    private val _projectWhenIdle = MutableStateFlow(config.projectWhenIdle)
-    val projectWhenIdle = _projectWhenIdle.asStateFlow()
 
     private val _autoConnect = MutableStateFlow(config.autoConnect)
     val autoConnect = _autoConnect.asStateFlow()
@@ -58,11 +56,6 @@ class SettingsViewModel @Inject constructor(
         _autoConnect.value = next
     }
 
-    fun toggleProjectWhenIdle() {
-        val next = !_projectWhenIdle.value
-        config.projectWhenIdle = next
-        _projectWhenIdle.value = next
-    }
 
     val customFavorites = favoriteRepo.observeAll()
         .map { list ->

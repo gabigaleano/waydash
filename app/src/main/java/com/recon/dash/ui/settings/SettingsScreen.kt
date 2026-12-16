@@ -41,7 +41,6 @@ import com.recon.dash.ui.theme.OnSurfaceDim
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onWallpaperTap: () -> Unit = {},
     onBikeTap: () -> Unit = {},
     onRegionTap: () -> Unit = {},
     onManagePlacesTap: () -> Unit = {},
@@ -55,7 +54,6 @@ fun SettingsScreen(
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
     val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
-    val projectWhenIdle by viewModel.projectWhenIdle.collectAsStateWithLifecycle()
     val bike by viewModel.bike.collectAsStateWithLifecycle()
     val bikeChosen by viewModel.bikeChosen.collectAsStateWithLifecycle()
 
@@ -233,25 +231,6 @@ fun SettingsScreen(
                 title = "Speed alert",
                 subtitle = if (speedAlert == 0) "Off" else "$speedAlert km/h",
                 onClick = { viewModel.cycleSpeedAlert() },
-            )
-        }
-
-        Spacer(Modifier.height(Space.xl))
-
-        SectionHeader("Display")
-        Spacer(Modifier.height(Space.s))
-        SettingsCard {
-            SettingsRow(
-                title = "Dash wallpaper",
-                subtitle = "Shown when not navigating",
-                onClick = onWallpaperTap,
-            )
-            SettingsToggleRow(
-                title = "Show wallpaper on dash",
-                subtitle = if (projectWhenIdle) "Replaces the dash RPM screen when idle"
-                           else "Dash keeps its RPM screen; map shows only during navigation",
-                checked = projectWhenIdle,
-                onToggle = { viewModel.toggleProjectWhenIdle() },
             )
         }
 

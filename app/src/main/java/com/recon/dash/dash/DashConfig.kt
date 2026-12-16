@@ -57,15 +57,6 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getString(KEY_GOOGLE_PLACES, "") ?: ""
         set(v) = prefs.edit().putString(KEY_GOOGLE_PLACES, v).apply()
 
-    /**
-     * When true, the dash projects the idle wallpaper while not navigating (OpenDash behavior,
-     * replaces the native RPM screen). When false (default), the dash keeps its own RPM/instrument
-     * screen when idle and only shows projection during navigation.
-     */
-    var projectWhenIdle: Boolean
-        get() = prefs.getBoolean(KEY_PROJECT_IDLE, false)
-        set(v) = prefs.edit().putBoolean(KEY_PROJECT_IDLE, v).apply()
-
     /** Connect to the paired dash by itself when the app is opened near the bike. */
     var autoConnect: Boolean
         get() = prefs.getBoolean(KEY_AUTO_CONNECT, true)
@@ -159,7 +150,6 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_VISIBLE_SLOTS = "visible_custom_slots"
         private const val KEY_SPEED_ALERT = "speed_alert_kmh"
         private const val KEY_GOOGLE_PLACES = "google_places_key"
-        private const val KEY_PROJECT_IDLE = "project_when_idle"
         private const val KEY_AUTO_CONNECT = "auto_connect"
         private const val KEY_GROUTES_MONTH = "groutes_month_count"
         private const val KEY_GTRAFFIC_MONTH = "gtraffic_month_count"

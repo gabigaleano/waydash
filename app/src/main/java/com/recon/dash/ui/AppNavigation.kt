@@ -31,7 +31,6 @@ import com.recon.dash.ui.route.RoutePreviewScreen
 import com.recon.dash.ui.search.SearchScreen
 import com.recon.dash.ui.settings.RegionDownloadScreen
 import com.recon.dash.ui.settings.SettingsScreen
-import com.recon.dash.ui.settings.WallpaperPickerScreen
 import com.recon.dash.util.LocationHelper
 
 object Routes {
@@ -42,7 +41,6 @@ object Routes {
     const val ROUTE_PREVIEW = "route_preview"
     const val ACTIVE_NAV = "active_nav"
     const val SETTINGS = "settings"
-    const val WALLPAPER_PICKER = "wallpaper_picker"
     const val BIKE_PICKER = "bike_picker"
     const val REGION_DOWNLOAD = "region_download"
     const val RIDE_HISTORY = "ride_history"
@@ -252,7 +250,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onWallpaperTap = { navController.navigate(Routes.WALLPAPER_PICKER) },
                 onBikeTap = { navController.navigate(Routes.BIKE_PICKER) },
                 onRegionTap = { navController.navigate(Routes.REGION_DOWNLOAD) },
                 onManagePlacesTap = { navController.navigate(Routes.MANAGE_PLACES) },
@@ -272,9 +269,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.BIKE_PICKER) {
             com.recon.dash.ui.settings.BikePickerScreen(onBack = { navController.popBackStack() })
-        }
-        composable(Routes.WALLPAPER_PICKER) {
-            WallpaperPickerScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.SAVED_PLACES) {
             SavedPlacesScreen(

@@ -21,9 +21,6 @@ enum class DashState { IDLE, CONNECTING, AUTHENTICATING, READY, STREAMING, ERROR
  */
 class DashSession(
     private val scope: CoroutineScope,
-    // When true, digital idle opens the projection window and shows the wallpaper (replaces the
-    // dash's native RPM screen). When false, the dash keeps its own RPM screen when idle.
-    private val projectWhenIdle: Boolean = false,
 ) {
     companion object {
         private const val TAG           = "DashSession"
@@ -197,17 +194,11 @@ class DashSession(
                 socket?.send(liveRouteCard())
             }
             // Navigation STOPPING (nav -> idle), digital mode:
-            //  - projectWhenIdle ON  → keep projection open and fall back to the idle wallpaper.
-            //  - projectWhenIdle OFF → close projection so the dash returns to its native RPM
-            //    screen (instead of a frozen map).
+            // close projection so the dash returns to its native RPM screen (instead of a frozen map).
             mode == DashMode.DIGITAL && wasNavigating -> launchScreenChange {
-                if (projectWhenIdle) {
-                    socket?.let { enterIdleProjectionMode(it) }
-                } else {
-                    socket?.send(DashCommands.projectionStop())
-                    delay(40)
-                    socket?.send(DashCommands.projectionOff())
-                }
+                socket?.send(DashCommands.projectionStop())
+                delay(40)
+                socket?.send(DashCommands.projectionOff())
             }
             wasNavigating -> launchScreenChange { socket?.send(DashCommands.projectionStop()) }
         }
@@ -235,8 +226,6 @@ class DashSession(
                 if (navChromeEnabled) enterAnalogueNavMode(s)
             } else if (navChromeEnabled) {
                 enterNavMode(s)
-            } else if (projectWhenIdle) {
-                enterIdleProjectionMode(s)
             }
         }
     }
@@ -303,12 +292,8 @@ class DashSession(
                 mode == DashMode.ANALOGUE && navChromeEnabled -> enterAnalogueNavMode(sock)
                 mode == DashMode.ANALOGUE -> {} // no projection, no nav chrome — heartbeat keeps session alive
                 navChromeEnabled -> enterNavMode(sock)
-                // Digital, no active navigation:
-                //  - projectWhenIdle ON  → open the projection window to show the wallpaper
-                //    (OpenDash behavior; replaces the dash's native RPM screen).
-                //  - projectWhenIdle OFF → leave the dash on its native RPM screen; projection
-                //    opens only once navigation actually starts (updateRouteCard → enterNavMode).
-                projectWhenIdle -> enterIdleProjectionMode(sock)
+                // Digital, no active navigation: the dash keeps its native RPM screen; projection
+                // opens once navigation starts (updateRouteCard → enterNavMode).
                 else -> {}
             }
             _state.value = DashState.READY
@@ -352,16 +337,6 @@ class DashSession(
         sock.send(DashCommands.navStart()); delay(40)
         sock.send(DashCommands.routeCard(destinationName, projectionOn = false))
         DebugLog.i(TAG) { "Analogue nav mode kick sent" }
-    }
-
-    /**
-     * Idle wallpaper mode: open projection without route-card/nav-start chrome.
-     * Active navigation still uses [enterNavMode] unchanged.
-     */
-    private suspend fun enterIdleProjectionMode(sock: DashSocket) {
-        sock.send(DashCommands.projectionFrame()); delay(60)
-        sock.send(DashCommands.projectionOn()); delay(40)
-        DebugLog.i(TAG) { "Idle projection kick sent" }
     }
 
     private fun launchReceiveLoop(sock: DashSocket) {

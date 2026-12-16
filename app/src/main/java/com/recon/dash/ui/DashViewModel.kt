@@ -10,12 +10,8 @@ import com.recon.dash.dash.protocol.DashCommands
 import com.recon.dash.dash.map.TileProvider
 import com.recon.dash.dash.nav.Route
 import com.recon.dash.dash.video.DashEncoder
-import com.recon.dash.dash.video.DashIdleRenderer
 import com.recon.dash.dash.video.NalProcessor
 import com.recon.dash.dash.video.RtpPacketizer
-import com.recon.dash.data.DashWallpaperFit
-import com.recon.dash.data.DashWallpaperKind
-import com.recon.dash.data.WallpaperRepository
 import com.recon.dash.media.MediaSessionListener
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,7 +31,6 @@ class DashViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val config: DashConfig,
     private val navSessionManager: NavSessionManager,
-    private val wallpaperRepo: WallpaperRepository,
     private val regionManager: com.recon.dash.data.RegionManager,
     private val rideRecorder: com.recon.dash.data.RideRecorder,
 ) : ViewModel() {
@@ -92,8 +87,6 @@ class DashViewModel @Inject constructor(
     private var rtpPacketizer: RtpPacketizer? = null
     private var mapRenderer: MapRenderer? = null
     private var tileProvider: TileProvider? = null
-    private var idleRenderer: DashIdleRenderer? = null
-    private var wallpaperPath: String? = null
 
     // Nav-dash bridge
     private var bridge: NavDashBridge? = null
@@ -465,7 +458,7 @@ class DashViewModel @Inject constructor(
         session?.let { existing ->
             if (existing.state.value != DashState.IDLE && existing.state.value != DashState.ERROR) return
         }
-        val sess = DashSession(viewModelScope, projectWhenIdle = config.projectWhenIdle)
+        val sess = DashSession(viewModelScope)
         session = sess
 
         sess.onError = { msg ->
@@ -593,33 +586,12 @@ class DashViewModel @Inject constructor(
         val renderer = MapRenderer(tiles)
         mapRenderer = renderer
 
-        idleRenderer = DashIdleRenderer()
-        resolveWallpaperPath()
-
         appendLog("Digital pipeline ready -- encoder: ${DashEncoder.WIDTH}x${DashEncoder.HEIGHT}@${DashEncoder.FPS}fps")
-    }
-
-    private fun resolveWallpaperPath() {
-        val selected = wallpaperRepo.getSelected()
-        if (selected == null) {
-            // "None" selected — dash idle screen falls back to the plain dark background.
-            wallpaperPath = null
-            return
-        }
-        val file = java.io.File(context.cacheDir, "wallpaper_current.png")
-        if (!file.exists()) {
-            wallpaperRepo.loadBitmap(selected, DashEncoder.WIDTH, DashEncoder.HEIGHT)?.let { bmp ->
-                file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                bmp.recycle()
-            }
-        }
-        wallpaperPath = file.absolutePath
     }
 
     private fun startRenderLoop(sess: DashSession) {
         val enc = encoder ?: return
         val renderer = mapRenderer ?: return
-        val idle = idleRenderer
         val intervalMs = 1000L / DashEncoder.FPS
 
         appendLog("Render loop starting")
@@ -658,14 +630,6 @@ class DashViewModel @Inject constructor(
                             fuelPill = navSessionManager.fuelPill.value,
                             speedSign = navSessionManager.speedSign.value,
                         ))
-                    } else if (idle != null) {
-                        idle.draw(
-                            canvas,
-                            wallpaperPath,
-                            DashWallpaperKind.IMAGE,
-                            0f, 0f,
-                            DashWallpaperFit.CROP,
-                        )
                     } else {
                         renderer.draw(canvas, MapRenderer.Frame(
                             centerLat = 0.0,
@@ -696,8 +660,6 @@ class DashViewModel @Inject constructor(
         rtpPacketizer = null
         mapRenderer = null
         tileProvider = null
-        idleRenderer?.release(); idleRenderer = null
-        wallpaperPath = null
     }
 
 

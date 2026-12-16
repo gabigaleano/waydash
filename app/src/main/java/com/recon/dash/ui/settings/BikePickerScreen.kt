@@ -33,7 +33,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.BikeArtStore
 import com.recon.dash.data.BikeLook
-import com.recon.dash.data.WallpaperRepository
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
@@ -47,23 +46,17 @@ import javax.inject.Inject
 @HiltViewModel
 class BikePickerViewModel @Inject constructor(
     private val store: BikeArtStore,
-    private val wallpapers: WallpaperRepository,
 ) : ViewModel() {
     val models = store.models
     val look = store.chosen
 
-    fun choose(look: BikeLook) {
-        val shownOnDash = wallpapers.getSelected()?.startsWith(BikeLook.WALLPAPER_PREFIX) == true
-        store.choose(look)
-        // The dash was showing the old bike: show the new one instead.
-        if (shownOnDash) wallpapers.setSelected(look.wallpaper)
-    }
+    fun choose(look: BikeLook) = store.choose(look)
 
     suspend fun thumbnail(look: BikeLook): Bitmap? =
         withContext(Dispatchers.IO) { store.loadAsset(look.imageAsset, sampleSize = 4) }
 }
 
-/** Choose the model and colour shown on the home screen and offered as dash wallpaper. */
+/** Choose the model and colour shown on the home screen. */
 @Composable
 fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltViewModel()) {
     val selected by viewModel.look.collectAsStateWithLifecycle()

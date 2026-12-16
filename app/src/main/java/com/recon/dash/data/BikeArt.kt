@@ -28,14 +28,10 @@ data class BikeLook(val model: BikeModel, val color: BikeColor) {
     val imageAsset get() = "bikes/${model.id}_${color.id}.webp"
     /** Headlight glow, the same for every colour of a model. */
     val lightAsset get() = "bikes/${model.id}_light.webp"
-    /** File name in assets/wallpapers, listed by [WallpaperRepository]. */
-    val wallpaper get() = "$WALLPAPER_PREFIX${model.id}_${color.id}.jpg"
-
-    companion object { const val WALLPAPER_PREFIX = "bike_" }
 }
 
 /**
- * The rider's bike: shown on the home screen, offered as dash wallpaper, and its tank turns the dash's
+ * The rider's bike: shown on the home screen, and its tank turns the dash's
  * fuel percentages into litres. [look] falls back to the first bike so the home is never empty;
  * [chosen] stays null until the rider picks one, so fuel is never measured against a guessed tank.
  */
