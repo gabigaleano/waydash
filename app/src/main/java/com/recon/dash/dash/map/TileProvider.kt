@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.util.LruCache
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.map.TileSource
+import com.recon.dash.map.VectorTileRasterizer
 import com.recon.dash.util.DebugLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.GZIPInputStream
 
 /**
  * OSM raster tile provider with memory + disk cache.
@@ -42,6 +44,10 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
         private const val MAX_PREFETCH_TILES = 600
         private const val MIN_FETCH_GAP_MS = 250L // OSM rate limit: max 2 req/s
         private const val LOG_EVERY = 50L         // emit a TILESTAT line every N tile lookups
+        // Online vector tiles (OpenMapTiles schema, like the offline map) for places the offline
+        // map doesn't cover: drawn by the same rasterizer, so the dash looks the same everywhere.
+        private const val VECTOR_TILEJSON = "https://tiles.openfreemap.org/planet"
+        private const val VECTOR_MAX_ZOOM = 14
     }
 
     private val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -49,6 +55,18 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
     private val memory = LruCache<String, Bitmap>(300)
     private val inflight = ConcurrentHashMap.newKeySet<String>()
     private val pmtiles = TileSource(context)
+    private val vectorDir = File(context.cacheDir, "tiles_vector").apply { mkdirs() }
+    @Volatile private var vectorUrl: String? = null
+    @Volatile private var vectorDown = false   // TileJSON unreachable: stop trying for this session
+    // The rasterizer only reads the disk cache; downloads happen before it is called, outside
+    // its lock, so one slow download doesn't hold up every other tile.
+    private val onlineVector = VectorTileRasterizer({ z, x, y -> cachedVector(z, x, y) }, VECTOR_MAX_ZOOM)
+    private val vectorLocks = ConcurrentHashMap<String, Any>()
+    private val waterTile: Bitmap by lazy {
+        Bitmap.createBitmap(256, 256, Bitmap.Config.RGB_565).apply { eraseColor(VectorTileRasterizer.WATER) }
+    }
+    private val names = LruCache<String, List<VectorTileRasterizer.NamedRoad>>(48)
+    private val namesInflight = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var lastFetchAt = 0L
 
     /**
@@ -103,7 +121,7 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
                     // Not served from the offline bundle -> disk cache / online fetch.
                     if (offline != null) pmtilesHits.incrementAndGet() else onlineMisses.incrementAndGet()
                     logTileStatsMaybe()
-                    val raw = offline ?: loadDisk(key) ?: fetch(z, xw, y, key)
+                    val raw = offline ?: onlineVectorTile(z, xw, y) ?: loadDisk(key) ?: fetch(z, xw, y, key)
                     if (raw != null) memory.put(key, raw)
                 } finally {
                     inflight.remove(key)
@@ -116,6 +134,14 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
     /** Prefetch tiles around a point (and optionally a straight corridor) into disk. */
     fun prefetch(lat: Double, lng: Double, fromLat: Double? = null, fromLng: Double? = null) {
         scope.launch(Dispatchers.IO) {
+            val corridor = buildList {
+                add(lat to lng)
+                if (fromLat != null && fromLng != null) for (i in 0..8) {
+                    val f = i / 8.0
+                    add(fromLat + (lat - fromLat) * f to fromLng + (lng - fromLng) * f)
+                }
+            }
+            if (prefetchVector(corridor)) return@launch
             var count = 0
             // 11..20 so the rider's vicinity has tiles at every zoom level offline
             // (default nav zoom is now 19, max 20).
@@ -139,6 +165,7 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
     fun prefetchRoute(route: List<GeoPoint>) {
         if (route.size < 2) return
         scope.launch(Dispatchers.IO) {
+            if (prefetchVector(route.map { it.lat to it.lng })) return@launch
             var count = 0
             // Sample the polyline so we don't fetch a tile for every vertex.
             for (z in 12..16) {
@@ -176,6 +203,117 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
             if (!diskFile(key).exists()) { fetchKey(z, x, y, key); n++ }
         }
         return n
+    }
+
+    /**
+     * Downloads the online vector tiles (zoom 14, one ring around each point) a ride will need,
+     * so the simple map works on the dash's WiFi, which has no internet. Tiles the offline map
+     * already has are skipped. False when the vector source can't be reached, so the caller
+     * falls back to the OSM pictures.
+     */
+    private fun prefetchVector(points: List<Pair<Double, Double>>): Boolean {
+        val z = VECTOR_MAX_ZOOM
+        val seen = HashSet<String>()
+        var n = 0
+        for ((lat, lng) in points) {
+            val cx = Mercator.lngToTileX(lng, z).toInt()
+            val cy = Mercator.latToTileY(lat, z).toInt()
+            for (dx in -1..1) for (dy in -1..1) {
+                val x = cx + dx; val y = cy + dy
+                if (!seen.add("$x/$y") || vectorFile(z, x, y).exists()) continue
+                if (pmtiles.hasPMTiles && pmtiles.getTile(z, x, y) != null) continue
+                if (vectorBytes(z, x, y) == null && vectorDown) return false
+                n++
+                if (n > MAX_PREFETCH_TILES) break
+            }
+        }
+        DebugLog.i(TAG) { "Prefetch (vector) done — $n tiles downloaded" }
+        return true
+    }
+
+    /**
+     * Named roads around a point (world fractions, see [VectorTileRasterizer.NamedRoad]) for the
+     * street labels. Never blocks: tiles not loaded yet are fetched in the background and show up
+     * on a later frame. Empty where the map comes from OSM pictures, which carry their own names.
+     */
+    fun roadNames(lat: Double, lng: Double, radiusTiles: Int = 1): List<VectorTileRasterizer.NamedRoad> {
+        val z = VECTOR_MAX_ZOOM
+        val cx = Mercator.lngToTileX(lng, z).toInt()
+        val cy = Mercator.latToTileY(lat, z).toInt()
+        val out = ArrayList<VectorTileRasterizer.NamedRoad>()
+        for (dx in -radiusTiles..radiusTiles) for (dy in -radiusTiles..radiusTiles) {
+            val x = cx + dx; val y = cy + dy
+            val key = "$z/$x/$y"
+            val got = names.get(key)
+            if (got != null) { out.addAll(got); continue }
+            if (namesInflight.add(key)) scope.launch(Dispatchers.IO) {
+                try {
+                    val list = (if (pmtiles.hasPMTiles && pmtiles.isVector) pmtiles.roadNames(z, x, y) else null)
+                        ?: if (ensureVector(z, x, y) != null) onlineVector.roadNames(z, x, y) else null
+                    names.put(key, list ?: emptyList())
+                } finally {
+                    namesInflight.remove(key)
+                }
+            }
+        }
+        return out
+    }
+
+    /** Online vector tile drawn like the offline map; plain water where the source has no data. */
+    private fun onlineVectorTile(z: Int, x: Int, y: Int): Bitmap? {
+        val dz = (z - VECTOR_MAX_ZOOM).coerceAtLeast(0)
+        val bytes = ensureVector(z - dz, x shr dz, y shr dz) ?: return null
+        return if (bytes.isEmpty()) waterTile else onlineVector.render(z, x, y)
+    }
+
+    private fun vectorFile(z: Int, x: Int, y: Int) = File(vectorDir, "${z}_${x}_$y.pbf")
+
+    private fun cachedVector(z: Int, x: Int, y: Int): ByteArray? =
+        vectorFile(z, x, y).takeIf { it.exists() }?.readBytes()?.takeIf { it.isNotEmpty() }
+
+    /** Raw vector tile from the disk cache, else downloaded (and cached); null when unavailable. */
+    private fun vectorBytes(z: Int, x: Int, y: Int): ByteArray? = ensureVector(z, x, y)?.takeIf { it.isNotEmpty() }
+
+    /** Tile bytes (empty = the source has nothing there, e.g. open sea), downloading once if needed. */
+    private fun ensureVector(z: Int, x: Int, y: Int): ByteArray? {
+        val f = vectorFile(z, x, y)
+        if (f.exists()) return f.readBytes()
+        if (vectorDown) return null
+        synchronized(vectorLocks.getOrPut("$z/$x/$y") { Any() }) {
+            if (f.exists()) return f.readBytes()
+            val template = vectorUrl ?: resolveVectorUrl() ?: return null
+            val bytes = download(template.replace("{z}", "$z").replace("{x}", "$x").replace("{y}", "$y")) ?: return null
+            val raw = if (bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte())
+                GZIPInputStream(bytes.inputStream()).use { it.readBytes() } else bytes
+            f.writeBytes(raw)
+            return raw
+        }
+    }
+
+    /** The tile URL template comes from the TileJSON (it carries the data version). */
+    @Synchronized
+    private fun resolveVectorUrl(): String? {
+        vectorUrl?.let { return it }
+        val json = download(VECTOR_TILEJSON) ?: run { vectorDown = true; return null }
+        val url = runCatching { org.json.JSONObject(String(json)).getJSONArray("tiles").getString(0) }.getOrNull()
+        if (url == null) vectorDown = true
+        vectorUrl = url
+        return url
+    }
+
+    private fun download(address: String): ByteArray? = try {
+        val url = URL(address)
+        val conn = (internetNetwork()?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
+        conn.setRequestProperty("User-Agent", USER_AGENT)
+        conn.connectTimeout = 8_000
+        conn.readTimeout = 8_000
+        val code = conn.responseCode
+        val body = if (code == 200) conn.inputStream.use { it.readBytes() } else if (code == 204) ByteArray(0) else null
+        conn.disconnect()
+        body
+    } catch (e: Exception) {
+        DebugLog.w(TAG) { "Vector fetch $address failed: ${e.message}" }
+        null
     }
 
     // ── Internals ─────────────────────────────────────────────────────────

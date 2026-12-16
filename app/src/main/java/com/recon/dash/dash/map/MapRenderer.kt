@@ -99,6 +99,16 @@ class MapRenderer(private val tiles: TileProvider) {
         color = Color.BLACK; isFakeBoldText = true; textAlign = Paint.Align.CENTER
     }
 
+    // Street names: dark grey with a white halo so they read on any part of the map.
+    private val nameText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(60, 64, 67); textSize = 15f; isFakeBoldText = true; textAlign = Paint.Align.CENTER
+    }
+    private val nameHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textSize = 15f; isFakeBoldText = true; textAlign = Paint.Align.CENTER
+        style = Paint.Style.STROKE; strokeWidth = 4f; strokeJoin = Paint.Join.ROUND
+    }
+    private val placedBoxes = ArrayList<RectF>()
+
     // Reused across frames
     private val routePath = Path()
     private val riderPath = Path()
@@ -226,6 +236,11 @@ class MapRenderer(private val tiles: TileProvider) {
 
         if (rotate) canvas.restore()
 
+        // ── Street names, upright whatever the heading (tilted view: skipped) ──
+        if (!tilt && f.riderLat != null && f.riderLng != null) {
+            drawStreetNames(canvas, f, w, h, left, top, pivotY)
+        }
+
         // ── ETA pill (screen-space so it stays upright; bottom-centre safe zone) ──
         // The dash is round, so it's kept narrow and centred. Shows ETA only (time +
         // arrival clock) — distance lives on the dash's own widget.
@@ -312,4 +327,159 @@ class MapRenderer(private val tiles: TileProvider) {
         val fm = signTextPaint.fontMetrics
         canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, signTextPaint)
     }
+
+    /** A straight on-screen stretch of a named street, from (x0, y0) to (x1, y1). */
+    private class NameSpot(val text: String, val rank: Int, val len: Float,
+                           val x0: Float, val y0: Float, val x1: Float, val y1: Float, val angle: Float)
+
+    /**
+     * Labels the streets around the rider, placed along the longest straight stretch of each
+     * street that is on screen, turned to follow it but never upside down. Bigger roads first;
+     * a name is skipped when it doesn't fit its stretch or would cover the route, the rider,
+     * the speed sign, the top pill or another name. The edges are kept clear for the bezel.
+     */
+    private fun drawStreetNames(canvas: Canvas, f: Frame, w: Int, h: Int, left: Double, top: Double, pivotY: Float) {
+        val roads = tiles.roadNames(f.riderLat ?: return, f.riderLng ?: return)
+        if (roads.isEmpty()) return
+        val world = Mercator.TILE_SIZE * Math.pow(2.0, f.zoom.toDouble())
+        val rad = Math.toRadians(if (f.headingUp) -f.heading.toDouble() else 0.0)
+        val cosA = Math.cos(rad).toFloat(); val sinA = Math.sin(rad).toFloat()
+        val cxs = w / 2f
+        fun scrX(fx: Double, fy: Double): Float {
+            val x = (fx * world - left).toFloat() - cxs; val y = (fy * world - top).toFloat() - pivotY
+            return cxs + x * cosA - y * sinA
+        }
+        fun scrY(fx: Double, fy: Double): Float {
+            val x = (fx * world - left).toFloat() - cxs; val y = (fy * world - top).toFloat() - pivotY
+            return pivotY + x * sinA + y * cosA
+        }
+        val margin = 26f
+        val safe = RectF(margin, margin, w - margin, h - margin)
+
+        // Best straight stretch per name: consecutive segments within ~10° of each other.
+        val best = HashMap<String, NameSpot>()
+        for (road in roads) {
+            val p = road.points
+            val n = p.size / 2
+            if (n < 2) continue
+            val xs = FloatArray(n) { scrX(p[it * 2], p[it * 2 + 1]) }
+            val ys = FloatArray(n) { scrY(p[it * 2], p[it * 2 + 1]) }
+            val text = shortName(road.name)
+            // Clip each segment to the safe area and join consecutive pieces that keep the
+            // same direction (within ~10°) into one straight stretch.
+            var runX0 = 0f; var runY0 = 0f; var runX1 = 0f; var runY1 = 0f
+            var runAngle = 0.0; var inRun = false
+            fun finish() {
+                if (!inRun) return
+                inRun = false
+                val dx = runX1 - runX0; val dy = runY1 - runY0
+                val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                val prev = best[text]
+                if (prev == null || len > prev.len) {
+                    var ang = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                    if (ang > 90f) ang -= 180f else if (ang < -90f) ang += 180f
+                    best[text] = NameSpot(text, road.rank, len, runX0, runY0, runX1, runY1, ang)
+                }
+            }
+            for (k in 0 until n - 1) {
+                val c = clip(xs[k], ys[k], xs[k + 1], ys[k + 1], safe)
+                if (c == null) { finish(); continue }
+                val ang = Math.atan2((ys[k + 1] - ys[k]).toDouble(), (xs[k + 1] - xs[k]).toDouble())
+                var d = Math.abs(ang - runAngle); if (d > Math.PI) d = 2 * Math.PI - d
+                val joins = inRun && d <= Math.toRadians(10.0) &&
+                    Math.abs(c[0] - runX1) < 1f && Math.abs(c[1] - runY1) < 1f
+                if (!joins) { finish(); runX0 = c[0]; runY0 = c[1]; runAngle = ang; inRun = true }
+                runX1 = c[2]; runY1 = c[3]
+            }
+            finish()
+        }
+        if (best.isEmpty()) return
+
+        // Things a name must not cover: the rider, the route ahead, the sign, the top pill.
+        placedBoxes.clear()
+        val obstacles = ArrayList<RectF>()
+        obstacles.add(RectF(cxs - 22f, pivotY - 22f, cxs + 22f, pivotY + 22f))
+        obstacles.add(RectF(w - 34f - 68f, h * 0.42f - 38f, w - 26f, h * 0.42f + 38f))
+        obstacles.add(RectF(w * 0.25f, 0f, w * 0.75f, 52f))
+
+        val font = nameText.fontMetrics
+        val textH = font.descent - font.ascent
+        var placed = 0
+        for (spot in best.values.sortedWith(compareBy<NameSpot>({ it.rank }, { -it.len }))) {
+            if (placed >= 7) break
+            val tw = nameText.measureText(spot.text)
+            if (tw + 16f > spot.len) continue
+            // Axis-aligned box around the turned label.
+            val a = Math.toRadians(spot.angle.toDouble())
+            val hw = (Math.abs(Math.cos(a)) * tw / 2 + Math.abs(Math.sin(a)) * textH / 2).toFloat() + 3f
+            val hh = (Math.abs(Math.sin(a)) * tw / 2 + Math.abs(Math.cos(a)) * textH / 2).toFloat() + 3f
+            // Middle of the stretch first, then further out, so a cross street still gets its
+            // name beside the route instead of on top of it.
+            val room = (tw / 2f + 6f) / spot.len
+            var box: RectF? = null
+            var bx = 0f; var by = 0f
+            for (t in floatArrayOf(0.5f, 0.32f, 0.68f, 0.18f, 0.82f)) {
+                if (t < room || t > 1f - room) continue
+                val x = spot.x0 + (spot.x1 - spot.x0) * t; val y = spot.y0 + (spot.y1 - spot.y0) * t
+                val b = RectF(x - hw, y - hh, x + hw, y + hh)
+                if (obstacles.any { RectF.intersects(it, b) } || placedBoxes.any { RectF.intersects(it, b) }) continue
+                if (routeCrosses(f, b, ::scrX, ::scrY)) continue
+                box = b; bx = x; by = y; break
+            }
+            if (box == null) continue
+            canvas.save()
+            canvas.translate(bx, by)
+            canvas.rotate(spot.angle)
+            val base = -(font.ascent + font.descent) / 2f
+            canvas.drawText(spot.text, 0f, base, nameHalo)
+            canvas.drawText(spot.text, 0f, base, nameText)
+            canvas.restore()
+            placedBoxes.add(box)
+            placed++
+        }
+    }
+
+    /** True when the route ahead passes through [box] (checked every few pixels). */
+    private fun routeCrosses(f: Frame, box: RectF, scrX: (Double, Double) -> Float, scrY: (Double, Double) -> Float): Boolean {
+        val r = f.route
+        if (r.size < 2) return false
+        var px = scrX(lngToFrac(r[0].lng), latToFrac(r[0].lat)); var py = scrY(lngToFrac(r[0].lng), latToFrac(r[0].lat))
+        for (k in 1 until r.size) {
+            val qx = scrX(lngToFrac(r[k].lng), latToFrac(r[k].lat)); val qy = scrY(lngToFrac(r[k].lng), latToFrac(r[k].lat))
+            val steps = (Math.hypot((qx - px).toDouble(), (qy - py).toDouble()) / 6).toInt().coerceIn(1, 400)
+            for (s in 0..steps) {
+                val t = s / steps.toFloat()
+                if (box.contains(px + (qx - px) * t, py + (qy - py) * t)) return true
+            }
+            px = qx; py = qy
+        }
+        return false
+    }
+
+    /** Segment clipped to [r] (Liang–Barsky): x0, y0, x1, y1, or null when it misses. */
+    private fun clip(x0: Float, y0: Float, x1: Float, y1: Float, r: RectF): FloatArray? {
+        val dx = x1 - x0; val dy = y1 - y0
+        var t0 = 0f; var t1 = 1f
+        val p = floatArrayOf(-dx, dx, -dy, dy)
+        val q = floatArrayOf(x0 - r.left, r.right - x0, y0 - r.top, r.bottom - y0)
+        for (i in 0..3) {
+            if (p[i] == 0f) { if (q[i] < 0f) return null; continue }
+            val t = q[i] / p[i]
+            if (p[i] < 0f) { if (t > t1) return null; if (t > t0) t0 = t }
+            else { if (t < t0) return null; if (t < t1) t1 = t }
+        }
+        return floatArrayOf(x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy)
+    }
+
+    private fun lngToFrac(lng: Double) = Mercator.lngToTileX(lng, 0)
+    private fun latToFrac(lat: Double) = Mercator.latToTileY(lat, 0)
+
+    /** Common Spanish street-name words shortened so names fit the small screen. */
+    private fun shortName(name: String): String = name
+        .replace(Regex("^Avenida "), "Av. ")
+        .replace(Regex("\\bDoctor "), "Dr. ")
+        .replace(Regex("\\bGeneral "), "Gral. ")
+        .replace(Regex("\\bPresidente "), "Pres. ")
+        .replace(Regex("\\bIngeniero "), "Ing. ")
+        .replace(Regex("^Autopista "), "Au. ")
 }

@@ -40,6 +40,10 @@ class TileSource(context: Context) {
      * Bitmap for tile (z, x, y). Raster archives decode directly; vector (MVT) archives — the
      * all-India map — are rasterized, overzooming beyond the archive's max zoom from vector data.
      */
+    /** Named roads for street labels; null when the archive is raster or has no data there. */
+    fun roadNames(z: Int, x: Int, y: Int): List<VectorTileRasterizer.NamedRoad>? =
+        if (reader?.isValid == true) rasterizer?.roadNames(z, x, y) else null
+
     fun getTile(z: Int, x: Int, y: Int): Bitmap? {
         val r = reader
         if (r != null && r.isValid) {

@@ -15,7 +15,8 @@ import android.util.LruCache
  * z14 (no blurry upscaled pixels).
  *
  * Palette matches MapRenderer's light Google-style look (the dash TFT reads best light in daylight).
- * No labels: the dash's own widgets show street names, and text at 526×300 is unreadable anyway.
+ * No labels in the tiles: street names come from [roadNames] and are drawn upright by the dash
+ * renderer, since the map turns with the rider.
  */
 class VectorTileRasterizer(
     private val fetch: (z: Int, x: Int, y: Int) -> ByteArray?,
@@ -26,7 +27,7 @@ class VectorTileRasterizer(
         private val LAND = Color.rgb(229, 227, 223)          // = MapRenderer bgColor
         private val GREEN = Color.rgb(200, 226, 196)
         private val RESIDENTIAL = Color.rgb(224, 222, 218)
-        private val WATER = Color.rgb(170, 211, 237)
+        val WATER = Color.rgb(170, 211, 237)
         private val BUILDING = Color.rgb(214, 211, 206)
         private val CASING = Color.rgb(196, 194, 190)
         private val MOTORWAY = Color.rgb(248, 205, 110)
@@ -34,6 +35,40 @@ class VectorTileRasterizer(
         private val ROAD = Color.WHITE
         private val RAIL = Color.rgb(180, 178, 175)
         private val BOUNDARY = Color.rgb(160, 150, 170)
+    }
+
+    /** Road classes that get a street name, best first. */
+    private val nameRank = mapOf("motorway" to 0, "trunk" to 1, "primary" to 2, "secondary" to 3, "tertiary" to 4, "minor" to 5)
+
+    /**
+     * A named road line. [points] are x, y pairs in world fractions (0..1 across the whole map),
+     * so any zoom can place them. Lower [rank] = bigger road.
+     */
+    class NamedRoad(val name: String, val rank: Int, val points: DoubleArray)
+
+    /**
+     * Named roads of tile (z, x, y), from the tile itself or its ancestor at the archive's max
+     * zoom (the whole ancestor's list, so siblings repeat it). Null when there is no data.
+     */
+    @Synchronized
+    fun roadNames(z: Int, x: Int, y: Int): List<NamedRoad>? {
+        val dz = (z - maxZoom).coerceAtLeast(0)
+        val sz = z - dz; val sx = x shr dz; val sy = y shr dz
+        val layers = layersFor(sz, sx, sy) ?: return null
+        val l = layers["transportation_name"] ?: return emptyList()
+        val n = (1 shl sz).toDouble()
+        val out = ArrayList<NamedRoad>()
+        for (f in l.features) {
+            if (f.type != MvtDecoder.GEOM_LINE) continue
+            val rank = nameRank[f.str("class")] ?: continue
+            val name = (f.str("name") ?: f.str("ref"))?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            for (p in f.parts) {
+                if (p.size < 4) continue
+                val pts = DoubleArray(p.size) { i -> ((if (i % 2 == 0) sx else sy) + p[i].toDouble() / l.extent) / n }
+                out.add(NamedRoad(name, rank, pts))
+            }
+        }
+        return out
     }
 
     // Decoded ancestor tiles, reused by all the overzoomed children drawn from them.
