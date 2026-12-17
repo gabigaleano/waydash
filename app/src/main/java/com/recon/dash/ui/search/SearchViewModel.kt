@@ -49,6 +49,9 @@ class SearchViewModel @Inject constructor(
     /** "Change location" of an existing place: keep its name and icon, only move it. */
     val relocate: Boolean = savedStateHandle.get<Boolean>("relocate") ?: false
 
+    /** Choosing the place of a stop on the trip (-1: a new one, else the stop at that index); null otherwise. */
+    val stopIndex: Int? = savedStateHandle.get<Int>("stopIndex")?.takeIf { it >= -1 }
+
     fun saveAsFavorite(result: SearchResult, slot: FavoriteSlot) {
         viewModelScope.launch { favoriteRepo.saveLocation(slot, result, relocate) }
     }

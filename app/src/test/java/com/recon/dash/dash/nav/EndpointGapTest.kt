@@ -36,7 +36,7 @@ class EndpointGapTest {
     }
 
     @Test fun `heading to Chile the offline route to the border is a usable fallback`() {
-        assertTrue(offGraph(route(mendoza, cristoRedentor), mendoza, santiago).startsAtRider)
+        assertTrue(offGraph(route(mendoza, cristoRedentor), mendoza, santiago).usableOffline)
     }
 
     @Test fun `normal snapping to the street is within the limit`() {
@@ -49,7 +49,7 @@ class EndpointGapTest {
         // Valhalla starts the route at the nearest Argentine road, far from the rider.
         val off = offGraph(route(cristoRedentor, mendoza), santiago, mendoza)
         assertTrue("start ${off.startGapMeters}", off.startGapMeters > OFF_GRAPH_GAP_M)
-        assertFalse(off.startsAtRider)
+        assertFalse(off.usableOffline)
     }
 
     @Test fun `empty geometry is never trusted`() {

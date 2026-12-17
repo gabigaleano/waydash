@@ -16,4 +16,11 @@
     <string name="home_last_range">Last range</string>
     <string name="home_search_destination">Search destination</string>
     <string name="home_open_map">Open map</string>
+    <string name="home_resume_trip">Continue trip to %1$s</string>
+    <string name="home_resume_no_stops">No stops left</string>
+    <string name="home_resume_discard">Forget this trip</string>
+    <plurals name="home_resume_stops">
+        <item quantity="one">%1$d stop left</item>
+        <item quantity="other">%1$d stops left</item>
+    </plurals>
 </resources>

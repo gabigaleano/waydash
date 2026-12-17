@@ -39,4 +39,11 @@
         <item quantity="one">%d kilómetro</item>
         <item quantity="other">%d kilómetros</item>
     </plurals>
+    <string name="nav_stops_failed">No hay una ruta que pase por todas sus paradas</string>
+    <string name="nav_say_stop_reached">Llegó a %1$s</string>
+    <string name="nav_next_stop">Próxima parada: %1$s</string>
+    <string name="nav_end_confirm_title">¿Terminar la navegación?</string>
+    <string name="nav_end_confirm_body">Se van a descartar el viaje y sus paradas.</string>
+    <string name="nav_end_confirm_end">Terminar</string>
+    <string name="nav_end_confirm_keep">Seguir navegando</string>
 </resources>

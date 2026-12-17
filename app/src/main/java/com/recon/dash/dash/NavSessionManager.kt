@@ -5,6 +5,7 @@ import com.recon.dash.dash.nav.Maneuver
 import com.recon.dash.dash.nav.NavEngine
 import com.recon.dash.dash.nav.Route
 import com.recon.dash.fuel.FuelStation
+import com.recon.dash.trip.TripStop
 import com.recon.dash.util.NavLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,15 +73,29 @@ class NavSessionManager @Inject constructor() {
     private val _progress = MutableStateFlow<NavProgress?>(null)
     val progress = _progress.asStateFlow()
 
-    /** Stations the rider chose to refuel at, in route order. Every (re)route goes through them; each
-     *  leaves the list once reached or passed. */
+    /** Places the trip goes through before the destination, in route order: the rider's own and the
+     *  fuel stations they chose. Every (re)route goes through all of them; each leaves the list once
+     *  reached (or, for a station, passed). */
+    private val _stops = MutableStateFlow<List<TripStop>>(emptyList())
+    val stops = _stops.asStateFlow()
+
+    /** The fuel stations among [stops], in route order. */
     private val _fuelStops = MutableStateFlow<List<FuelStation>>(emptyList())
     val fuelStops = _fuelStops.asStateFlow()
 
-    fun setFuelStops(stations: List<FuelStation>) {
-        if (_fuelStops.value == stations) return
-        _fuelStops.value = stations
-        NavLog.event("fuel_stops", stations.joinToString(" | ") { "${it.name} ${it.location.lat},${it.location.lng}" }.ifBlank { "none" })
+    fun setStops(stops: List<TripStop>) {
+        if (_stops.value == stops) return
+        _stops.value = stops
+        _fuelStops.value = stops.mapNotNull { it.station }
+        NavLog.event("stops", stops.joinToString(" | ") {
+            "${if (it.isFuel) "fuel" else "stop"} ${it.name} ${it.location.lat},${it.location.lng}"
+        }.ifBlank { "none" })
+    }
+
+    /** Drops [stop] (its first occurrence); the others stay, in order. */
+    fun removeStop(stop: TripStop) {
+        val i = _stops.value.indexOf(stop)
+        if (i >= 0) setStops(_stops.value.filterIndexed { j, _ -> j != i })
     }
 
     /** Short fuel advice for the dash map, null when there is none. */
@@ -206,6 +221,7 @@ class NavSessionManager @Inject constructor() {
         _destinationName.value = ""
         _latestPosition.value = null
         _progress.value = null
+        _stops.value = emptyList()
         _fuelStops.value = emptyList()
         _fuelPill.value = null
         _speedSign.value = null

@@ -26,7 +26,22 @@ class HomeViewModel @Inject constructor(
     private val config: DashConfig,
     private val router: com.recon.dash.dash.nav.Router,
     private val bikeArt: com.recon.dash.data.BikeArtStore,
+    private val tripStore: com.recon.dash.trip.TripStore,
 ) : ViewModel() {
+
+    /** A trip left under way (app closed mid-ride) that can be continued; null when none. */
+    val savedTrip = kotlinx.coroutines.flow.combine(tripStore.trip, navSessionManager.isNavigating) { t, navigating ->
+        t.takeUnless { navigating }   // already under way: nothing to continue
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Puts the saved trip's remaining stops back in place; the caller then opens the navigation. */
+    fun resumeTrip(): com.recon.dash.trip.SavedTrip? {
+        val t = tripStore.trip.value ?: return null
+        navSessionManager.setStops(t.stops)
+        return t
+    }
+
+    fun discardTrip() = tripStore.clear()
 
     /** The rider's bike and its headlight glow, decoded off the main thread. */
     val bikeImages = bikeArt.look

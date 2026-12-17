@@ -9,4 +9,6 @@
     <string name="search_move_map_hint">Mueva el mapa para fijar el punto</string>
     <string name="search_error_network">Error de red, revise la conexión</string>
     <string name="search_error_unexpected">Respuesta inesperada</string>
+    <string name="search_add_stop">Elija una parada para el viaje</string>
+    <string name="search_change_stop">Elija un nuevo lugar para esta parada</string>
 </resources>

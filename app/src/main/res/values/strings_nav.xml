@@ -39,4 +39,11 @@
         <item quantity="one">%d kilometer</item>
         <item quantity="other">%d kilometers</item>
     </plurals>
+    <string name="nav_stops_failed">No route goes through all your stops</string>
+    <string name="nav_say_stop_reached">You have reached %1$s</string>
+    <string name="nav_next_stop">Next stop: %1$s</string>
+    <string name="nav_end_confirm_title">End navigation?</string>
+    <string name="nav_end_confirm_body">The trip and its stops will be forgotten.</string>
+    <string name="nav_end_confirm_end">End</string>
+    <string name="nav_end_confirm_keep">Keep navigating</string>
 </resources>

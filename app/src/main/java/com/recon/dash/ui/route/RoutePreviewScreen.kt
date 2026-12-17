@@ -18,11 +18,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +45,7 @@ import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.Error
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
+import com.recon.dash.ui.theme.TileBlue
 import com.recon.dash.ui.theme.OnSurface
 import com.recon.dash.ui.theme.OnSurfaceDim
 
@@ -48,10 +54,21 @@ fun RoutePreviewScreen(
     onStartNav: () -> Unit,
     onBack: () -> Unit,
     onDownloadRegion: () -> Unit = {},
+    /** Choose the place of a stop: -1 adds one, otherwise replaces the stop at that index. */
+    onChooseStop: (index: Int) -> Unit = {},
+    /** A place just chosen for a stop ([encodeStopPick]), handed back by search / the map; null when none. */
+    stopPick: String? = null,
+    onStopPickHandled: () -> Unit = {},
     viewModel: RoutePreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val geometry by viewModel.selectedGeometry.collectAsStateWithLifecycle()
+    val stops by viewModel.stops.collectAsStateWithLifecycle()
+    LaunchedEffect(stopPick) {
+        stopPick ?: return@LaunchedEffect
+        viewModel.applyStopPick(stopPick)
+        onStopPickHandled()
+    }
 
     Column(
         modifier = Modifier
@@ -73,7 +90,11 @@ fun RoutePreviewScreen(
                 zoom = 12.0,
                 routeGeometry = geometry,
                 destination = com.recon.dash.dash.nav.GeoPoint(viewModel.destLat, viewModel.destLng),
-                fuelStops = (state as? RoutePreviewState.Ready)?.fuel?.stops.orEmpty().map { it.station },
+                // The fuel stops in the list once added, else the ones suggested.
+                fuelStops = stops.mapNotNull { it.station }.ifEmpty {
+                    (state as? RoutePreviewState.Ready)?.fuel?.stops.orEmpty().map { it.station }
+                },
+                stops = stops,
                 underStatusBar = false, // the Column above already pads for the status bar
             )
         }
@@ -86,6 +107,17 @@ fun RoutePreviewScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Spacer(Modifier.height(Space.m))
+
+            // First, and in every state: a stop that makes the route impossible must still be removable.
+            StopsCard(
+                stops = stops,
+                canAdd = viewModel.canAddStop,
+                onAdd = { onChooseStop(-1) },
+                onChange = onChooseStop,
+                onMove = { i, d -> viewModel.moveStop(i, d) },
+                onRemove = { viewModel.removeStop(it) },
+            )
+            Spacer(Modifier.height(Space.sm))
 
             when (val s = state) {
                 is RoutePreviewState.Loading -> LoadingCard()
@@ -105,12 +137,13 @@ fun RoutePreviewScreen(
                     onRetry = { viewModel.retry() },
                 )
             }
+            Spacer(Modifier.height(Space.m))
         }
 
         // Outside the scroll: always in sight, whatever the cards above take.
         if (state is RoutePreviewState.Ready) {
             Button(
-                onClick = { viewModel.commitFuelStop(); onStartNav() },
+                onClick = { viewModel.commitStops(); onStartNav() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Space.l, vertical = Space.m)
@@ -122,6 +155,92 @@ fun RoutePreviewScreen(
                 ),
             ) {
                 Text(stringResource(R.string.route_start_navigation), fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** The places to go through on the way, in order, with add / change / reorder / remove. */
+@Composable
+private fun StopsCard(
+    stops: List<com.recon.dash.trip.TripStop>,
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    onChange: (Int) -> Unit,
+    onMove: (index: Int, delta: Int) -> Unit,
+    onRemove: (Int) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = DarkSurface),
+        shape = RoundedCornerShape(Radius.l),
+    ) {
+        Column(modifier = Modifier.padding(vertical = Space.sm)) {
+            if (stops.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.route_stops_title),
+                    color = OnSurfaceDim,
+                    fontSize = TextSize.small,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
+                )
+            }
+            stops.forEachIndexed { i, stop ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onChange(i) }
+                        .padding(start = Space.l, end = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (stop.isFuel) GoldAccent else TileBlue),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (stop.isFuel) Icon(Icons.Rounded.LocalGasStation, contentDescription = stringResource(R.string.route_stop_fuel),
+                            tint = DarkBackground, modifier = Modifier.size(16.dp))
+                        else Text("${i + 1}", color = Color.White, fontSize = TextSize.micro, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(Space.sm))
+                    Text(
+                        text = stop.name.ifBlank { stringResource(R.string.nav_fuel_station) },
+                        color = OnSurface,
+                        fontSize = TextSize.body,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { onMove(i, -1) }, enabled = i > 0) {
+                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.route_stop_move_up),
+                            tint = if (i > 0) OnSurface else OnSurfaceDim.copy(alpha = 0.3f))
+                    }
+                    IconButton(onClick = { onMove(i, 1) }, enabled = i < stops.lastIndex) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.route_stop_move_down),
+                            tint = if (i < stops.lastIndex) OnSurface else OnSurfaceDim.copy(alpha = 0.3f))
+                    }
+                    IconButton(onClick = { onRemove(i) }) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.route_stop_remove), tint = OnSurfaceDim)
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = canAdd, onClick = onAdd)
+                    .padding(horizontal = Space.l, vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.AddLocationAlt, contentDescription = null,
+                    tint = if (canAdd) GoldAccent else OnSurfaceDim, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(Space.sm))
+                Text(
+                    text = if (canAdd) stringResource(R.string.route_stop_add)
+                           else stringResource(R.string.route_stop_limit, com.recon.dash.trip.TripStop.MAX_USER_STOPS),
+                    color = if (canAdd) GoldAccent else OnSurfaceDim,
+                    fontSize = TextSize.body,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }

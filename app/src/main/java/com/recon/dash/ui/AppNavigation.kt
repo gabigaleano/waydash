@@ -49,6 +49,14 @@ object Routes {
     const val SAVED_PLACES = "saved_places"
     const val MANAGE_PLACES = "manage_places"
     const val PICK_ON_MAP = "pick_on_map"
+
+    /** Route patterns, as registered (also what popBackStack / getBackStackEntry match). */
+    const val SEARCH_PATTERN = "$SEARCH?saveSlot={saveSlot}&relocate={relocate}&stopIndex={stopIndex}"
+    const val PICK_ON_MAP_PATTERN = "$PICK_ON_MAP?saveSlot={saveSlot}&relocate={relocate}&stopIndex={stopIndex}"
+    const val ROUTE_PREVIEW_PATTERN = "$ROUTE_PREVIEW/{destName}/{destLat}/{destLng}/{originLat}/{originLng}"
+
+    /** Not choosing a stop's place. */
+    const val NO_STOP = -2
 }
 
 @Composable
@@ -151,17 +159,28 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onRidesTap = { navController.navigate(Routes.RIDE_HISTORY) },
                 onGarageTap = { navController.navigate(Routes.GARAGE) },
                 onPlacesTap = { navController.navigate(Routes.SAVED_PLACES) },
+                onResumeTrip = { trip ->
+                    navController.navigate(
+                        "${Routes.ACTIVE_NAV}/${android.net.Uri.encode(trip.destName)}/${trip.destination.lat}/${trip.destination.lng}"
+                    )
+                },
             )
         }
         composable(
-            route = "${Routes.SEARCH}?saveSlot={saveSlot}&relocate={relocate}",
+            route = Routes.SEARCH_PATTERN,
             arguments = listOf(
                 navArgument("saveSlot") { type = NavType.StringType; defaultValue = "" },
                 navArgument("relocate") { type = NavType.BoolType; defaultValue = false },
+                navArgument("stopIndex") { type = NavType.IntType; defaultValue = Routes.NO_STOP },
             ),
-        ) {
+        ) { entry ->
+            val stopIndex = entry.arguments?.getInt("stopIndex") ?: Routes.NO_STOP
             SearchScreen(
                 onResultTap = { result ->
+                    if (stopIndex != Routes.NO_STOP) {
+                        deliverStop(navController, stopIndex, result.name, result.location)
+                        return@SearchScreen
+                    }
                     navController.navigate(
                         routePreviewPath(result.name, result.location.lat, result.location.lng)
                     ) {
@@ -170,22 +189,26 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 },
                 onBack = { navController.popBackStack() },
                 onPickOnMap = { slot, relocate ->
-                    navController.navigate("${Routes.PICK_ON_MAP}?saveSlot=${slot?.name ?: ""}&relocate=$relocate")
+                    navController.navigate("${Routes.PICK_ON_MAP}?saveSlot=${slot?.name ?: ""}&relocate=$relocate&stopIndex=$stopIndex")
                 },
             )
         }
         composable(
-            route = "${Routes.PICK_ON_MAP}?saveSlot={saveSlot}&relocate={relocate}",
+            route = Routes.PICK_ON_MAP_PATTERN,
             arguments = listOf(
                 navArgument("saveSlot") { type = NavType.StringType; defaultValue = "" },
                 navArgument("relocate") { type = NavType.BoolType; defaultValue = false },
+                navArgument("stopIndex") { type = NavType.IntType; defaultValue = Routes.NO_STOP },
             ),
-        ) {
+        ) { entry ->
+            val stopIndex = entry.arguments?.getInt("stopIndex") ?: Routes.NO_STOP
             com.recon.dash.ui.map.PickOnMapScreen(
                 onPicked = { place, saved ->
-                    if (saved) {
+                    if (stopIndex != Routes.NO_STOP) {
+                        deliverStop(navController, stopIndex, place.name, place.location)
+                    } else if (saved) {
                         // Favorite saved: close the map AND the search screen that opened it.
-                        navController.popBackStack("${Routes.SEARCH}?saveSlot={saveSlot}&relocate={relocate}", inclusive = true)
+                        navController.popBackStack(Routes.SEARCH_PATTERN, inclusive = true)
                     } else {
                         navController.navigate(routePreviewPath(place.name, place.location.lat, place.location.lng)) {
                             popUpTo(Routes.HOME)
@@ -205,7 +228,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(
-            route = "${Routes.ROUTE_PREVIEW}/{destName}/{destLat}/{destLng}/{originLat}/{originLng}",
+            route = Routes.ROUTE_PREVIEW_PATTERN,
             arguments = listOf(
                 navArgument("destName") { type = NavType.StringType },
                 navArgument("destLat") { type = NavType.StringType },
@@ -217,7 +240,12 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             val destName = entry.arguments?.getString("destName") ?: ""
             val destLat = entry.arguments?.getString("destLat") ?: "0.0"
             val destLng = entry.arguments?.getString("destLng") ?: "0.0"
+            // The entry's own handle (not the ViewModel's): where deliverStop() leaves a chosen stop.
+            val stopPick by entry.savedStateHandle
+                .getStateFlow<String?>(com.recon.dash.ui.route.STOP_PICK_KEY, null).collectAsState()
             RoutePreviewScreen(
+                stopPick = stopPick,
+                onStopPickHandled = { entry.savedStateHandle[com.recon.dash.ui.route.STOP_PICK_KEY] = null },
                 onStartNav = {
                     navController.navigate(
                         "${Routes.ACTIVE_NAV}/${android.net.Uri.encode(destName)}/$destLat/$destLng"
@@ -226,6 +254,9 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onBack = { navController.popBackStack() },
                 onDownloadRegion = {
                     navController.navigate(Routes.REGION_DOWNLOAD)
+                },
+                onChooseStop = { index ->
+                    navController.navigate("${Routes.SEARCH}?stopIndex=$index")
                 },
             )
         }
@@ -313,4 +344,15 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             )
         }
     }
+}
+
+/**
+ * Leaves the place chosen for a stop on the route preview's entry (read by RoutePreviewViewModel)
+ * and goes back to it, closing search and the map on top. The preview, and its stops, stay.
+ */
+private fun deliverStop(navController: NavHostController, index: Int, name: String, location: com.recon.dash.dash.nav.GeoPoint) {
+    val preview = runCatching { navController.getBackStackEntry(Routes.ROUTE_PREVIEW_PATTERN) }.getOrNull() ?: return
+    preview.savedStateHandle[com.recon.dash.ui.route.STOP_PICK_KEY] =
+        com.recon.dash.ui.route.encodeStopPick(index, name, location)
+    navController.popBackStack(Routes.ROUTE_PREVIEW_PATTERN, inclusive = false)
 }

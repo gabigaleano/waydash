@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -63,6 +64,8 @@ fun HomeScreen(
     onRidesTap: () -> Unit = {},
     onGarageTap: () -> Unit = {},
     onPlacesTap: () -> Unit = {},
+    /** Continue a trip left under way when the app was closed. */
+    onResumeTrip: (com.recon.dash.trip.SavedTrip) -> Unit = {},
     wifiOff: Boolean = false,
     onTurnWifiOn: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
@@ -74,6 +77,7 @@ fun HomeScreen(
     val range by viewModel.range.collectAsStateWithLifecycle()
     val bikeImages by viewModel.bikeImages.collectAsStateWithLifecycle()
     val etas by viewModel.etaMinutes.collectAsStateWithLifecycle()
+    val savedTrip by viewModel.savedTrip.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val here = remember { LocationHelper.getLastKnown(context) }
 
@@ -98,6 +102,14 @@ fun HomeScreen(
                 connected = dashState == DashState.READY || dashState == DashState.STREAMING,
                 rangeKm = range?.km,
             )
+            savedTrip?.let { trip ->
+                ResumeTripCard(
+                    trip = trip,
+                    onResume = { viewModel.resumeTrip()?.let(onResumeTrip) },
+                    onDiscard = { viewModel.discardTrip() },
+                )
+                Spacer(Modifier.height(Space.m))
+            }
             SearchPill(onClick = onSearchTap)
             Spacer(Modifier.height(Space.l))
 
@@ -501,5 +513,41 @@ private fun MiniPlayer(
             tint = OnSurface,
             modifier = Modifier.size(28.dp),
         )
+    }
+}
+
+/** "Continue trip to …": the trip the app was closed in the middle of, with its stops still ahead. */
+@Composable
+private fun ResumeTripCard(trip: com.recon.dash.trip.SavedTrip, onResume: () -> Unit, onDiscard: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.l))
+            .background(GoldAccent.copy(alpha = 0.12f))
+            .clickable(onClick = onResume)
+            .padding(start = Space.l, top = Space.sm, bottom = Space.sm, end = Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Navigation, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(Space.m))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.home_resume_trip, trip.destName),
+                color = GoldAccent,
+                fontSize = TextSize.body,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (trip.stops.isEmpty()) stringResource(R.string.home_resume_no_stops)
+                       else pluralStringResource(R.plurals.home_resume_stops, trip.stops.size, trip.stops.size),
+                color = OnSurfaceDim,
+                fontSize = TextSize.small,
+            )
+        }
+        IconButton(onClick = onDiscard) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.home_resume_discard), tint = OnSurfaceDim)
+        }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +61,33 @@ fun ActiveNavScreen(
     val travelledGeometry by viewModel.travelledGeometry.collectAsStateWithLifecycle()
     val fuelCard by viewModel.fuelCard.collectAsStateWithLifecycle()
     val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
+    val stopPins by viewModel.stops.collectAsStateWithLifecycle()
+
+    // Back no longer ends the trip by accident: ask first (once arrived there is nothing to lose).
+    var confirmEnd by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.activity.compose.BackHandler {
+        if (navState.arrived) { viewModel.onEndTapped(); onStop() } else confirmEnd = true
+    }
+    if (confirmEnd) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmEnd = false },
+            title = { Text(stringResource(R.string.nav_end_confirm_title)) },
+            text = { Text(stringResource(R.string.nav_end_confirm_body)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmEnd = false; viewModel.onEndTapped(); onStop() }) {
+                    Text(stringResource(R.string.nav_end_confirm_end), color = Error)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmEnd = false }) {
+                    Text(stringResource(R.string.nav_end_confirm_keep), color = GoldAccent)
+                }
+            },
+            containerColor = com.recon.dash.ui.theme.DarkSurface,
+            titleContentColor = com.recon.dash.ui.theme.OnSurface,
+            textContentColor = com.recon.dash.ui.theme.OnSurface.copy(alpha = 0.8f),
+        )
+    }
     val aheadGeometry by viewModel.aheadGeometry.collectAsStateWithLifecycle()
 
     val alertBorderColor by animateColorAsState(
@@ -91,6 +119,7 @@ fun ActiveNavScreen(
             compassTop = 4.dp,   // beside the dash badge, above the turn card
             destination = viewModel.destination,
             fuelStops = fuelPins,
+            stops = stopPins,
             riderLocation = riderPosition,
             riderBearing = riderBearing,
         )
@@ -224,6 +253,15 @@ fun ActiveNavScreen(
                                 color = OnSurface,
                                 fontSize = TextSize.bodyLarge,
                                 fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        navState.nextStopName?.let {
+                            Text(
+                                text = stringResource(R.string.nav_next_stop, it),
+                                color = com.recon.dash.ui.theme.TileBlue,
+                                fontSize = TextSize.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
                             )
                         }
                     }
