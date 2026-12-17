@@ -7,7 +7,6 @@ import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,19 +59,13 @@ fun ActiveNavScreen(
     // map on the dash). Idempotent on the dash side, so a no-op if already connected.
     androidx.compose.runtime.LaunchedEffect(Unit) { onAutoCast() }
 
-    val navState by viewModel.navState.collectAsStateWithLifecycle()
-    val dashState by viewModel.dashStatus.collectAsStateWithLifecycle()
-    val riderPosition by viewModel.riderPosition.collectAsStateWithLifecycle()
-    val riderBearing by viewModel.riderBearing.collectAsStateWithLifecycle()
-    val travelledGeometry by viewModel.travelledGeometry.collectAsStateWithLifecycle()
-    val fuelCard by viewModel.fuelCard.collectAsStateWithLifecycle()
-    val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
-    val stopPins by viewModel.stops.collectAsStateWithLifecycle()
+    // This root reads no per-fix state: the map, the alert border and the cards each read their own,
+    // so a GPS fix recomposes only what it changes (it used to recompose the whole screen).
 
     // Back no longer ends the trip by accident: ask first (once arrived there is nothing to lose).
     var confirmEnd by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     androidx.activity.compose.BackHandler {
-        if (navState.arrived) { viewModel.onEndTapped(); onStop() } else confirmEnd = true
+        if (viewModel.navState.value.arrived) { viewModel.onEndTapped(); onStop() } else confirmEnd = true
     }
     if (confirmEnd) {
         androidx.compose.material3.AlertDialog(
@@ -88,42 +87,80 @@ fun ActiveNavScreen(
             textContentColor = com.recon.dash.ui.theme.OnSurface.copy(alpha = 0.8f),
         )
     }
-    val aheadGeometry by viewModel.aheadGeometry.collectAsStateWithLifecycle()
-
-    val alertBorderColor by animateColorAsState(
-        targetValue = if (navState.speedAlertActive) Error else Color.Transparent,
-        animationSpec = if (navState.speedAlertActive) {
-            repeatable(Int.MAX_VALUE, tween(500), RepeatMode.Reverse)
-        } else tween(300),
-        label = "speedAlert",
-    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground)
-            .border(
-                width = if (navState.speedAlertActive) 3.dp else 0.dp,
-                color = alertBorderColor,
-            ),
+            .background(DarkBackground),
     ) {
-        // Map fills the screen with the route drawn
-        MapViewComposable(
-            modifier = Modifier.fillMaxSize(),
-            centerLat = viewModel.destination.lat,
-            centerLng = viewModel.destination.lng,
-            zoom = 12.0,
-            travelledGeometry = travelledGeometry,
-            aheadGeometry = aheadGeometry,
-            followRider = true,
-            compassTop = 4.dp,   // beside the dash badge, above the turn card
-            destination = viewModel.destination,
-            fuelStops = fuelPins,
-            stops = stopPins,
-            riderLocation = riderPosition,
-            riderBearing = riderBearing,
-        )
+        NavMapLayer(viewModel)
+        NavOverlays(viewModel, wifiOff, onTurnWifiOn, onStop)
+        SpeedAlertBorder(viewModel)
+    }
+}
 
+/** The map, recomposed by the rider's moves only. */
+@Composable
+private fun NavMapLayer(viewModel: ActiveNavViewModel) {
+    val riderPosition by viewModel.riderPosition.collectAsStateWithLifecycle()
+    val riderBearing by viewModel.riderBearing.collectAsStateWithLifecycle()
+    val routeGeometry by viewModel.routeGeometry.collectAsStateWithLifecycle()
+    val traveledFraction by viewModel.traveledFraction.collectAsStateWithLifecycle()
+    val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
+    val stopPins by viewModel.stops.collectAsStateWithLifecycle()
+    MapViewComposable(
+        modifier = Modifier.fillMaxSize(),
+        centerLat = viewModel.destination.lat,
+        centerLng = viewModel.destination.lng,
+        zoom = 12.0,
+        routeGeometry = routeGeometry,
+        traveledFraction = traveledFraction,
+        followRider = true,
+        compassTop = 4.dp,   // beside the dash badge, above the turn card
+        destination = viewModel.destination,
+        fuelStops = fuelPins,
+        stops = stopPins,
+        riderLocation = riderPosition,
+        riderBearing = riderBearing,
+    )
+}
+
+/**
+ * Pulsing red frame while over the speed alert. The colour is read in the draw phase, so the pulse
+ * redraws this frame only (it used to recompose the whole screen every animation frame).
+ */
+@Composable
+private fun SpeedAlertBorder(viewModel: ActiveNavViewModel) {
+    val active by remember(viewModel) {
+        viewModel.navState.map { it.speedAlertActive }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    if (!active) return
+    val pulse = rememberInfiniteTransition(label = "speedAlert")
+    val alpha = pulse.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
+        label = "speedAlertAlpha",
+    )
+    val width = with(LocalDensity.current) { 3.dp.toPx() }
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            drawRect(Error.copy(alpha = alpha.value), style = Stroke(width * 2))
+        }
+    )
+}
+
+/** Cards and controls over the map; they change with the nav state (about once a second). */
+@Composable
+private fun BoxScope.NavOverlays(
+    viewModel: ActiveNavViewModel,
+    wifiOff: Boolean,
+    onTurnWifiOn: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val navState by viewModel.navState.collectAsStateWithLifecycle()
+    val dashState by viewModel.dashStatus.collectAsStateWithLifecycle()
+    val fuelCard by viewModel.fuelCard.collectAsStateWithLifecycle()
+    run {
         // Top overlay: maneuver / ETA
         Column(
             modifier = Modifier

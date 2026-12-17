@@ -68,6 +68,24 @@ class BikeArtStore @Inject constructor(@ApplicationContext private val context: 
         _chosen.value = look
     }
 
+    /**
+     * Decodes an asset at the height it is shown, [heightDp] tall on this screen, instead of full
+     * size (the 1230x785 art was ~3.9 MB per picture for a 158 dp slot). Call off the main thread.
+     */
+    fun loadAssetFor(path: String, heightDp: Int): Bitmap? = runCatching {
+        val target = (heightDp * context.resources.displayMetrics.density).toInt()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outHeight <= 0 || bounds.outHeight <= target) return@runCatching loadAsset(path)
+        context.assets.open(path).use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
+                inScaled = true
+                inDensity = bounds.outHeight
+                inTargetDensity = target
+            })
+        }
+    }.getOrNull()
+
     /** Decodes an asset, shrunk by [sampleSize] (1 = full size). Call off the main thread. */
     fun loadAsset(path: String, sampleSize: Int = 1): Bitmap? = runCatching {
         context.assets.open(path).use {

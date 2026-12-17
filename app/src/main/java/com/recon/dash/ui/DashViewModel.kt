@@ -52,7 +52,11 @@ class DashViewModel @Inject constructor(
         private const val TAG = "DashViewModel"
         private const val LOG_MAX = 300
         private const val AUTO_CONNECT_POLL_MS = 2_000L
-        private const val FAST_SEARCH_MS = 3 * 60_000L
+        private const val FAST_SEARCH_MS = 2 * 60_000L
+        /** Dash frame rate while stopped or not navigating (moving: [DashEncoder.FPS]). */
+        private const val IDLE_FPS = 2L
+        /** Below ~4 km/h the rider counts as stopped for the dash frame rate. */
+        private const val MOVING_SPEED_MPS = 1.0f
         private const val SEARCH_AFTER_LEAVING_MS = 5 * 60_000L
         private const val SEARCH_AFTER_SILENCE_MS = 10 * 60_000L
     }
@@ -593,6 +597,9 @@ class DashViewModel @Inject constructor(
         val enc = encoder ?: return
         val renderer = mapRenderer ?: return
         val intervalMs = 1000L / DashEncoder.FPS
+        // Stopped or not navigating, nothing on the dash moves: 2 fps (the stable RE projection
+        // envelope DashEncoder documents) halves the drawing, encoding and WiFi sending.
+        val idleIntervalMs = 1000L / IDLE_FPS
 
         appendLog("Render loop starting")
         renderJob = viewModelScope.launch(Dispatchers.Default) {
@@ -654,8 +661,9 @@ class DashViewModel @Inject constructor(
                     DebugLog.i(TAG) { "Render: ${frames}f/s navigating=$navigating progress=${progress != null}" }
                     frames = 0; lastLog = start
                 }
+                val moving = navigating && (navSessionManager.latestPosition.value?.speedMps ?: 0f) >= MOVING_SPEED_MPS
                 val elapsed = SystemClock.elapsedRealtime() - start
-                delay((intervalMs - elapsed).coerceAtLeast(0))
+                delay(((if (moving) intervalMs else idleIntervalMs) - elapsed).coerceAtLeast(0))
             }
             DebugLog.w(TAG) { "Render loop ENDED (state=${sess.state.value})" }
         }

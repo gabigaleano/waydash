@@ -48,8 +48,8 @@ class HomeViewModel @Inject constructor(
         .map { look ->
             look?.let {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val bike = bikeArt.loadAsset(it.imageAsset) ?: return@withContext null
-                    bike to bikeArt.loadAsset(it.lightAsset)
+                    val bike = bikeArt.loadAssetFor(it.imageAsset, BIKE_HERO_HEIGHT_DP) ?: return@withContext null
+                    bike to bikeArt.loadAssetFor(it.lightAsset, BIKE_HERO_HEIGHT_DP)
                 }
             }
         }
@@ -62,7 +62,11 @@ class HomeViewModel @Inject constructor(
     /** Last range the dash reported; null until it has sent one. */
     val range = com.recon.dash.fuel.FuelRange.last
 
-    private companion object { const val HERE_RADIUS_M = 200.0 }
+    private companion object {
+        const val HERE_RADIUS_M = 200.0
+        /** Height of the bike picture on Home (BikeHero's row). */
+        const val BIKE_HERO_HEIGHT_DP = 158
+    }
 
     /** Offline (Valhalla + EtaModel) minutes from the rider to Casa / Oficina; absent = unknown, 0 = already there. */
     private val _etaMinutes = MutableStateFlow<Map<FavoriteSlot, Int>>(emptyMap())

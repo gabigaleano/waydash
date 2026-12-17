@@ -32,6 +32,10 @@ class VectorTileRasterizer(
         private val CASING = Color.rgb(196, 194, 190)
         private val MOTORWAY = Color.rgb(248, 205, 110)
         private val TRUNK = Color.rgb(251, 222, 150)
+        // Darker edges for the yellow roads: with the light-grey edge two highways crossing merged
+        // into one yellow blob on the dash.
+        private val MOTORWAY_CASING = Color.rgb(196, 128, 32)
+        private val TRUNK_CASING = Color.rgb(201, 152, 70)
         private val ROAD = Color.WHITE
         private val RAIL = Color.rgb(180, 178, 175)
         private val BOUNDARY = Color.rgb(160, 150, 170)
@@ -80,15 +84,22 @@ class VectorTileRasterizer(
     }
     private val path = Path()
 
-    /** Road class → (fill colour, fill width px at z14, draw casing). Widths scale with zoom. */
-    private data class RoadStyle(val color: Int, val widthZ14: Float, val minZoom: Int)
+    /** Road class → fill colour, fill width px at z14, first zoom shown, edge colour. Widths scale with zoom. */
+    private data class RoadStyle(val color: Int, val widthZ14: Float, val minZoom: Int, val casing: Int = CASING)
     private val roadStyles = linkedMapOf(                   // drawn in this order (minor first)
         "service" to RoadStyle(ROAD, 1.2f, 14), "track" to RoadStyle(ROAD, 1.0f, 14),
         "minor" to RoadStyle(ROAD, 2.0f, 12),
         "tertiary" to RoadStyle(ROAD, 3.0f, 10), "secondary" to RoadStyle(ROAD, 3.5f, 9),
-        "primary" to RoadStyle(ROAD, 4.5f, 7), "trunk" to RoadStyle(TRUNK, 5f, 5),
-        "motorway" to RoadStyle(MOTORWAY, 5.5f, 4),
+        "primary" to RoadStyle(ROAD, 4.5f, 7), "trunk" to RoadStyle(TRUNK, 4.5f, 5, TRUNK_CASING),
+        "motorway" to RoadStyle(MOTORWAY, 5f, 4, MOTORWAY_CASING),
     )
+
+    /** Tunnels under ground roads, bridges over them: each level gets its own edges, so a crossing reads. */
+    private fun level(f: MvtDecoder.Feature): Int = when (f.str("brunnel")) {
+        "tunnel" -> 0
+        "bridge" -> 2
+        else -> 1
+    }
 
     /** Render tile (z, x, y), or null if the archive has no data for it (e.g. outside India). */
     @Synchronized
@@ -137,25 +148,41 @@ class VectorTileRasterizer(
             line.pathEffect = DashPathEffect(floatArrayOf(5f / pxPerSrc, 4f / pxPerSrc), 0f)
             strokeWhere(c, l, RAIL, 1.2f / pxPerSrc) { z >= 12 && it.str("class") in setOf("rail", "transit") }
             line.pathEffect = null
-            // Casings for every visible class first, then fills, so junctions merge cleanly.
-            for ((cls, st) in roadStyles) {
-                if (z < st.minZoom) continue
-                val w = roadWidth(st.widthZ14, zoomScale) / pxPerSrc
-                strokeWhere(c, l, CASING, w + 2f / pxPerSrc) { it.str("class") == cls }
+            // Per level (tunnel, ground, bridge): casings for every visible class first, then fills,
+            // so junctions on one level merge cleanly while a bridge keeps its edges over the road
+            // it crosses.
+            // Most tiles have no bridge or tunnel: only walk the levels present.
+            val levels = l.features.mapTo(java.util.TreeSet()) { level(it) }
+            for (lv in levels) {
+                // Bridge and tunnel pieces end mid-road: flat ends, or their edge draws a crescent
+                // across the road they join.
+                line.strokeCap = if (lv == 1) Paint.Cap.ROUND else Paint.Cap.BUTT
+                for ((cls, st) in roadStyles) {
+                    if (z < st.minZoom) continue
+                    val w = roadWidth(st.widthZ14, zoomScale)
+                    strokeWhere(c, l, st.casing, (w + casingWidth(w)) / pxPerSrc) { it.str("class") == cls && level(it) == lv }
+                }
+                for ((cls, st) in roadStyles) {
+                    if (z < st.minZoom) continue
+                    val w = roadWidth(st.widthZ14, zoomScale) / pxPerSrc
+                    strokeWhere(c, l, st.color, w) { it.str("class") == cls && level(it) == lv }
+                }
             }
-            for ((cls, st) in roadStyles) {
-                if (z < st.minZoom) continue
-                val w = roadWidth(st.widthZ14, zoomScale) / pxPerSrc
-                strokeWhere(c, l, st.color, w) { it.str("class") == cls }
-            }
+            line.strokeCap = Paint.Cap.ROUND
         }
         c.restore()
         return bmp
     }
 
-    /** Width grows ~1.6x per zoom level beyond 14 (capped), shrinks below it. */
+    /**
+     * Width grows ~1.5x per zoom level beyond 14, shrinks below it, and stops at 2.4x its z14
+     * width: at the dash's zoom 17 a motorway used to be ~24 px wide (of 300), swallowing crossings.
+     */
     private fun roadWidth(w14: Float, zoomScale: Float): Float =
-        (w14 * Math.pow(zoomScale.toDouble(), 0.7).toFloat()).coerceIn(0.6f, 26f)
+        (w14 * Math.pow(zoomScale.toDouble(), 0.6).toFloat()).coerceIn(0.6f, w14 * 2.4f)
+
+    /** Edge added around a road (both sides together): visible on wide roads, 2 px minimum. */
+    private fun casingWidth(w: Float): Float = (w * 0.3f).coerceAtLeast(2f)
 
     private fun layersFor(z: Int, x: Int, y: Int): Map<String, MvtDecoder.Layer>? {
         val key = "$z/$x/$y"

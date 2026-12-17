@@ -49,7 +49,8 @@ class TileSource(context: Context) {
         if (r != null && r.isValid) {
             if (r.isVector) return rasterizer?.render(z, x, y)
             val data = r.getTile(z, x, y) ?: return null
-            return BitmapFactory.decodeByteArray(data, 0, data.size)
+            // Opaque map tiles: RGB_565 is half the memory of full colour.
+            return BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
         }
         return null
     }

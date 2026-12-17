@@ -4,8 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +36,8 @@ import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -44,6 +45,14 @@ import org.maplibre.geojson.Point
 
 private const val ROUTE_SOURCE = "route-source"
 private const val ROUTE_LAYER = "route-layer"
+/** Live nav: the whole route, uploaded once; grey/blue split moved by a gradient (no re-upload per fix). */
+private const val PROGRESS_SOURCE = "progress-source"
+private const val PROGRESS_LAYER = "progress-layer"
+private const val TRAVELLED_COLOR = "#9AA0A6"
+private const val AHEAD_COLOR = "#4285F4"
+/** The rider marker moves at most this often while gliding between fixes (~30 fps is smooth enough). */
+private const val GLIDE_FRAME_MS = 33L
+private const val GLIDE_MS = 950L
 private const val TRAVELLED_SOURCE = "travelled-source"
 private const val TRAVELLED_LAYER = "travelled-layer"
 private const val DEST_SOURCE = "dest-source"
@@ -81,6 +90,11 @@ fun MapViewComposable(
     travelledGeometry: List<GeoPoint> = emptyList(),
     aheadGeometry: List<GeoPoint> = emptyList(),
     followRider: Boolean = false,
+    /**
+     * Live nav: how much of [routeGeometry] is behind the rider, 0..1. When set, the route is drawn
+     * once and only the grey/blue split moves, instead of re-uploading two lines on every fix.
+     */
+    traveledFraction: Float? = null,
     destination: GeoPoint? = null,
     /** Fuel stops, drawn as pumps with the station's name. */
     fuelStops: List<com.recon.dash.fuel.FuelStation> = emptyList(),
@@ -143,6 +157,14 @@ fun MapViewComposable(
             }
         }
         lifecycle.addObserver(observer)
+        // Let MapLibre drop its tile caches when Android is out of memory.
+        val memoryCallbacks = object : android.content.ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {}
+            override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = mapView.onLowMemory()
+        }
+        context.applicationContext.registerComponentCallbacks(memoryCallbacks)
         mapView.getMapAsync { map ->
             mapRef[0] = map
             map.setStyle(Style.Builder().fromJson(baseStyleJson(context))) { style ->
@@ -158,7 +180,8 @@ fun MapViewComposable(
                     .target(LatLng(centerLat, centerLng)).zoom(zoom).build()
 
                 applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
-                    followRider, destination, riderLocation, riderBearing)
+                    followRider, destination, riderLocation, traveledFraction)
+                applyRider(style, riderLocation, riderBearing, followRider)
                 setPickedPin(style, picked.value)
                 setFuelPins(context, style, fuel.value)
                 setStopPins(style, tripStops.value)
@@ -174,6 +197,7 @@ fun MapViewComposable(
             }
         }
         onDispose {
+            context.applicationContext.unregisterComponentCallbacks(memoryCallbacks)
             lifecycle.removeObserver(observer)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
@@ -181,14 +205,26 @@ fun MapViewComposable(
         }
     }
 
-    // Update route/marker in place whenever they change (no map recreation).
-    LaunchedEffect(routeGeometry, travelledGeometry, aheadGeometry, destination, riderLocation, riderBearing) {
+    // Update the route in place when IT changes (no map recreation). Deliberately not keyed on the
+    // rider: a fix every second used to re-upload the whole route line twice.
+    LaunchedEffect(routeGeometry, travelledGeometry, aheadGeometry, destination) {
         val map = mapRef[0]
         val style = styleRef[0]
         if (map != null && style != null && style.isFullyLoaded) {
             applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
-                followRider, destination, riderLocation, riderBearing)
+                followRider, destination, riderLocation, traveledFraction)
         }
+    }
+
+    // Live nav: moving the grey/blue split is a single property change.
+    LaunchedEffect(traveledFraction) {
+        val style = styleRef[0] ?: return@LaunchedEffect
+        if (style.isFullyLoaded && traveledFraction != null) setProgressSplit(style, traveledFraction)
+    }
+
+    LaunchedEffect(riderLocation, riderBearing) {
+        val style = styleRef[0]
+        if (style != null && style.isFullyLoaded) applyRider(style, riderLocation, riderBearing, followRider)
     }
 
     LaunchedEffect(fuelStops) {
@@ -206,41 +242,49 @@ fun MapViewComposable(
         if (style != null && style.isFullyLoaded) setPickedPin(style, pickedPoint)
     }
 
-    // Smoothing animator (live nav only): GPS arrives at 1 Hz, which makes the marker + camera
-    // step jerkily. Here we tween the marker position, bearing, and follow-camera from the previous
-    // fix to the new one over ~950 ms (just under the fix interval) so motion looks continuous
-    // without any extra GPS. Bearing uses shortest-arc interpolation to avoid a 359°→1° spin.
-    val prevLat = remember { doubleArrayOf(Double.NaN) }
-    val prevLng = remember { doubleArrayOf(Double.NaN) }
-    val prevBearing = remember { floatArrayOf(Float.NaN) }
+    // Smoothing (live nav only): GPS arrives at 1 Hz, which makes the marker + camera step jerkily.
+    // The marker, bearing and follow-camera glide from where they are SHOWN to the new fix over
+    // ~950 ms, at ~30 fps. Starting from the shown position (not the previous target) means a fix
+    // that arrives mid-glide continues from there instead of snapping back.
+    val shownLat = remember { doubleArrayOf(Double.NaN) }
+    val shownLng = remember { doubleArrayOf(Double.NaN) }
+    val shownBearing = remember { floatArrayOf(Float.NaN) }
     LaunchedEffect(riderLocation, riderBearing, followRider) {
         val map = mapRef[0]
         val style = styleRef[0]
         val target = riderLocation
         if (!followRider || map == null || style == null || !style.isFullyLoaded || target == null) {
-            if (target != null) { prevLat[0] = target.lat; prevLng[0] = target.lng; prevBearing[0] = riderBearing }
+            if (target != null) { shownLat[0] = target.lat; shownLng[0] = target.lng; shownBearing[0] = riderBearing }
             return@LaunchedEffect
         }
-        val fromLat = if (prevLat[0].isNaN()) target.lat else prevLat[0]
-        val fromLng = if (prevLng[0].isNaN()) target.lng else prevLng[0]
-        val fromBrg = if (prevBearing[0].isNaN()) riderBearing else prevBearing[0]
+        val fromLat = if (shownLat[0].isNaN()) target.lat else shownLat[0]
+        val fromLng = if (shownLng[0].isNaN()) target.lng else shownLng[0]
+        val fromBrg = if (shownBearing[0].isNaN()) riderBearing else shownBearing[0]
         // Shortest-arc bearing delta in [-180, 180].
-        var dBrg = ((riderBearing - fromBrg + 540f) % 360f) - 180f
+        val dBrg = ((riderBearing - fromBrg + 540f) % 360f) - 180f
         val riderSrc = style.getSourceAs<GeoJsonSource>(RIDER_SOURCE)
         val riderLayer = style.getLayer(RIDER_LAYER)
-        val anim = Animatable(0f)
-        anim.animateTo(1f, animationSpec = tween(durationMillis = 950)) {
-            val t = this.value
-            val lat = fromLat + (target.lat - fromLat) * t
-            val lng = fromLng + (target.lng - fromLng) * t
-            val brg = fromBrg + dBrg * t
-            riderSrc?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(lng, lat)))
+        val start = withFrameMillis { it }
+        var lastDrawn = Long.MIN_VALUE
+        while (true) {
+            val now = withFrameMillis { it }
+            val t = ((now - start).toFloat() / GLIDE_MS).coerceIn(0f, 1f)
+            if (t < 1f && now - lastDrawn < GLIDE_FRAME_MS) continue
+            lastDrawn = now
+            val e = t   // linear: with a fix every second, easing would pulse the speed
+            val lat = fromLat + (target.lat - fromLat) * e
+            val lng = fromLng + (target.lng - fromLng) * e
+            val brg = (fromBrg + dBrg * e + 360f) % 360f
+            riderSrc?.setGeoJson(Point.fromLngLat(lng, lat))
             riderLayer?.setProperties(PropertyFactory.iconRotate(brg))
-            val cam = CameraPosition.Builder()
-                .target(LatLng(lat, lng)).zoom(16.5).bearing(brg.toDouble()).build()
-            runCatching { map.moveCamera(CameraUpdateFactory.newCameraPosition(cam)) }
+            runCatching {
+                map.moveCamera(CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder().target(LatLng(lat, lng)).zoom(16.5).bearing(brg.toDouble()).build()
+                ))
+            }
+            shownLat[0] = lat; shownLng[0] = lng; shownBearing[0] = brg
+            if (t >= 1f) break
         }
-        prevLat[0] = target.lat; prevLng[0] = target.lng; prevBearing[0] = riderBearing
     }
 
     AndroidView(factory = { mapView }, modifier = modifier)
@@ -255,17 +299,20 @@ private fun applyRoute(
     followRider: Boolean,
     destination: GeoPoint?,
     riderLocation: GeoPoint? = null,
-    riderBearing: Float = 0f,
+    traveledFraction: Float? = null,
 ) {
-    // In follow (live-nav) mode the blue "ahead" line is the trimmed remainder; otherwise
-    // (preview) the blue line is the full route.
-    val aheadLine = if (followRider) aheadGeometry else geometry
-
-    // Travelled portion — grey, behind the rider (only in follow mode).
-    setLine(style, TRAVELLED_SOURCE, TRAVELLED_LAYER, travelledGeometry, "#9AA0A6", 5f, below = ROUTE_LAYER)
-
-    // Route line ahead — blue.
-    setLine(style, ROUTE_SOURCE, ROUTE_LAYER, aheadLine, "#4285F4", 5.5f, below = null)
+    if (followRider && traveledFraction != null) {
+        // Live nav: the full route once, split grey/blue by [setProgressSplit].
+        setProgressLine(style, geometry, traveledFraction)
+    } else {
+        // In follow mode without a fraction the blue line is the trimmed remainder; otherwise
+        // (preview) the blue line is the full route.
+        val aheadLine = if (followRider) aheadGeometry else geometry
+        // Travelled portion — grey, behind the rider (only in follow mode).
+        setLine(style, TRAVELLED_SOURCE, TRAVELLED_LAYER, travelledGeometry, TRAVELLED_COLOR, 5f, below = ROUTE_LAYER)
+        // Route line ahead — blue.
+        setLine(style, ROUTE_SOURCE, ROUTE_LAYER, aheadLine, AHEAD_COLOR, 5.5f, below = null)
+    }
 
     // Destination pin.
     if (destination != null) {
@@ -302,32 +349,6 @@ private fun applyRoute(
                     PropertyFactory.iconIgnorePlacement(true),
                 )
             )
-        }
-    }
-
-    // Current-location marker — a Google-Maps-style blue arrow that rotates to the
-    // rider's travel bearing. Placed ABOVE the route line so it stays visible.
-    // In follow (live-nav) mode the position/bearing are driven by the smoothing animator
-    // (see the LaunchedEffect below) so the marker glides between the 1 Hz fixes instead of
-    // jumping; here we only ensure the layer exists and seed its first position.
-    if (riderLocation != null) {
-        val pt = Feature.fromGeometry(Point.fromLngLat(riderLocation.lng, riderLocation.lat))
-        val existing = style.getSourceAs<GeoJsonSource>(RIDER_SOURCE)
-        if (existing == null) {
-            style.addSource(GeoJsonSource(RIDER_SOURCE, pt))
-            style.addLayer(
-                SymbolLayer(RIDER_LAYER, RIDER_SOURCE).withProperties(
-                    PropertyFactory.iconImage(RIDER_ICON),
-                    PropertyFactory.iconRotate(riderBearing),
-                    PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                    PropertyFactory.iconAllowOverlap(true),
-                    PropertyFactory.iconIgnorePlacement(true),
-                )
-            )
-        } else if (!followRider) {
-            // Preview mode: no animator running, so update the marker directly.
-            existing.setGeoJson(pt)
-            style.getLayer(RIDER_LAYER)?.setProperties(PropertyFactory.iconRotate(riderBearing))
         }
     }
 
@@ -417,10 +438,11 @@ private val OSM_RASTER_STYLE = """
  */
 private fun setFuelPins(context: android.content.Context, style: Style, stops: List<com.recon.dash.fuel.FuelStation>) {
     val features = stops.mapIndexed { i, s ->
-        val icon = "$FUEL_ICON-$i-${s.name.hashCode()}"
+        val icon = "$FUEL_ICON-${s.name.hashCode()}"
         if (style.getImage(icon) == null) style.addImage(icon, buildFuelBitmap(s.name.ifBlank { context.getString(com.recon.dash.R.string.map_fuel_fallback) }))
         Feature.fromGeometry(Point.fromLngLat(s.location.lng, s.location.lat)).also { it.addStringProperty("icon", icon) }
     }
+    dropUnusedImages(style, FUEL_ICON, features.map { it.getStringProperty("icon") }.toSet())
     val geo = FeatureCollection.fromFeatures(features)
     val existing = style.getSourceAs<GeoJsonSource>(FUEL_SOURCE)
     if (existing != null) { existing.setGeoJson(geo); return }
@@ -438,6 +460,24 @@ private fun setFuelPins(context: android.content.Context, style: Style, stops: L
 
 private const val PUMP_PX = 56
 
+/** Pin pictures each style has been given, by kind, so the ones no longer shown can be removed. */
+private val addedImages = java.util.WeakHashMap<Style, MutableMap<String, MutableSet<String>>>()
+
+/**
+ * Removes the [kind] pin pictures that are not in [keep]: they used to pile up over a ride as fuel
+ * stations and stops changed (each a bitmap held by the map).
+ */
+private fun dropUnusedImages(style: Style, kind: String, keep: Set<String>) {
+    val added = addedImages.getOrPut(style) { HashMap() }.getOrPut(kind) { HashSet() }
+    val gone = added - keep
+    // The source still points at them until it gets the new features; drop them after that frame.
+    if (gone.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).post {
+        // The map may have been closed meanwhile: a destroyed style must not be touched.
+        if (style.isFullyLoaded) gone.forEach { runCatching { style.removeImage(it) } }
+    }
+    added.clear(); added.addAll(keep)
+}
+
 /** Numbered pins for the rider's own stops (number = place in the trip's stop list). */
 private fun setStopPins(style: Style, stops: List<com.recon.dash.trip.TripStop>) {
     val features = stops.mapIndexedNotNull { i, s ->
@@ -446,6 +486,7 @@ private fun setStopPins(style: Style, stops: List<com.recon.dash.trip.TripStop>)
         if (style.getImage(icon) == null) style.addImage(icon, buildStopBitmap(i + 1, s.name))
         Feature.fromGeometry(Point.fromLngLat(s.location.lng, s.location.lat)).also { it.addStringProperty("icon", icon) }
     }
+    dropUnusedImages(style, STOP_ICON, features.map { it.getStringProperty("icon") }.toSet())
     val geo = FeatureCollection.fromFeatures(features)
     val existing = style.getSourceAs<GeoJsonSource>(STOP_SOURCE)
     if (existing != null) { existing.setGeoJson(geo); return }
@@ -530,6 +571,66 @@ private fun setPickedPin(style: Style, point: GeoPoint?) {
             PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
+        )
+    )
+}
+
+/**
+ * Current-location marker — a Google-Maps-style blue arrow that rotates to the rider's travel
+ * bearing, above the route line. In follow (live-nav) mode the smoothing glide moves it; here we
+ * only make sure the layer exists (and, in preview, place it directly).
+ */
+private fun applyRider(style: Style, riderLocation: GeoPoint?, riderBearing: Float, followRider: Boolean) {
+    riderLocation ?: return
+    val pt = Point.fromLngLat(riderLocation.lng, riderLocation.lat)
+    val existing = style.getSourceAs<GeoJsonSource>(RIDER_SOURCE)
+    if (existing == null) {
+        style.addSource(GeoJsonSource(RIDER_SOURCE, Feature.fromGeometry(pt)))
+        style.addLayer(
+            SymbolLayer(RIDER_LAYER, RIDER_SOURCE).withProperties(
+                PropertyFactory.iconImage(RIDER_ICON),
+                PropertyFactory.iconRotate(riderBearing),
+                PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+            )
+        )
+    } else if (!followRider) {
+        existing.setGeoJson(pt)
+        style.getLayer(RIDER_LAYER)?.setProperties(PropertyFactory.iconRotate(riderBearing))
+    }
+}
+
+/** Live nav: uploads the whole route (with line metrics, for the gradient) — once per route. */
+private fun setProgressLine(style: Style, points: List<GeoPoint>, traveledFraction: Float) {
+    val line = LineString.fromLngLats(if (points.size < 2) emptyList() else points.map { Point.fromLngLat(it.lng, it.lat) })
+    val existing = style.getSourceAs<GeoJsonSource>(PROGRESS_SOURCE)
+    if (existing != null) {
+        existing.setGeoJson(line)
+    } else {
+        style.addSource(GeoJsonSource(PROGRESS_SOURCE, line, GeoJsonOptions().withLineMetrics(true)))
+        val layer = LineLayer(PROGRESS_LAYER, PROGRESS_SOURCE).withProperties(
+            PropertyFactory.lineWidth(5.5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        // Below the pins and the rider arrow.
+        val below = listOf(DEST_LAYER, ORIGIN_LAYER, RIDER_LAYER).firstOrNull { style.getLayer(it) != null }
+        if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+    }
+    setProgressSplit(style, traveledFraction)
+}
+
+/** Grey up to [fraction] of the route's length, blue after: one property, no geometry upload. */
+private fun setProgressSplit(style: Style, fraction: Float) {
+    val f = fraction.coerceIn(0f, 1f)
+    style.getLayer(PROGRESS_LAYER)?.setProperties(
+        PropertyFactory.lineGradient(
+            Expression.step(
+                Expression.lineProgress(),
+                Expression.color(android.graphics.Color.parseColor(TRAVELLED_COLOR)),
+                Expression.stop(f, Expression.color(android.graphics.Color.parseColor(AHEAD_COLOR))),
+            )
         )
     )
 }

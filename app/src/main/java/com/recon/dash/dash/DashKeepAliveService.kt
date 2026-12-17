@@ -67,6 +67,10 @@ class DashKeepAliveService : Service() {
             }
         }
 
+        /** The wake lock lapses on its own after this unless the watchdog renews it. */
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
+        private const val WATCHDOG_MS = 5 * 60_000L
+
         const val REASON_DASH = "dash"
         const val REASON_NAV  = "nav"
         const val REASON_RIDE = "ride"
@@ -83,9 +87,15 @@ class DashKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
-            else        -> startForegroundLocks()
+        when {
+            intent?.action == ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+            // Restarted by Android after the process was killed: the reasons died with it, so
+            // nothing needs the locks any more. Holding them would drain the battery for nothing.
+            intent == null && !reasons.anyActive() -> {
+                DebugLog.w(TAG) { "Sticky restart with no reason: stopping" }
+                stopSelf(); return START_NOT_STICKY
+            }
+            else -> startForegroundLocks()
         }
         // START_STICKY: if the OS kills us under memory pressure, restart so the
         // ride keeps streaming.
@@ -107,14 +117,33 @@ class DashKeepAliveService : Service() {
             startForeground(NOTIF_ID, buildNotification())
         }
         acquireLocks()
+        watchdog.removeCallbacks(check)
+        watchdog.postDelayed(check, WATCHDOG_MS)
         DebugLog.i(TAG) { "Foreground service up — wake+wifi locks held" }
+    }
+
+    /**
+     * Safety net: the wake lock expires on its own after [WAKE_LOCK_TIMEOUT_MS] and is renewed here
+     * while something still needs it; if nothing does (a missed stopFor), the service stops itself.
+     */
+    private val watchdog = android.os.Handler(android.os.Looper.getMainLooper())
+    private val check = object : Runnable {
+        override fun run() {
+            if (!reasons.anyActive()) {
+                DebugLog.w(TAG) { "Watchdog: no reason left, stopping" }
+                stopSelf()
+                return
+            }
+            runCatching { wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS) }
+            watchdog.postDelayed(this, WATCHDOG_MS)
+        }
     }
 
     private fun acquireLocks() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "opendash:dash").apply {
             setReferenceCounted(false)
-            acquire()
+            acquire(WAKE_LOCK_TIMEOUT_MS)
         }
 
         // HIGH_PERF keeps the link awake (prevents WiFi power-save from dropping the
@@ -130,6 +159,7 @@ class DashKeepAliveService : Service() {
     }
 
     private fun releaseLocks() {
+        watchdog.removeCallbacks(check)
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         runCatching { if (wifiLock?.isHeld == true) wifiLock?.release() }
         wakeLock = null

@@ -40,6 +40,9 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
 
     companion object {
         private const val TAG = "TileProvider"
+        private const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
+        /** Map tiles have no transparency: half the memory of full colour, same look on the dash. */
+        private val OPAQUE = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
         // OSM raster tile server — Play Store compliant, attribution required.
         // Used only as fallback when PMTiles file is not available.
         private const val URL_TEMPLATE =
@@ -57,7 +60,23 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
 
     private val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val diskDir = File(context.cacheDir, "tiles_osm").apply { mkdirs() }
-    private val memory = LruCache<String, Bitmap>(300)
+    // Sized by bytes, not count: the 526x300 view needs ~6-12 tiles (more while rotating), and 300
+    // full-colour tiles could reach ~77 MB. 16 MB holds ~128 tiles at 256x256 RGB_565.
+    private val memory = object : LruCache<String, Bitmap>(MEMORY_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+
+    init {
+        // Give the tiles back when Android runs short of memory (the disk cache keeps them).
+        context.applicationContext.registerComponentCallbacks(object : android.content.ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {
+                if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) memory.trimToSize(MEMORY_CACHE_BYTES / 4)
+            }
+            override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() { memory.evictAll() }
+        })
+    }
     private val inflight = ConcurrentHashMap.newKeySet<String>()
     private val pmtiles = TileSource(context)
     private val vectorDir = File(context.cacheDir, "tiles_vector").apply { mkdirs() }
@@ -185,7 +204,7 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
                     for (dx in -r..r) for (dy in -r..r) {
                         val key = "$z/${cx + dx}/${cy + dy}"
                         if (seen.add(key) && !diskFile(key).exists()) {
-                            fetchKey(z, cx + dx, cy + dy, key); count++
+                            fetchKey(z, cx + dx, cy + dy, key, decode = false); count++
                         }
                     }
                     i += step
@@ -205,7 +224,7 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
             val x = cx + dx; val y = cy + dy
             if (y < 0 || y >= (1 shl z)) continue
             val key = "$z/$x/$y"
-            if (!diskFile(key).exists()) { fetchKey(z, x, y, key); n++ }
+            if (!diskFile(key).exists()) { fetchKey(z, x, y, key, decode = false); n++ }
         }
         return n
     }
@@ -328,12 +347,13 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
     private fun loadDisk(key: String): Bitmap? {
         val f = diskFile(key)
         if (!f.exists()) return null
-        return BitmapFactory.decodeFile(f.absolutePath)
+        return BitmapFactory.decodeFile(f.absolutePath, OPAQUE)
     }
 
     private fun fetch(z: Int, x: Int, y: Int, key: String): Bitmap? = fetchKey(z, x, y, key)
 
-    private fun fetchKey(z: Int, x: Int, y: Int, key: String): Bitmap? {
+    /** Downloads a tile to the disk cache; [decode] false (prefetch) skips building a bitmap nobody shows. */
+    private fun fetchKey(z: Int, x: Int, y: Int, key: String, decode: Boolean = true): Bitmap? {
         val max = 1 shl z
         if (y < 0 || y >= max) return null
         // Rate-limit network fetches to avoid hot loops on the radio.
@@ -352,7 +372,7 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
             val bytes = conn.inputStream.use { it.readBytes() }
             conn.disconnect()
             diskFile(key).writeBytes(bytes)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (decode) BitmapFactory.decodeByteArray(bytes, 0, bytes.size, OPAQUE) else null
         } catch (e: Exception) {
             DebugLog.w(TAG) { "Tile $key fetch failed: ${e.message}" }
             null

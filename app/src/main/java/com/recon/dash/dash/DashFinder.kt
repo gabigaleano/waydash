@@ -59,7 +59,9 @@ class DashFinder(context: Context) {
         try {
             if (on) {
                 fused.requestLocationUpdates(
-                    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L).build(),
+                    // Balanced, not high accuracy: the fixes are ignored (any active request lifts the WiFi scan
+                    // throttle), so GPS at full power only cost battery.
+                    LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 1_000L).build(),
                     ignoreFixes, Looper.getMainLooper(),
                 )
             } else {

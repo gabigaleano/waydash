@@ -138,10 +138,9 @@ class ActiveNavViewModel @Inject constructor(
     val riderBearing = _riderBearing.asStateFlow()
 
     // Route split for line trimming: traveled (grey, behind) + ahead (blue).
-    private val _travelledGeometry = MutableStateFlow<List<GeoPoint>>(emptyList())
-    val travelledGeometry = _travelledGeometry.asStateFlow()
-    private val _aheadGeometry = MutableStateFlow<List<GeoPoint>>(emptyList())
-    val aheadGeometry = _aheadGeometry.asStateFlow()
+    /** How much of [routeGeometry] is behind the rider, 0..1: the map moves its grey/blue split. */
+    private val _traveledFraction = MutableStateFlow(0f)
+    val traveledFraction = _traveledFraction.asStateFlow()
 
     val destination = GeoPoint(
         savedStateHandle.get<String>("destLat")?.toDoubleOrNull() ?: 0.0,
@@ -504,8 +503,7 @@ class ActiveNavViewModel @Inject constructor(
                     // those two flows, so without this the whole route line vanishes for that gap —
                     // the "map goes black during a detour" bug. Seed the map immediately: the entire
                     // new route is "ahead" (cursor reset to 0), nothing traveled yet.
-                    _aheadGeometry.value = result.route.geometry
-                    _travelledGeometry.value = emptyList()
+                    _traveledFraction.value = 0f
                 } else navSessionManager.startNavigation(result.route, destName)
                 val r = result.route
                 val firstManeuver = r.maneuvers.firstOrNull { it.type != com.recon.dash.dash.nav.ManeuverType.DEPART }
@@ -669,8 +667,7 @@ class ActiveNavViewModel @Inject constructor(
             _riderPosition.value = progress.markerPosition
             _riderBearing.value = progress.markerBearing.toFloat()
         }
-        _travelledGeometry.value = progress.traveledGeometry
-        _aheadGeometry.value = progress.aheadGeometry
+        _traveledFraction.value = traveledFraction(progress)
 
         val threshold = dashConfig.speedAlertKmh
         val speedKmh = speed * 3.6f
@@ -918,6 +915,18 @@ class ActiveNavViewModel @Inject constructor(
     fun onEndTapped() {
         stopReason = if (_navState.value.arrived) "done_button" else "end_button"
         tripStore.clear()
+    }
+
+    /** Length of the traveled part over the whole route, by geometry (what the map's gradient measures). */
+    private fun traveledFraction(progress: NavProgress): Float {
+        fun len(pts: List<GeoPoint>): Double {
+            var m = 0.0
+            for (i in 1 until pts.size) m += GeoPoint.distMeters(pts[i - 1], pts[i])
+            return m
+        }
+        val behind = len(progress.traveledGeometry)
+        val total = behind + len(progress.aheadGeometry)
+        return if (total > 0) (behind / total).toFloat() else 0f
     }
 
     private fun stopNavigation() {
