@@ -60,6 +60,9 @@ private const val PICK_LAYER = "pick-layer"
 private const val FUEL_SOURCE = "fuel-source"
 private const val FUEL_LAYER = "fuel-layer"
 private const val FUEL_ICON = "fuel-pump"
+private const val STOP_SOURCE = "stop-source"
+private const val STOP_LAYER = "stop-layer"
+private const val STOP_ICON = "trip-stop"
 
 /**
  * MapLibre map wrapper. The MapView + style are created ONCE and reused; the
@@ -81,6 +84,8 @@ fun MapViewComposable(
     destination: GeoPoint? = null,
     /** Fuel stops, drawn as pumps with the station's name. */
     fuelStops: List<com.recon.dash.fuel.FuelStation> = emptyList(),
+    /** Stops on the way, in order: the rider's own drawn as numbered pins (fuel ones go in [fuelStops]). */
+    stops: List<com.recon.dash.trip.TripStop> = emptyList(),
     riderLocation: GeoPoint? = null,
     riderBearing: Float = 0f,
     onMapReady: ((MapLibreMap) -> Unit)? = null,
@@ -109,6 +114,7 @@ fun MapViewComposable(
     val cameraIdle = rememberUpdatedState(onCameraIdle)
     val picked = rememberUpdatedState(pickedPoint)
     val fuel = rememberUpdatedState(fuelStops)
+    val tripStops = rememberUpdatedState(stops)
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
     // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
     // map actually reaches under it (a caller that already pads for the status bar would get
@@ -155,6 +161,7 @@ fun MapViewComposable(
                     followRider, destination, riderLocation, riderBearing)
                 setPickedPin(style, picked.value)
                 setFuelPins(context, style, fuel.value)
+                setStopPins(style, tripStops.value)
                 map.addOnMapLongClickListener { ll ->
                     val cb = longPress.value ?: return@addOnMapLongClickListener false
                     cb(GeoPoint(ll.latitude, ll.longitude)); true
@@ -187,6 +194,11 @@ fun MapViewComposable(
     LaunchedEffect(fuelStops) {
         val style = styleRef[0]
         if (style != null && style.isFullyLoaded) setFuelPins(context, style, fuelStops)
+    }
+
+    LaunchedEffect(stops) {
+        val style = styleRef[0]
+        if (style != null && style.isFullyLoaded) setStopPins(style, stops)
     }
 
     LaunchedEffect(pickedPoint) {
@@ -425,6 +437,53 @@ private fun setFuelPins(context: android.content.Context, style: Style, stops: L
 }
 
 private const val PUMP_PX = 56
+
+/** Numbered pins for the rider's own stops (number = place in the trip's stop list). */
+private fun setStopPins(style: Style, stops: List<com.recon.dash.trip.TripStop>) {
+    val features = stops.mapIndexedNotNull { i, s ->
+        if (s.isFuel) return@mapIndexedNotNull null
+        val icon = "$STOP_ICON-${i + 1}-${s.name.hashCode()}"
+        if (style.getImage(icon) == null) style.addImage(icon, buildStopBitmap(i + 1, s.name))
+        Feature.fromGeometry(Point.fromLngLat(s.location.lng, s.location.lat)).also { it.addStringProperty("icon", icon) }
+    }
+    val geo = FeatureCollection.fromFeatures(features)
+    val existing = style.getSourceAs<GeoJsonSource>(STOP_SOURCE)
+    if (existing != null) { existing.setGeoJson(geo); return }
+    if (features.isEmpty()) return
+    style.addSource(GeoJsonSource(STOP_SOURCE, geo))
+    val layer = SymbolLayer(STOP_LAYER, STOP_SOURCE).withProperties(
+        PropertyFactory.iconImage(org.maplibre.android.style.expressions.Expression.get("icon")),
+        PropertyFactory.iconAnchor(Property.ICON_ANCHOR_TOP),
+        PropertyFactory.iconOffset(arrayOf(0f, -PUMP_PX / 2f)),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    )
+    if (style.getLayer(RIDER_LAYER) != null) style.addLayerBelow(layer, RIDER_LAYER) else style.addLayer(layer)
+}
+
+/** Blue disc with the stop's number, and its name under it with a dark halo (like the fuel pins). */
+private fun buildStopBitmap(number: Int, name: String): Bitmap {
+    val s = PUMP_PX
+    val label = if (name.length > 22) name.take(21) + "…" else name
+    val blue = Color.rgb(0x0A, 0x84, 0xFF)
+    val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(0x16, 0x18, 0x1C) }
+    val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textSize = 30f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
+    val halo = Paint(text).apply { color = Color.rgb(0x16, 0x18, 0x1C); style = Paint.Style.STROKE; strokeWidth = 7f }
+    val w = maxOf(s, text.measureText(label).toInt() + 12)
+    val bmp = Bitmap.createBitmap(w, s + 40, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val cx = w / 2f
+    c.drawCircle(cx, s / 2f, s / 2f, dark)
+    c.drawCircle(cx, s / 2f, s / 2f - 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = blue })
+    val digit = Paint(text).apply { textSize = 28f }
+    c.drawText(number.toString(), cx, s / 2f - (digit.descent() + digit.ascent()) / 2f, digit)
+    c.drawText(label, cx, s + 30f, halo)
+    c.drawText(label, cx, s + 30f, text)
+    return bmp
+}
 
 /** Gold disc with a dark petrol pump, and the station's name under it with a dark halo. */
 private fun buildFuelBitmap(name: String): Bitmap {

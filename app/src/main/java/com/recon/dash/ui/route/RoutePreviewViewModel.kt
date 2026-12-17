@@ -18,6 +18,7 @@ import com.recon.dash.fuel.FuelRange
 import com.recon.dash.fuel.FuelStations
 import com.recon.dash.fuel.OnlineFuelStations
 import com.recon.dash.fuel.RouteStation
+import com.recon.dash.trip.TripStop
 import com.recon.dash.data.kmPerLitre
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -74,6 +75,22 @@ sealed class RoutePreviewState {
     ) : RoutePreviewState()
 }
 
+/** Key on the preview's back-stack entry where search / pick-on-map leave the place chosen for a stop. */
+const val STOP_PICK_KEY = "stopPick"
+
+/** "index|lat|lng|name": index -1 adds a stop, otherwise replaces that one. */
+fun encodeStopPick(index: Int, name: String, location: GeoPoint): String =
+    "$index|${location.lat}|${location.lng}|$name"
+
+internal fun decodeStopPick(s: String): Pair<Int, TripStop>? {
+    val parts = s.split('|', limit = 4)
+    if (parts.size < 4) return null
+    val index = parts[0].toIntOrNull() ?: return null
+    val lat = parts[1].toDoubleOrNull() ?: return null
+    val lng = parts[2].toDoubleOrNull() ?: return null
+    return index to TripStop(parts[3], GeoPoint(lat, lng))
+}
+
 @HiltViewModel
 class RoutePreviewViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -97,14 +114,51 @@ class RoutePreviewViewModel @Inject constructor(
     private val originLat: Double = savedStateHandle.get<String>("originLat")?.toDoubleOrNull() ?: 0.0
     private val originLng: Double = savedStateHandle.get<String>("originLng")?.toDoubleOrNull() ?: 0.0
 
+    /**
+     * Places to go through on the way, in order: the rider's own and, once added, the fuel stops.
+     * All of them can be moved, replaced or removed; this exact list goes to the navigation.
+     */
+    private val _stops = MutableStateFlow<List<TripStop>>(emptyList())
+    val stops = _stops.asStateFlow()
+    val canAddStop: Boolean get() = _stops.value.count { !it.isFuel } < TripStop.MAX_USER_STOPS
+
     private var allRoutes: List<Route> = emptyList()
     private var selectedIndex = 0
     private var avoidTolls = false
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
     private var usedOnlineRouting = false
     private var fuelJob: Job? = null
+    private var routeJob: Job? = null
 
     init {
+        calculateRoute()
+    }
+
+    /** A place chosen in search or on the map for a stop ([encodeStopPick]): adds it, or replaces that stop. */
+    fun applyStopPick(encoded: String) {
+        val (index, place) = decodeStopPick(encoded) ?: return
+        val list = _stops.value
+        _stops.value = if (index in list.indices) {
+            // A fuel stop moved to another place is still where the rider refuels.
+            val stop = if (list[index].isFuel) TripStop.fuel(com.recon.dash.fuel.FuelStation(place.name, place.location)) else place
+            list.toMutableList().also { it[index] = stop }
+        } else if (canAddStop) list + place else return
+        calculateRoute()
+    }
+
+    fun removeStop(index: Int) {
+        if (index !in _stops.value.indices) return
+        _stops.value = _stops.value.filterIndexed { i, _ -> i != index }
+        calculateRoute()
+    }
+
+    /** Moves the stop at [index] one place earlier ([delta] -1) or later (+1). */
+    fun moveStop(index: Int, delta: Int) {
+        val list = _stops.value.toMutableList()
+        val to = index + delta
+        if (index !in list.indices || to !in list.indices) return
+        list.add(to, list.removeAt(index))
+        _stops.value = list
         calculateRoute()
     }
 
@@ -134,9 +188,11 @@ class RoutePreviewViewModel @Inject constructor(
 
     private fun calculateRoute() {
         _state.value = RoutePreviewState.Loading
-        viewModelScope.launch {
+        routeJob?.cancel()
+        routeJob = viewModelScope.launch {
             val from = GeoPoint(originLat, originLng)
             val to = GeoPoint(destLat, destLng)
+            val via = _stops.value.map { it.location }
 
             // Try offline (Valhalla) first when a graph is loadable, then ALWAYS fall back to
             // online (OSRM) before giving up — a missing/other-region extract must not block a
@@ -149,16 +205,17 @@ class RoutePreviewViewModel @Inject constructor(
                 result = router.route(
                     from, to,
                     RouteOptions(mode = mode, avoidTolls = avoidTolls, alternativeRoutes = true),
+                    via = via,
                 )
             }
             if (result is RouterResult.Failure) {
                 // Offline unavailable or failed (e.g. outside the loaded extract) — try the network.
                 usedOnlineRouting = true
                 val offline = result
-                result = routeOnline(from, to)
+                result = routeOnline(from, to, via)
                 // Outside the offline region with no network: the offline route to the border beats nothing.
                 val offGraph = ((offline as? RouterResult.Failure)?.error as? com.recon.dash.dash.nav.RouterError.OffGraph)
-                if (result is RouterResult.Failure && offGraph != null && offGraph.startsAtRider) {
+                if (result is RouterResult.Failure && offGraph != null && offGraph.usableOffline) {
                     usedOnlineRouting = false
                     result = offGraph.offline
                 }
@@ -185,9 +242,11 @@ class RoutePreviewViewModel @Inject constructor(
                     } else {
                         val msg = when (val err = result.error) {
                             is com.recon.dash.dash.nav.RouterError.GraphNotLoaded -> err.message
-                            is com.recon.dash.dash.nav.RouterError.NoRouteFound -> context.getString(R.string.route_error_no_route)
+                            is com.recon.dash.dash.nav.RouterError.NoRouteFound ->
+                                context.getString(if (via.isEmpty()) R.string.route_error_no_route else R.string.route_error_no_route_stops)
                             is com.recon.dash.dash.nav.RouterError.RoutingFailed -> context.getString(R.string.route_error_routing, err.cause.message)
-                            is com.recon.dash.dash.nav.RouterError.OffGraph -> context.getString(R.string.route_error_no_route)
+                            is com.recon.dash.dash.nav.RouterError.OffGraph ->
+                                context.getString(if (via.isEmpty()) R.string.route_error_no_route else R.string.route_error_no_route_stops)
                         }
                         _state.value = RoutePreviewState.Error(msg)
                     }
@@ -196,8 +255,8 @@ class RoutePreviewViewModel @Inject constructor(
         }
     }
 
-    private suspend fun routeOnline(from: GeoPoint, to: GeoPoint): RouterResult {
-        return OsrmClient.route(from, to)
+    private suspend fun routeOnline(from: GeoPoint, to: GeoPoint, via: List<GeoPoint>): RouterResult {
+        return OsrmClient.route(from, to, via = via)
     }
 
     private fun updateReadyState() {
@@ -230,6 +289,7 @@ class RoutePreviewViewModel @Inject constructor(
             // configured region — "you could have this offline."
             downloadableRegionName = if (regionManager.isInRegion(originLat, originLng) && !regionManager.isRoutingInstalled())
                 regionManager.regionName() else null,
+            fuelStopAdded = _stops.value.any { it.isFuel },
         )
         loadFuel(route)
     }
@@ -266,22 +326,32 @@ class RoutePreviewViewModel @Inject constructor(
                 _state.value = ready.copy(
                     fuel = fuel,
                     fuelSearching = busy,
-                    // Stops picked for another range may no longer be the right stations.
-                    fuelStopAdded = ready.fuelStopAdded && fuel.stops == ready.fuel?.stops,
+                    fuelStopAdded = _stops.value.any { it.isFuel },
                 )
             }
         }
     }
 
+    /**
+     * Adds the suggested fuel stops to the stop list, in route order (or takes every fuel stop out).
+     * Once in the list they are stops like any other: the rider can move, replace or remove them.
+     */
     fun toggleFuelStop() {
         val ready = _state.value as? RoutePreviewState.Ready ?: return
-        _state.value = ready.copy(fuelStopAdded = !ready.fuelStopAdded)
+        if (_stops.value.any { it.isFuel }) {
+            _stops.value = _stops.value.filterNot { it.isFuel }
+        } else {
+            val fuel = ready.fuel?.stops.orEmpty().map { TripStop.fuel(it.station) }
+            val route = getSelectedRoute() ?: return
+            if (fuel.isEmpty()) return
+            _stops.value = com.recon.dash.dash.nav.StopsOnRoute.merge(route, _stops.value, fuel) { it.location }
+        }
+        calculateRoute()
     }
 
-    /** Hands the chosen stop to the navigation that is about to start. */
-    fun commitFuelStop() {
-        val ready = _state.value as? RoutePreviewState.Ready
-        navSessionManager.setFuelStops(ready?.takeIf { it.fuelStopAdded }?.fuel?.stops.orEmpty().map { it.station })
+    /** Hands the stop list, as the rider left it, to the navigation about to start. */
+    fun commitStops() {
+        navSessionManager.setStops(_stops.value)
     }
 
     // Router is a process-lifetime singleton now; do NOT release it on VM teardown.

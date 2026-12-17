@@ -22,15 +22,19 @@ sealed class RouterError {
      * The offline graph routed, but the route starts or ends far from the requested points: the
      * origin or destination is outside the downloaded region (e.g. a trip into Chile), and Valhalla
      * snapped it to the nearest road it knows, at the border. Callers try online routing first and
-     * use [offline] only when online routing isn't possible either AND [startsAtRider] (riding
-     * towards the border; a route that starts tens of km from the rider is useless).
+     * use [offline] only when online routing isn't possible either AND [usableOffline].
+     * The same goes for a stop on the way ([stopGapMeters]) that the graph doesn't reach.
      */
     data class OffGraph(
         val offline: RouterResult.Success,
         val startGapMeters: Double,
         val endGapMeters: Double,
+        val stopGapMeters: Double = 0.0,
     ) : RouterError() {
-        val startsAtRider: Boolean get() = startGapMeters <= OFF_GRAPH_GAP_M
+        /** Starts at the rider and goes through every stop, only the destination is past the
+         *  region: riding towards the border. A route that starts tens of km from the rider, or
+         *  skips a stop, is useless. */
+        val usableOffline: Boolean get() = startGapMeters <= OFF_GRAPH_GAP_M && stopGapMeters <= OFF_GRAPH_GAP_M
     }
 }
 
@@ -236,9 +240,11 @@ class Router(private val context: Context) {
                 alternatives = routes.drop(1),
             )
             val (startGap, endGap) = endpointGapsMeters(success.route, from, to)
-            if (startGap > OFF_GRAPH_GAP_M || endGap > OFF_GRAPH_GAP_M) {
-                DebugLog.w(TAG) { "Route ends ${startGap.toInt()} m / ${endGap.toInt()} m from origin / destination — outside the offline region" }
-                return@withContext RouterResult.Failure(RouterError.OffGraph(success, startGap, endGap))
+            // A stop outside the region is snapped to the border too, and the route "goes through" it.
+            val stopGap = StopsOnRoute.maxGapMeters(success.route, via)
+            if (startGap > OFF_GRAPH_GAP_M || endGap > OFF_GRAPH_GAP_M || stopGap > OFF_GRAPH_GAP_M) {
+                DebugLog.w(TAG) { "Route is ${startGap.toInt()} m / ${stopGap.toInt()} m / ${endGap.toInt()} m from origin / a stop / destination — outside the offline region" }
+                return@withContext RouterResult.Failure(RouterError.OffGraph(success, startGap, endGap, stopGap))
             }
             success
         } catch (e: Exception) {

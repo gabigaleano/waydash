@@ -16,4 +16,11 @@
     <string name="home_last_range">Última autonomía</string>
     <string name="home_search_destination">Buscar destino</string>
     <string name="home_open_map">Abrir mapa</string>
+    <string name="home_resume_trip">Continuar viaje a %1$s</string>
+    <string name="home_resume_no_stops">Sin paradas pendientes</string>
+    <string name="home_resume_discard">Descartar este viaje</string>
+    <plurals name="home_resume_stops">
+        <item quantity="one">%1$d parada pendiente</item>
+        <item quantity="other">%1$d paradas pendientes</item>
+    </plurals>
 </resources>

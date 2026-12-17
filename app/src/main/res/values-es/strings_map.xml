@@ -9,4 +9,6 @@
     <string name="map_looking_up">Buscando…</string>
     <string name="map_clear_pin">Quitar punto</string>
     <string name="map_fuel_fallback">Nafta</string>
+    <string name="map_move_to_place_stop">Mueva el mapa para ubicar la parada</string>
+    <string name="map_use_as_stop">Agregar parada</string>
 </resources>

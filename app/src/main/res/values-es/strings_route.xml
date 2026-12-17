@@ -33,4 +33,12 @@
     <string name="route_destination_default">Destino</string>
     <string name="route_error_no_route">No se encontró ruta al destino</string>
     <string name="route_error_routing">Error de ruta: %1$s</string>
+    <string name="route_stops_title">Paradas</string>
+    <string name="route_stop_add">Agregar parada</string>
+    <string name="route_stop_limit">Hasta %1$d paradas</string>
+    <string name="route_stop_move_up">Mover antes</string>
+    <string name="route_stop_move_down">Mover después</string>
+    <string name="route_stop_remove">Quitar parada</string>
+    <string name="route_stop_fuel">Parada de nafta</string>
+    <string name="route_error_no_route_stops">No hay una ruta que pase por todas las paradas</string>
 </resources>

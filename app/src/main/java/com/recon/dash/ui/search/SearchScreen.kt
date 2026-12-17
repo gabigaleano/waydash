@@ -80,6 +80,15 @@ fun SearchScreen(
             )
             Spacer(Modifier.height(Space.m))
         }
+        if (viewModel.stopIndex != null) {
+            Text(
+                text = stringResource(if (viewModel.stopIndex >= 0) R.string.search_change_stop else R.string.search_add_stop),
+                color = GoldAccent,
+                fontSize = TextSize.small,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(Space.m))
+        }
 
         // Search field with close button
         Row(

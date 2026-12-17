@@ -9,4 +9,6 @@
     <string name="map_looking_up">Looking up…</string>
     <string name="map_clear_pin">Clear pin</string>
     <string name="map_fuel_fallback">Fuel</string>
+    <string name="map_move_to_place_stop">Move the map to place the stop</string>
+    <string name="map_use_as_stop">Add stop</string>
 </resources>

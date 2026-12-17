@@ -98,6 +98,9 @@ class PickOnMapViewModel @Inject constructor(
 
     private val relocate: Boolean = savedStateHandle.get<Boolean>("relocate") ?: false
 
+    /** Marking the place of a stop on the trip; null otherwise. */
+    val stopIndex: Int? = savedStateHandle.get<Int>("stopIndex")?.takeIf { it >= -1 }
+
     val lookup = PlaceLookup(viewModelScope)
 
     /** Save to the favorite slot (save mode) or record as a recent search; returns the place. */
@@ -176,7 +179,11 @@ fun PickOnMapScreen(
             }
             Spacer(Modifier.width(Space.s))
             Text(
-                text = if (saveSlot != null) stringResource(R.string.map_move_to_set, saveSlot.displayName()) else stringResource(R.string.map_move_to_place_pin),
+                text = when {
+                    saveSlot != null -> stringResource(R.string.map_move_to_set, saveSlot.displayName())
+                    viewModel.stopIndex != null -> stringResource(R.string.map_move_to_place_stop)
+                    else -> stringResource(R.string.map_move_to_place_pin)
+                },
                 color = OnSurface.copy(alpha = 0.75f), fontSize = TextSize.body, fontWeight = FontWeight.Medium,
             )
         }
@@ -192,7 +199,11 @@ fun PickOnMapScreen(
             PickedPlaceCard(
                 place = place,
                 loading = loading,
-                actionLabel = stringResource(if (saveSlot != null) R.string.common_save else R.string.map_go),
+                actionLabel = stringResource(when {
+                    saveSlot != null -> R.string.common_save
+                    viewModel.stopIndex != null -> R.string.map_use_as_stop
+                    else -> R.string.map_go
+                }),
                 onAction = { viewModel.confirm { onPicked(it, saveSlot != null) } },
                 onClose = null,
             )
