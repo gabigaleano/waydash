@@ -316,7 +316,7 @@ class MapRenderer(private val tiles: TileProvider) {
      */
     private fun drawSpeedSign(canvas: Canvas, sign: NavSessionManager.SpeedSign, w: Int, h: Int) {
         val r = 30f
-        val cx = w - 34f - r
+        val cx = w - SIGN_EDGE - r
         val cy = h * 0.42f
         if (sign.over) canvas.drawCircle(cx, cy, r + 7f, signHaloPaint)
         canvas.drawCircle(cx, cy + 2f, r, signShadowPaint)
@@ -400,7 +400,7 @@ class MapRenderer(private val tiles: TileProvider) {
         placedBoxes.clear()
         val obstacles = ArrayList<RectF>()
         obstacles.add(RectF(cxs - 22f, pivotY - 22f, cxs + 22f, pivotY + 22f))
-        obstacles.add(RectF(w - 34f - 68f, h * 0.42f - 38f, w - 26f, h * 0.42f + 38f))
+        obstacles.add(RectF(w - SIGN_EDGE - 68f, h * 0.42f - 38f, w - SIGN_EDGE + 8f, h * 0.42f + 38f))
         obstacles.add(RectF(w * 0.25f, 0f, w * 0.75f, 52f))
 
         val font = nameText.fontMetrics
@@ -484,3 +484,6 @@ class MapRenderer(private val tiles: TileProvider) {
         .replace(Regex("\\bIngeniero "), "Ing. ")
         .replace(Regex("^Autopista "), "Au. ")
 }
+
+/** Gap (px) between the speed sign and the right edge, clear of the round bezel. */
+private const val SIGN_EDGE = 58f

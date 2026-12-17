@@ -606,6 +606,10 @@ class DashViewModel @Inject constructor(
                 val route = navSessionManager.activeRoute.value
                 val destName = navSessionManager.destinationName.value
 
+                // On disconnect the pipeline is released from another thread while this frame may
+                // still be drawing; the encoder then throws. Stop the loop instead of crashing the
+                // app, which lost the ride being recorded.
+                try {
                 enc.renderFrame { canvas ->
                     if (navigating && progress != null) {
                         val dest = route?.destination
@@ -639,6 +643,10 @@ class DashViewModel @Inject constructor(
                     }
                 }
                 enc.drain()
+                } catch (e: IllegalStateException) {
+                    DebugLog.w(TAG) { "Render loop stopped: encoder released (${e.message})" }
+                    break
+                }
                 frames++
                 // Heartbeat log once a second so we can see the loop is alive and whether
                 // it has a position/nav state (diagnosing the "map not streaming" issue).
