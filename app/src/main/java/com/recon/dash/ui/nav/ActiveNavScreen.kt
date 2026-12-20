@@ -209,6 +209,23 @@ private fun BoxScope.NavOverlays(
                 Spacer(Modifier.height(Space.s))
             }
 
+            val notAnswering by com.recon.dash.dash.DashConnectionState.notAnswering.collectAsStateWithLifecycle()
+            if (notAnswering && !wifiOff) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radius.s))
+                        .background(WarningContainer)
+                        .padding(horizontal = Space.m, vertical = Space.s),
+                ) {
+                    Text(
+                        stringResource(R.string.dash_not_answering),
+                        color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.height(Space.s))
+            }
+
             if (navState.speedAlertActive) {
                 Text(stringResource(R.string.nav_slow_down), color = Error, fontSize = TextSize.body, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(Space.s))

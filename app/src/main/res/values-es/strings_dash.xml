@@ -8,4 +8,5 @@
     <string name="dash_found_body">¿\"%1$s\" es su moto? Vincule para conectarse a ella de ahora en adelante.</string>
     <string name="dash_pair">Vincular</string>
     <string name="dash_cancel">Cancelar</string>
+    <string name="dash_not_answering">El tablero no responde. Al detenerse, apague y encienda la moto</string>
 </resources>

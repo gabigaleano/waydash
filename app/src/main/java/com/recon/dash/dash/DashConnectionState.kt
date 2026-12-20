@@ -24,6 +24,14 @@ object DashConnectionState {
         _heldByOtherApp.value = held
     }
 
+    /** The dash is on the air but hung: see [DashHangWatch]. */
+    private val _notAnswering = MutableStateFlow(false)
+    val notAnswering = _notAnswering.asStateFlow()
+
+    fun setNotAnswering(value: Boolean) {
+        _notAnswering.value = value
+    }
+
     val isConnected: Boolean
         get() = _state.value == DashState.READY || _state.value == DashState.STREAMING
 }

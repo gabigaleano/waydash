@@ -40,6 +40,33 @@ class DashSilenceWatch {
 }
 
 /**
+ * Tells a hung dash from one that is simply gone. On the 2026-12-14 and 2026-12-19 rides it stopped
+ * talking, kept its WiFi on the air and refused every join: only restarting the bike can help.
+ * So it takes both, a silence and then a failed join with the dash in sight.
+ */
+class DashHangWatch {
+    companion object {
+        /** Failed tries are up to about a minute apart; not seen for longer, the bike is off. */
+        const val GONE_MS = 120_000L
+    }
+
+    private var silent = false
+    private var lastSeenAt = 0L
+    var hung = false
+        private set
+
+    fun onSilent(now: Long) { silent = true; lastSeenAt = now }
+
+    fun onSeen(now: Long) { lastSeenAt = now }
+
+    fun onJoinFailed() { if (silent) hung = true }
+
+    fun tick(now: Long) { if (now - lastSeenAt > GONE_MS) clear() }
+
+    fun clear() { silent = false; hung = false }
+}
+
+/**
  * How often to try the dash again. Normally it gives up after a few failures, not to keep putting
  * Android's WiFi dialog in the rider's face; during a trip that needs the dash it goes on.
  */

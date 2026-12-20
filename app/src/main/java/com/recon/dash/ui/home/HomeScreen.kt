@@ -175,6 +175,7 @@ private fun formatMinutes(min: Int): String =
 @Composable
 private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () -> Unit) {
     val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
+    val notAnswering by com.recon.dash.dash.DashConnectionState.notAnswering.collectAsStateWithLifecycle()
     val connected = dashState == DashState.READY || dashState == DashState.STREAMING
     val connecting = dashState == DashState.CONNECTING || dashState == DashState.AUTHENTICATING
     Row(
@@ -213,6 +214,7 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
                 text = when {
                     wifiOff -> stringResource(R.string.home_wifi_off)
                     connected -> stringResource(R.string.home_dash_connected)
+                    notAnswering -> stringResource(R.string.home_dash_not_answering)
                     connecting -> stringResource(R.string.home_connecting)
                     heldByOtherApp -> stringResource(R.string.home_close_official_app)
                     else -> stringResource(R.string.home_dash_disconnected)

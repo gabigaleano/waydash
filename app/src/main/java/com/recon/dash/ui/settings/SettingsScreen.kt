@@ -148,11 +148,13 @@ fun SettingsScreen(
         SectionHeader(stringResource(R.string.settings_section_dash))
         Spacer(Modifier.height(Space.s))
         val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
+        val notAnswering by com.recon.dash.dash.DashConnectionState.notAnswering.collectAsStateWithLifecycle()
         val wifiOff by dashViewModel.wifiOff.collectAsStateWithLifecycle()
         val wifiContext = androidx.compose.ui.platform.LocalContext.current
         val (stateLabel, stateColor) = when {
             wifiOff -> stringResource(R.string.settings_wifi_off) to Error
             heldByOtherApp -> stringResource(R.string.settings_other_app) to Error
+            notAnswering -> stringResource(R.string.dash_not_answering) to Error
             else -> dashState.riderLabel()
         }
         val idle = dashState == com.recon.dash.dash.DashState.IDLE || dashState == com.recon.dash.dash.DashState.ERROR

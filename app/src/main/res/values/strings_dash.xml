@@ -8,4 +8,5 @@
     <string name="dash_found_body">Is \"%1$s\" your bike? Pair to connect to it from now on.</string>
     <string name="dash_pair">Pair</string>
     <string name="dash_cancel">Cancel</string>
+    <string name="dash_not_answering">The dash isn\'t answering. Once stopped, turn the bike off and on</string>
 </resources>
