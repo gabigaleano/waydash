@@ -130,9 +130,13 @@ fun RideHistoryScreen(
 
 @Composable
 private fun StatBlock(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, color = OnSurface, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
-        Text(text = label, color = OnSurface.copy(alpha = 0.45f), fontSize = TextSize.caption)
+    // Own line heights: the inherited 24.sp leaves more air under the small label than over the figure.
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.xxs),
+    ) {
+        Text(text = value, color = OnSurface, fontSize = TextSize.headline, lineHeight = TextSize.headline, fontWeight = FontWeight.Bold)
+        Text(text = label, color = OnSurface.copy(alpha = 0.45f), fontSize = TextSize.caption, lineHeight = TextSize.caption)
     }
 }
 

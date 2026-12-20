@@ -35,4 +35,10 @@
     <string name="garage_item_chain_lube">Chain lube</string>
     <string name="garage_item_brake_pads">Brake pads inspect</string>
     <string name="garage_item_tyre">Tyre inspect</string>
+    <string name="garage_odometer_not_set">Not set</string>
+    <string name="garage_odometer_enter">Tap to enter the reading</string>
+    <string name="garage_odometer_reading">Last reading: %1$s km</string>
+    <string name="garage_odometer_reading_on">Last reading: %1$s km, %2$s</string>
+    <string name="garage_odometer_edit">Update odometer</string>
+    <string name="garage_odometer_hint">Enter the number on the dash. From there, the app adds the distance of each recorded ride.</string>
 </resources>

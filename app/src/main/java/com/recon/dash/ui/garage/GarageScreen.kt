@@ -43,7 +43,7 @@ fun GarageScreen(
 
     if (showFuelSheet) {
         FuelLogSheet(
-            currentOdometer = odometer,
+            estimatedOdometer = odometer.estimateKm(),
             onDismiss = { viewModel.closeFuelSheet() },
             onSubmit = { litres, cost, odo -> viewModel.logFillup(litres, cost, odo) },
         )
@@ -93,7 +93,15 @@ fun GarageScreen(
             Spacer(Modifier.height(Space.xl))
 
             // Odometer display
-            OdometerCard(odometer)
+            var editOdometer by remember { mutableStateOf(false) }
+            OdometerCard(odometer, onClick = { editOdometer = true })
+            if (editOdometer) {
+                OdometerSheet(
+                    estimatedKm = odometer.estimateKm(),
+                    onDismiss = { editOdometer = false },
+                    onSubmit = { km -> viewModel.setOdometerReading(km); editOdometer = false },
+                )
+            }
 
             Spacer(Modifier.height(Space.l))
 
@@ -186,8 +194,10 @@ private fun serviceItemName(name: String): String = when (name) {
 }
 
 @Composable
-private fun OdometerCard(odometer: Int) {
+private fun OdometerCard(odometer: com.recon.dash.data.OdometerState, onClick: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
         shape = RoundedCornerShape(Radius.l),
@@ -205,19 +215,47 @@ private fun OdometerCard(odometer: Int) {
                 tint = GoldAccent,
                 modifier = Modifier.size(28.dp),
             )
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.garage_odometer),
                     color = OnSurface.copy(alpha = 0.5f),
                     fontSize = TextSize.caption,
                 )
                 Text(
-                    text = "%,d km".format(odometer),
+                    text = when {
+                        !odometer.isSet -> stringResource(R.string.garage_odometer_not_set)
+                        // Right after a reading it is the bike's own number; from then on, an estimate.
+                        odometer.metersSince == 0.0 -> "%,d km".format(odometer.readingKm)
+                        else -> "≈ %,d km".format(odometer.estimateKm())
+                    },
                     color = OnSurface,
                     fontSize = TextSize.display,
                     fontWeight = FontWeight.Bold,
                 )
+                Text(
+                    text = when {
+                        !odometer.isSet -> stringResource(R.string.garage_odometer_enter)
+                        odometer.readingAtMs == 0L ->
+                            stringResource(R.string.garage_odometer_reading, "%,d".format(odometer.readingKm))
+                        else -> stringResource(
+                            R.string.garage_odometer_reading_on,
+                            "%,d".format(odometer.readingKm),
+                            android.text.format.DateUtils.formatDateTime(
+                                context, odometer.readingAtMs,
+                                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_MONTH,
+                            ),
+                        )
+                    },
+                    color = OnSurfaceDim,
+                    fontSize = TextSize.caption,
+                )
             }
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = stringResource(R.string.garage_odometer_edit),
+                tint = OnSurfaceDim,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -283,6 +321,7 @@ private fun FuelStatsCard(
                 Button(
                     onClick = onLogFuel,
                     modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = Space.s),
                     shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GoldAccent,
@@ -295,11 +334,12 @@ private fun FuelStatsCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(Space.xs))
-                    Text(stringResource(R.string.garage_log_fuel), fontSize = TextSize.small, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.garage_log_fuel), fontSize = TextSize.small, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
                     onClick = onFindFuel,
                     modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = Space.s),
                     shape = RoundedCornerShape(Radius.sm),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = OnSurface),
                 ) {
@@ -309,7 +349,7 @@ private fun FuelStatsCard(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(Space.xs))
-                    Text(stringResource(R.string.garage_find_fuel), fontSize = TextSize.small)
+                    Text(stringResource(R.string.garage_find_fuel), fontSize = TextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -543,16 +583,69 @@ private fun ServiceDoneSheet(
     }
 }
 
+/** Enter the number shown on the dash; the estimate goes on from it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OdometerSheet(estimatedKm: Int, onDismiss: () -> Unit, onSubmit: (km: Int) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val km = text.toIntOrNull()?.takeIf { it > 0 }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(),
+        containerColor = DarkSurface,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.xxl)
+                .padding(bottom = Space.xxxl),
+        ) {
+            Text(
+                text = stringResource(R.string.garage_odometer_edit),
+                color = OnSurface,
+                fontSize = TextSize.title,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(Space.s))
+            Text(stringResource(R.string.garage_odometer_hint), color = OnSurfaceDim, fontSize = TextSize.small)
+            Spacer(Modifier.height(Space.xl))
+            SheetTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = stringResource(R.string.garage_odometer_km),
+                placeholder = odometerPlaceholder(estimatedKm),
+            )
+            Spacer(Modifier.height(Space.xxl))
+            Button(
+                onClick = { km?.let(onSubmit) },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(Radius.sm),
+                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = DarkBackground),
+                enabled = km != null,
+            ) {
+                Text(stringResource(R.string.garage_save), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** The estimate is only a hint: prefilled, saving untouched would pass it off as a real reading. */
+@Composable
+private fun odometerPlaceholder(estimatedKm: Int): String =
+    if (estimatedKm > 0) "≈ $estimatedKm" else stringResource(R.string.garage_odometer_example)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FuelLogSheet(
-    currentOdometer: Int,
+    estimatedOdometer: Int,
     onDismiss: () -> Unit,
     onSubmit: (litres: Double, cost: Double, odometer: Int) -> Unit,
 ) {
     var litres by remember { mutableStateOf("") }
     var cost by remember { mutableStateOf("") }
-    var odo by remember { mutableStateOf(if (currentOdometer > 0) currentOdometer.toString() else "") }
+    var odo by remember { mutableStateOf("") }
 
     val sheetState = rememberModalBottomSheetState()
 
@@ -596,7 +689,7 @@ private fun FuelLogSheet(
                 value = odo,
                 onValueChange = { odo = it },
                 label = stringResource(R.string.garage_odometer_km),
-                placeholder = stringResource(R.string.garage_odometer_example),
+                placeholder = odometerPlaceholder(estimatedOdometer),
             )
             Spacer(Modifier.height(Space.xxl))
 
@@ -604,7 +697,7 @@ private fun FuelLogSheet(
                 onClick = {
                     val l = litres.toDoubleOrNull() ?: return@Button
                     val c = cost.toDoubleOrNull() ?: return@Button
-                    val o = odo.toIntOrNull() ?: return@Button
+                    val o = odo.toIntOrNull()?.takeIf { it > 0 } ?: return@Button
                     onSubmit(l, c, o)
                 },
                 modifier = Modifier
@@ -617,7 +710,7 @@ private fun FuelLogSheet(
                 ),
                 enabled = litres.toDoubleOrNull() != null
                     && cost.toDoubleOrNull() != null
-                    && odo.toIntOrNull() != null,
+                    && (odo.toIntOrNull() ?: 0) > 0,
             ) {
                 Text(stringResource(R.string.garage_save), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
             }

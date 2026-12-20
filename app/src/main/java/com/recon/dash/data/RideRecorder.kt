@@ -29,6 +29,7 @@ class RideRecorder @Inject constructor(
     private val dao: RideRecordDao,
     private val fillups: FuelFillupDao,
     private val bikes: BikeArtStore,
+    private val odometer: OdometerStore,
 ) {
     companion object {
         private const val TAG = "RideRecorder"
@@ -46,6 +47,8 @@ class RideRecorder @Inject constructor(
     private var destinationName: String = ""
     private var destination: GeoPoint? = null
     @Volatile private var totalDistance: Double = 0.0
+    /** Part of [totalDistance] already added to the odometer (a reading was entered mid-ride). */
+    @Volatile private var countedDistance: Double = 0.0
     private var maxSpeed: Float = 0f
     private var lastLocation: Location? = null
     private val trackPoints = ArrayList<GeoPoint>()
@@ -86,6 +89,7 @@ class RideRecorder @Inject constructor(
         destinationName = ""
         destination = null
         totalDistance = 0.0
+        countedDistance = 0.0
         maxSpeed = 0f
         lastLocation = null
         trackPoints.clear()
@@ -134,6 +138,17 @@ class RideRecorder @Inject constructor(
         )
     }
 
+    /** Distance of the ride in progress that the odometer does not have yet. */
+    fun uncountedMeters(): Double = if (_isRecording.value) totalDistance - countedDistance else 0.0
+
+    /** Hands the ride so far to the odometer, before a reading: only what follows is added at the end. */
+    fun countIntoOdometer() {
+        if (!_isRecording.value) return
+        val total = totalDistance
+        odometer.addMeters(total - countedDistance)
+        countedDistance = total
+    }
+
     /** [endTime] is earlier than now when the ride was found to be over only after a while. */
     suspend fun stop(endTime: Long = System.currentTimeMillis()): RideRecord? {
         if (!_isRecording.value) return null
@@ -171,6 +186,7 @@ class RideRecorder @Inject constructor(
             fuelLitres = burnt?.litres,
             fuelDistanceMeters = burnt?.distanceMeters,
         )
+        odometer.addMeters(totalDistance - countedDistance)
         // Everything is in [record] now; a new ride may start while the database calls below wait.
         val points = trackPoints.size
         trackPoints.clear()

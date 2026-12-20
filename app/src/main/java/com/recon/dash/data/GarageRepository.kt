@@ -1,19 +1,20 @@
 package com.recon.dash.data
 
-import android.content.Context
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Repository for garage data: fuel fillups, service tracker, and odometer.
- * The odometer is persisted in SharedPreferences for simplicity (single int value).
+ * The odometer is an estimate kept by [OdometerStore]: last reading plus the rides since.
  */
 @Singleton
 class GarageRepository @Inject constructor(
     private val fuelDao: FuelFillupDao,
     private val serviceDao: ServiceItemDao,
     private val odometerStore: OdometerStore,
+    private val recorder: RideRecorder,
 ) {
     // ── Fuel ────────────────────────────────────────────────────────────────────
 
@@ -42,10 +43,7 @@ class GarageRepository @Inject constructor(
         )
         fuelDao.insert(fillup)
 
-        // Update odometer if this fill has a higher reading
-        if (odometerKm > odometerStore.get()) {
-            odometerStore.set(odometerKm)
-        }
+        setOdometerReading(odometerKm)
     }
 
     suspend fun fillupsSince(epochMillis: Long): List<FuelFillup> =
@@ -59,7 +57,7 @@ class GarageRepository @Inject constructor(
         val item = serviceDao.getById(itemId) ?: return
         serviceDao.update(
             item.copy(
-                lastDoneOdoKm = odometerStore.get(),
+                lastDoneOdoKm = odometerStore.state.value.estimateKm(recorder.uncountedMeters()),
                 lastDoneDate = System.currentTimeMillis(),
                 lastCostInr = costInr,
             )
@@ -73,9 +71,16 @@ class GarageRepository @Inject constructor(
 
     // ── Odometer ────────────────────────────────────────────────────────────────
 
-    fun getOdometer(): Int = odometerStore.get()
+    /** Last reading plus every ride since, the one in progress included. */
+    val odometer: Flow<OdometerState> = combine(odometerStore.state, recorder.stats) { s, _ ->
+        s.plusMeters(recorder.uncountedMeters())
+    }
 
-    fun setOdometer(km: Int) = odometerStore.set(km)
+    /** A number the rider read on the dash. */
+    fun setOdometerReading(km: Int) {
+        recorder.countIntoOdometer()
+        odometerStore.setReading(km)
+    }
 
     companion object {
         val HIMALAYAN_450_DEFAULTS = listOf(
@@ -86,23 +91,5 @@ class GarageRepository @Inject constructor(
             ServiceItem(name = "Brake pads inspect", intervalKm = 10000, lastDoneOdoKm = 0, lastDoneDate = 0),
             ServiceItem(name = "Tyre inspect", intervalKm = 10000, lastDoneOdoKm = 0, lastDoneDate = 0),
         )
-    }
-}
-
-/**
- * Simple persisted odometer value. A single int stored in SharedPreferences.
- */
-@Singleton
-class OdometerStore @Inject constructor(
-    @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context,
-) {
-    private val prefs = context.getSharedPreferences("garage", Context.MODE_PRIVATE)
-
-    fun get(): Int = prefs.getInt(KEY_ODO, 0)
-
-    fun set(km: Int) = prefs.edit().putInt(KEY_ODO, km).apply()
-
-    private companion object {
-        const val KEY_ODO = "odometer_km"
     }
 }

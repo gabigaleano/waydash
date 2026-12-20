@@ -35,4 +35,10 @@
     <string name="garage_item_chain_lube">Lubricar cadena</string>
     <string name="garage_item_brake_pads">Revisar pastillas de freno</string>
     <string name="garage_item_tyre">Revisar neumáticos</string>
+    <string name="garage_odometer_not_set">Sin cargar</string>
+    <string name="garage_odometer_enter">Toque para cargar la lectura</string>
+    <string name="garage_odometer_reading">Última lectura: %1$s km</string>
+    <string name="garage_odometer_reading_on">Última lectura: %1$s km, %2$s</string>
+    <string name="garage_odometer_edit">Actualizar odómetro</string>
+    <string name="garage_odometer_hint">Ingrese el número que marca el tablero. Desde ahí, la app suma los km de cada viaje registrado.</string>
 </resources>

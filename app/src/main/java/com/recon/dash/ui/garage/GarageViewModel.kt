@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.data.FuelFillup
 import com.recon.dash.data.GarageRepository
+import com.recon.dash.data.OdometerState
 import com.recon.dash.data.ServiceItem
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.SearchOutcome
@@ -45,14 +46,14 @@ class GarageViewModel @Inject constructor(
     private val garageRepo: GarageRepository,
 ) : ViewModel() {
 
-    private val _odometer = MutableStateFlow(garageRepo.getOdometer())
-    val odometer = _odometer.asStateFlow()
+    val odometer = garageRepo.odometer
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OdometerState())
 
     val fillups = garageRepo.observeRecentFillups(5)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val services = garageRepo.observeServices()
-        .combine(_odometer) { items, odo -> items.map { toDisplayItem(it, odo) } }
+        .combine(garageRepo.odometer.map { it.estimateKm() }.distinctUntilChanged()) { items, odo -> items.map { toDisplayItem(it, odo) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _fuelStats = MutableStateFlow(FuelStats(null, 0.0))
@@ -79,11 +80,12 @@ class GarageViewModel @Inject constructor(
     fun logFillup(litres: Double, costInr: Double, odometerKm: Int) {
         viewModelScope.launch {
             garageRepo.logFillup(litres, costInr, odometerKm)
-            _odometer.value = garageRepo.getOdometer()
             computeFuelStats()
             _showFuelSheet.value = false
         }
     }
+
+    fun setOdometerReading(km: Int) = garageRepo.setOdometerReading(km)
 
     fun markServiceDone(itemId: Long, costInr: Double = 0.0) {
         viewModelScope.launch {
