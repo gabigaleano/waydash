@@ -158,7 +158,7 @@ fun PermissionsScreen(
         Spacer(Modifier.height(Space.huge))
 
         Text(
-            text = "RECON DASH",
+            text = "RUTALINK",
             color = OnSurface,
             fontSize = TextSize.headline,
             fontWeight = FontWeight.Bold,
