@@ -12,7 +12,7 @@
     <string name="perm_phone_desc">Show incoming calls on the dash</string>
     <string name="perm_heading">Permissions needed to ride</string>
     <string name="perm_continue">Continue</string>
-    <string name="perm_grant_all">Grant all permissions to continue</string>
+    <string name="perm_grant_all">Grant all permissions</string>
     <string name="perm_granted">Granted</string>
     <string name="perm_grant">Grant</string>
 </resources>

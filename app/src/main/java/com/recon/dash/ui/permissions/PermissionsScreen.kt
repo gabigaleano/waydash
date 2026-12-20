@@ -12,6 +12,8 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,6 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.Warning
 import com.recon.dash.ui.theme.Success
@@ -66,7 +71,17 @@ fun PermissionsScreen(
             android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
-    LaunchedEffect(Unit) { checkPermissions() }
+    // Notification access is granted in the system settings, which report nothing back, and Android
+    // saves it a moment later: keep looking while this screen is in front.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                checkPermissions()
+                kotlinx.coroutines.delay(1_000)
+            }
+        }
+    }
 
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -83,6 +98,44 @@ fun PermissionsScreen(
     val phoneLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { checkPermissions() }
+
+    fun openListenerSettings() = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+    // "Grant all", one step after another because Android won't take them together: the normal
+    // permissions, then background location (only once location is on), then notification access.
+    val allBgLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        checkPermissions()
+        if (!notifListenerGranted) openListenerSettings()
+    }
+    fun grantAllSpecial() {
+        when {
+            !locationGranted -> Unit
+            !bgLocationGranted -> allBgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            !notifListenerGranted -> openListenerSettings()
+        }
+    }
+    val allLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        checkPermissions()
+        grantAllSpecial()
+    }
+    fun grantAll() {
+        val missing = buildList {
+            if (!locationGranted) {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            if (!notifPostGranted) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (!phoneGranted) {
+                add(Manifest.permission.READ_PHONE_STATE)
+                add(Manifest.permission.READ_CONTACTS)
+            }
+        }
+        if (missing.isEmpty()) grantAllSpecial() else allLauncher.launch(missing.toTypedArray())
+    }
 
     // Phone is intentionally NOT part of allGranted — it's an optional convenience.
     val allGranted = locationGranted && bgLocationGranted && notifListenerGranted && notifPostGranted
@@ -122,9 +175,7 @@ fun PermissionsScreen(
             title = stringResource(R.string.perm_listener_title),
             description = stringResource(R.string.perm_listener_desc),
             granted = notifListenerGranted,
-            action = {
-                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            },
+            action = { openListenerSettings() },
         ))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(PermissionItem(
@@ -155,7 +206,7 @@ fun PermissionsScreen(
             .navigationBarsPadding()
             .padding(horizontal = Space.xl),
     ) {
-        Spacer(Modifier.height(Space.huge))
+        Spacer(Modifier.height(Space.m))
 
         Text(
             text = "RUTALINK",
@@ -164,46 +215,46 @@ fun PermissionsScreen(
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.sp,
         )
-        Spacer(Modifier.height(Space.s))
         Text(
             text = stringResource(R.string.perm_heading),
             color = OnSurface.copy(alpha = 0.5f),
             fontSize = TextSize.body,
         )
 
-        Spacer(Modifier.height(Space.xxxl))
+        Spacer(Modifier.height(Space.l))
 
-        items.forEach { item ->
-            PermissionRow(item)
-            Spacer(Modifier.height(Space.m))
+        // Scrolls on small screens or with large text; the button below stays in view.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            items.forEach { item ->
+                PermissionRow(item)
+                Spacer(Modifier.height(Space.m))
+            }
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(Space.m))
 
-        if (allGranted) {
-            Button(
-                onClick = onAllGranted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(Radius.m),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldAccent,
-                    contentColor = DarkBackground,
-                ),
-            ) {
-                Text(stringResource(R.string.perm_continue), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
-            }
-        } else {
+        Button(
+            onClick = { if (allGranted) onAllGranted() else grantAll() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(Radius.m),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GoldAccent,
+                contentColor = DarkBackground,
+            ),
+        ) {
             Text(
-                text = stringResource(R.string.perm_grant_all),
-                color = OnSurface.copy(alpha = 0.35f),
-                fontSize = TextSize.small,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                stringResource(if (allGranted) R.string.perm_continue else R.string.perm_grant_all),
+                fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold,
             )
         }
 
-        Spacer(Modifier.height(Space.xxxl))
+        Spacer(Modifier.height(Space.l))
     }
 }
 
