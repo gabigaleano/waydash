@@ -33,7 +33,7 @@ android {
         // Offline region data (routing + map + search) — see tools/region-build. Override in
         // local.properties, e.g. REGION_MANIFEST_URL=http://127.0.0.1:8765/manifest.json for a local test server.
         val manifestUrl = localProp("REGION_MANIFEST_URL")
-            ?: "https://github.com/gabigaleano/recon-dash-data-ar/releases/latest/download/manifest.json"
+            ?: "https://github.com/gabigaleano/rutalink-maps/releases/latest/download/manifest.json"
         buildConfigField("String", "REGION_MANIFEST_URL", "\"$manifestUrl\"")
 
         externalNativeBuild {
