@@ -28,9 +28,9 @@ class DashSession(
         private const val BURST_PAUSE   = 20L
         private const val PROJ_HB_MS     = 250L   // 4 Hz
         private const val ROUTE_CARD_MS  = 1_000L // 1 Hz keep-alive
-        private const val HOSTNAME       = "Recon Dash"
+        private const val HOSTNAME       = "RutaLink"
         // Default/idle destination label + sentinel for "no active nav". Shown on the dash.
-        private const val DEFAULT_NAME   = "Recon Dash"
+        private const val DEFAULT_NAME   = "RutaLink"
     }
 
     private val _state = MutableStateFlow(DashState.IDLE)

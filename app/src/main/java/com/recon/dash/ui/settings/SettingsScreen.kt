@@ -260,6 +260,28 @@ fun SettingsScreen(
             )
         }
 
+        Spacer(Modifier.height(Space.xl))
+
+        SectionHeader(stringResource(R.string.settings_section_about))
+        Spacer(Modifier.height(Space.s))
+        val aboutLinks = androidx.compose.ui.platform.LocalUriHandler.current
+        SettingsCard {
+            SettingsRow(
+                title = stringResource(R.string.settings_about_version, stringResource(R.string.app_name), com.recon.dash.BuildConfig.VERSION_NAME),
+                subtitle = stringResource(R.string.settings_about_independent),
+            )
+            SettingsRow(
+                title = stringResource(R.string.settings_about_based_on),
+                subtitle = stringResource(R.string.settings_about_license),
+                onClick = { runCatching { aboutLinks.openUri("https://github.com/dubey44/recon-dash") } },
+            )
+            SettingsRow(
+                title = stringResource(R.string.settings_about_map_data),
+                subtitle = "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+                onClick = { runCatching { aboutLinks.openUri("https://www.openstreetmap.org/copyright") } },
+            )
+        }
+
         Spacer(Modifier.height(Space.xxxl))
     }
 }

@@ -89,4 +89,11 @@
     <string name="settings_maps_downloading">Descargando %1$s</string>
     <string name="settings_maps_size_gb">%1$.1f GB</string>
     <string name="settings_maps_size_mb">%1$d MB</string>
+
+    <string name="settings_section_about">Acerca de</string>
+    <string name="settings_about_version">%1$s %2$s</string>
+    <string name="settings_about_independent">App independiente, sin relación con Royal Enfield</string>
+    <string name="settings_about_based_on">Basada en Recon Dash</string>
+    <string name="settings_about_license">Versión modificada · Licencia GNU AGPL-3.0, sin garantía</string>
+    <string name="settings_about_map_data">Datos del mapa</string>
 </resources>

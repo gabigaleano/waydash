@@ -21,7 +21,7 @@ object OnlineFuelStations {
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
         "https://overpass-api.de/api/interpreter",
     )
-    private const val UA = "ReconDash/1.0 (motorcycle-nav; single user)"
+    private const val UA = "RutaLink/1.0 (Android; motorcycle-nav)"
     // Small boxes along the route: a corridor search is far slower on these servers.
     private const val BOX_M = 20_000.0
     private const val PAD_DEG = 0.008            // ~800 m; stationsAlong keeps 500 m

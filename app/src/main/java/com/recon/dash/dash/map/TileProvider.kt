@@ -48,7 +48,7 @@ class TileProvider(context: Context, private val scope: CoroutineScope) {
         private const val URL_TEMPLATE =
             "https://tile.openstreetmap.org/%d/%d/%d.png"
         private const val USER_AGENT =
-            "ReconDash/1.0 (motorcycle-nav; single-user; contact: github.com/MinotaurG)"
+            "RutaLink/1.0 (Android; motorcycle-nav)"
         private const val MAX_PREFETCH_TILES = 600
         private const val MIN_FETCH_GAP_MS = 250L // OSM rate limit: max 2 req/s
         private const val LOG_EVERY = 50L         // emit a TILESTAT line every N tile lookups

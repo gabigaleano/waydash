@@ -1,6 +1,8 @@
-# Recon Dash
+# RutaLink
 
-A CarPlay-inspired navigation companion for the **Royal Enfield Tripper Dash** (Guerrilla 450, Himalayan 450, and compatible round TFT displays). Recon Dash streams offline turn-by-turn navigation and a live map to the bike's cluster over Wi-Fi, and turns the phone into the setup/companion screen so the rider keeps their eyes on the road.
+A CarPlay-inspired navigation companion for the **Royal Enfield Tripper Dash** (Guerrilla 450, Himalayan 450, and compatible round TFT displays). RutaLink streams offline turn-by-turn navigation and a live map to the bike's cluster over Wi-Fi, and turns the phone into the setup/companion screen so the rider keeps their eyes on the road.
+
+> RutaLink is a modified version of [Recon Dash](https://github.com/dubey44/recon-dash), changed since December 2026 and released under the same license. Credit for the original app goes to its authors.
 
 > Independent, community project. Not affiliated with, endorsed by, or associated with Royal Enfield. "Royal Enfield" and "Tripper" are trademarks of their respective owners.
 

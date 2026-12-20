@@ -45,6 +45,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ReconDash"
+rootProject.name = "RutaLink"
 include(":app")
 include(":valhalla")

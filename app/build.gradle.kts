@@ -14,7 +14,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.recon.dash"
+        // The code keeps the com.recon.dash namespace of the project it derives from.
+        applicationId = "io.github.gabigaleano.rutalink"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

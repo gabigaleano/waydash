@@ -120,7 +120,7 @@ object SharedLocation {
                     connectTimeout = TIMEOUT_MS
                     readTimeout = TIMEOUT_MS
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) ReconDash")
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) RutaLink")
                 }
             }.getOrNull() ?: return hops
             try {

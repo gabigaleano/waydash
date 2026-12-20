@@ -188,7 +188,7 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
         )
         Spacer(Modifier.width(Space.s))
         Text(
-            text = "Recon Dash",
+            text = stringResource(R.string.app_name),
             color = OnSurface,
             fontSize = TextSize.headline,
             fontWeight = FontWeight.SemiBold,

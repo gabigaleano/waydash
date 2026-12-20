@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- In-app brand mark: the two-tone chevron from ic_launcher_foreground, without the ring and
+<!-- In-app brand mark: the two-tone chevron from ic_launcher_foreground,
      cropped to the arrow. Keep the paths and colours in sync with the launcher icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
