@@ -251,12 +251,19 @@ class ActiveNavViewModel @Inject constructor(
 
     @Volatile private var speedProfile: com.recon.dash.speed.SpeedLimitProfile? = null
 
-    /** Match the new route against the offline speed-limit data (off the nav path, ~100s of ms). */
-    private fun loadSpeedLimits(r: com.recon.dash.dash.nav.Route) {
+    private var speedJob: Job? = null
+
+    /**
+     * Match the new route against the offline speed-limit data (off the nav path, ~100s of ms).
+     * [online]: it came from the internet, so limits abroad are then fetched too, for minutes maybe.
+     */
+    private fun loadSpeedLimits(r: Route, online: Boolean) {
         speedProfile = null
-        viewModelScope.launch {
-            val p = com.recon.dash.speed.SpeedLimits.profileFor(r)
-            if (route?.routeId == r.routeId) speedProfile = p
+        speedJob?.cancel()
+        speedJob = viewModelScope.launch {
+            com.recon.dash.speed.SpeedLimits.follow(r, online) { p ->
+                if (route?.routeId == r.routeId) speedProfile = p
+            }
         }
     }
 
@@ -490,7 +497,7 @@ class ActiveNavViewModel @Inject constructor(
             is RouterResult.Success -> {
                 route = result.route
                 _routeGeometry.value = result.route.geometry
-                loadSpeedLimits(result.route)
+                loadSpeedLimits(result.route, online = actualSource == "osrm")
                 loadStations(result.route, online = actualSource == "osrm")
                 voiceManager = VoiceManager.get(context)
                 voiceManager?.resetTrip()

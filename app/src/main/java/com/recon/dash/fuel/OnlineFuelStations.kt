@@ -3,12 +3,10 @@ package com.recon.dash.fuel
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.dash.nav.Route
 import com.recon.dash.util.DebugLog
+import com.recon.dash.util.Overpass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 
 /**
  * Petrol stations along a route from OpenStreetMap (Overpass), for the parts of a trip the offline
@@ -16,19 +14,10 @@ import java.net.URLEncoder
  */
 object OnlineFuelStations {
     private const val TAG = "OnlineFuel"
-    /** Public servers, tried in turn: they are often busy, and then answer with an error. */
-    private val SERVERS = listOf(
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-        "https://overpass-api.de/api/interpreter",
-    )
-    private const val UA = "RutaLink/1.0 (Android; motorcycle-nav)"
     // Small boxes along the route: a corridor search is far slower on these servers.
     private const val BOX_M = 20_000.0
     private const val PAD_DEG = 0.008            // ~800 m; stationsAlong keeps 500 m
     private const val BOXES_PER_QUERY = 40
-    /** Busy servers ask to retry later, waiting longer each time. */
-    private val RETRY_WAIT_MS = longArrayOf(0, 10_000, 30_000)
-
     /** Every station fetched so far, so a reroute during the trip finds them again without internet. */
     @Volatile var known: List<FuelStation> = emptyList()
         private set
@@ -64,32 +53,8 @@ object OnlineFuelStations {
         val q = "[out:json][timeout:60];(" + boxes.joinToString("") { b ->
             "nwr[\"amenity\"=\"fuel\"](%.4f,%.4f,%.4f,%.4f);".format(java.util.Locale.US, b[0], b[1], b[2], b[3])
         } + ");out center tags;"
-        for ((round, wait) in RETRY_WAIT_MS.withIndex()) {
-        if (wait > 0) kotlinx.coroutines.delay(wait)
-        for (server in SERVERS) {
-            runCatching {
-                val conn = (URL(server).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    doOutput = true
-                    setRequestProperty("User-Agent", UA)
-                    setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                    connectTimeout = 10_000
-                    readTimeout = 70_000
-                }
-                conn.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-                if (conn.responseCode != 200) {
-                    val why = conn.errorStream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
-                    error("HTTP ${conn.responseCode} ${why.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").take(200)}")
-                }
-                val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                conn.disconnect()
-                // A busy server may answer 200 with an HTML error page.
-                if (!body.trimStart().startsWith("{")) error("not JSON")
-                return parse(body)
-            }.onFailure { DebugLog.w(TAG) { "${URL(server).host} (try ${round + 1}): ${it.message}" } }
-        }
-        }
-        return null
+        val json = Overpass.query(q) ?: return null
+        return runCatching { parse(json) }.onFailure { DebugLog.w(TAG) { "bad answer: ${it.message}" } }.getOrNull()
     }
 
     internal fun parse(json: String): List<FuelStation> {
