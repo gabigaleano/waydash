@@ -51,6 +51,24 @@ class SettingsViewModel @Inject constructor(
     private val _autoConnect = MutableStateFlow(config.autoConnect)
     val autoConnect = _autoConnect.asStateFlow()
 
+    private val _redCameraAlerts = MutableStateFlow(config.redCameraAlerts)
+    val redCameraAlerts = _redCameraAlerts.asStateFlow()
+
+    fun toggleRedCameraAlerts() {
+        val next = !_redCameraAlerts.value
+        config.redCameraAlerts = next
+        _redCameraAlerts.value = next
+    }
+
+    private val _speedCameraAlerts = MutableStateFlow(config.speedCameraAlerts)
+    val speedCameraAlerts = _speedCameraAlerts.asStateFlow()
+
+    fun toggleSpeedCameraAlerts() {
+        val next = !_speedCameraAlerts.value
+        config.speedCameraAlerts = next
+        _speedCameraAlerts.value = next
+    }
+
     fun toggleAutoConnect() {
         val next = !_autoConnect.value
         config.autoConnect = next

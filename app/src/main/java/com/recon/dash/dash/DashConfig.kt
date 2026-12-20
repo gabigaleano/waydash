@@ -53,6 +53,16 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getString(KEY_SPEED_ALERT, "0")?.toIntOrNull() ?: 0
         set(v) = prefs.edit().putString(KEY_SPEED_ALERT, v.toString()).apply()
 
+    /** Warn about red-light cameras on the route. */
+    var redCameraAlerts: Boolean
+        get() = prefs.getBoolean(KEY_RED_CAMERA_ALERTS, true)
+        set(v) = prefs.edit().putBoolean(KEY_RED_CAMERA_ALERTS, v).apply()
+
+    /** Warn about speed cameras on the route. */
+    var speedCameraAlerts: Boolean
+        get() = prefs.getBoolean(KEY_SPEED_CAMERA_ALERTS, true)
+        set(v) = prefs.edit().putBoolean(KEY_SPEED_CAMERA_ALERTS, v).apply()
+
     var googlePlacesApiKey: String
         get() = prefs.getString(KEY_GOOGLE_PLACES, "") ?: ""
         set(v) = prefs.edit().putString(KEY_GOOGLE_PLACES, v).apply()
@@ -149,6 +159,8 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_MUSIC_APP = "music_app"
         private const val KEY_VISIBLE_SLOTS = "visible_custom_slots"
         private const val KEY_SPEED_ALERT = "speed_alert_kmh"
+        private const val KEY_RED_CAMERA_ALERTS = "red_camera_alerts"
+        private const val KEY_SPEED_CAMERA_ALERTS = "speed_camera_alerts"
         private const val KEY_GOOGLE_PLACES = "google_places_key"
         private const val KEY_AUTO_CONNECT = "auto_connect"
         private const val KEY_GROUTES_MONTH = "groutes_month_count"

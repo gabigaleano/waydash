@@ -10,6 +10,8 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import com.recon.dash.R
+import com.recon.dash.camera.RoadCamera
+import com.recon.dash.camera.cameraIcon
 import com.recon.dash.dash.NavSessionManager
 import com.recon.dash.dash.nav.GeoPoint
 
@@ -48,6 +50,8 @@ class MapRenderer(private val tiles: TileProvider) {
         val rerouting: Boolean = false,    // top pill "Rerouting…" (GPS pills take precedence)
         val fuelPill: String? = null,      // same pill, only when none of the above needs it
         val speedSign: NavSessionManager.SpeedSign? = null, // round limit sign, right edge
+        val cameras: List<RoadCamera> = emptyList(),        // red-light and speed cameras on the route
+        val cameraAlert: NavSessionManager.CameraAlert? = null, // camera close ahead: amber pill on top
     )
 
     private val bgColor   = Color.rgb(229, 227, 223) // Google Maps land colour, behind missing tiles
@@ -99,6 +103,18 @@ class MapRenderer(private val tiles: TileProvider) {
     private val signTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.BLACK; isFakeBoldText = true; textAlign = Paint.Align.CENTER
     }
+
+    // Camera warning: solid amber with dark text, to stand out from the dark pills at a glance.
+    private val cameraPillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(251, 188, 5) }
+    private val cameraPillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(20, 22, 26); style = Paint.Style.STROKE; strokeWidth = 2.5f
+    }
+    private val cameraTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(20, 22, 26); textSize = 21f; isFakeBoldText = true
+    }
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val lightIcon by lazy { cameraIcon(light = true) }
+    private val lensIcon by lazy { cameraIcon(light = false) }
 
     // Street names: dark grey with a white halo so they read on any part of the map.
     private val nameText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -194,6 +210,15 @@ class MapRenderer(private val tiles: TileProvider) {
             canvas.drawPath(routePath, routePaint)
         }
 
+        // ── Cameras on the route, upright whatever the heading ──
+        for (cam in f.cameras) {
+            val x = sx(cam.location.lng); val y = sy(cam.location.lat)
+            if (Math.abs(x - w / 2f) > w || Math.abs(y - pivotY) > w) continue
+            if (rotate) { canvas.save(); canvas.rotate(f.heading, x, y) }
+            drawIcon(canvas, if (cam.red) lightIcon else lensIcon, x, y, CAMERA_PIN_R)
+            if (rotate) canvas.restore()
+        }
+
         // ── Destination pin ──
         if (f.destLat != null && f.destLng != null) {
             val dx = sx(f.destLng); val dy = sy(f.destLat)
@@ -270,7 +295,9 @@ class MapRenderer(private val tiles: TileProvider) {
             }
         }
 
-        if (f.gpsLost || f.gpsWeak || f.rerouting || f.fuelPill != null) {
+        if (f.cameraAlert != null && !f.gpsLost && !f.gpsWeak && !f.rerouting) {
+            drawCameraPill(canvas, f.cameraAlert, w)
+        } else if (f.gpsLost || f.gpsWeak || f.rerouting || f.fuelPill != null) {
             val label = when {
                 f.gpsLost -> tiles.text(R.string.dashmap_gps_lost)
                 f.gpsWeak -> tiles.text(R.string.dashmap_gps_weak)
@@ -309,6 +336,28 @@ class MapRenderer(private val tiles: TileProvider) {
         }
     }
 
+    private fun drawIcon(canvas: Canvas, icon: android.graphics.Bitmap, cx: Float, cy: Float, r: Float) {
+        tmpRect.set(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawBitmap(icon, null, tmpRect, iconPaint)
+    }
+
+    /** Top centre, in place of the fuel pill while the camera is close: its icon(s) and the distance. */
+    private fun drawCameraPill(canvas: Canvas, alert: NavSessionManager.CameraAlert, w: Int) {
+        val r = 14f
+        val icons = listOfNotNull(lightIcon.takeIf { alert.red }, lensIcon.takeIf { alert.speed })
+        val iconsW = icons.size * (r * 2 + 4f)
+        val width = 5f + iconsW + 4f + cameraTextPaint.measureText(alert.text) + 14f
+        val top = 12f; val bottom = top + r * 2 + 10f
+        val cy = (top + bottom) / 2f
+        pillRect.set(w / 2f - width / 2f, top, w / 2f + width / 2f, bottom)
+        canvas.drawRoundRect(pillRect, cy - top, cy - top, cameraPillPaint)
+        canvas.drawRoundRect(pillRect, cy - top, cy - top, cameraPillBorder)
+        var x = pillRect.left + 5f
+        for (icon in icons) { drawIcon(canvas, icon, x + r, cy, r); x += r * 2 + 4f }
+        val fm = cameraTextPaint.fontMetrics
+        canvas.drawText(alert.text, x + 4f, cy - (fm.ascent + fm.descent) / 2f, cameraTextPaint)
+    }
+
     /**
      * Right edge, a little above the middle: the dash draws its own turn arrows on the left,
      * and the round bezel clips the corners. Estimated limits get a lighter ring, as on the
@@ -337,7 +386,7 @@ class MapRenderer(private val tiles: TileProvider) {
      * Labels the streets around the rider, placed along the longest straight stretch of each
      * street that is on screen, turned to follow it but never upside down. Bigger roads first;
      * a name is skipped when it doesn't fit its stretch or would cover the route, the rider,
-     * the speed sign, the top pill or another name. The edges are kept clear for the bezel.
+     * the speed sign, a camera, the top pill or another name. The edges are kept clear for the bezel.
      */
     private fun drawStreetNames(canvas: Canvas, f: Frame, w: Int, h: Int, left: Double, top: Double, pivotY: Float) {
         val roads = tiles.roadNames(f.riderLat ?: return, f.riderLng ?: return)
@@ -402,6 +451,11 @@ class MapRenderer(private val tiles: TileProvider) {
         obstacles.add(RectF(cxs - 22f, pivotY - 22f, cxs + 22f, pivotY + 22f))
         obstacles.add(RectF(w - SIGN_EDGE - 68f, h * 0.42f - 38f, w - SIGN_EDGE + 8f, h * 0.42f + 38f))
         obstacles.add(RectF(w * 0.25f, 0f, w * 0.75f, 52f))
+        for (cam in f.cameras) {
+            val x = scrX(lngToFrac(cam.location.lng), latToFrac(cam.location.lat))
+            val y = scrY(lngToFrac(cam.location.lng), latToFrac(cam.location.lat))
+            if (safe.contains(x, y)) obstacles.add(RectF(x - CAMERA_PIN_R, y - CAMERA_PIN_R, x + CAMERA_PIN_R, y + CAMERA_PIN_R))
+        }
 
         val font = nameText.fontMetrics
         val textH = font.descent - font.ascent
@@ -487,3 +541,6 @@ class MapRenderer(private val tiles: TileProvider) {
 
 /** Gap (px) between the speed sign and the right edge, clear of the round bezel. */
 private const val SIGN_EDGE = 58f
+
+/** Radius (px) of the camera icons on the map. */
+private const val CAMERA_PIN_R = 15f

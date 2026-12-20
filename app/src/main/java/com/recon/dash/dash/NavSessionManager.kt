@@ -1,5 +1,6 @@
 package com.recon.dash.dash
 
+import com.recon.dash.camera.RoadCamera
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.dash.nav.Maneuver
 import com.recon.dash.dash.nav.NavEngine
@@ -111,6 +112,20 @@ class NavSessionManager @Inject constructor() {
     val speedSign = _speedSign.asStateFlow()
 
     fun setSpeedSign(sign: SpeedSign?) { _speedSign.value = sign }
+
+    /** Cameras on the route, for the phone and dash maps. */
+    private val _cameraPins = MutableStateFlow<List<RoadCamera>>(emptyList())
+    val cameraPins = _cameraPins.asStateFlow()
+
+    fun setCameraPins(cameras: List<RoadCamera>) { _cameraPins.value = cameras }
+
+    /** Camera close ahead, for the dash map; [text] is the distance and its limit, if known. */
+    data class CameraAlert(val red: Boolean, val speed: Boolean, val text: String)
+
+    private val _cameraAlert = MutableStateFlow<CameraAlert?>(null)
+    val cameraAlert = _cameraAlert.asStateFlow()
+
+    fun setCameraAlert(alert: CameraAlert?) { _cameraAlert.value = alert }
 
     private var engine: NavEngine? = null
 
@@ -225,6 +240,8 @@ class NavSessionManager @Inject constructor() {
         _fuelStops.value = emptyList()
         _fuelPill.value = null
         _speedSign.value = null
+        _cameraPins.value = emptyList()
+        _cameraAlert.value = null
         engine = null
         trafficFactor = 1.0
         lastOfflineEtaS = 0.0

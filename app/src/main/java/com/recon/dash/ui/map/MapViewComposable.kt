@@ -69,6 +69,9 @@ private const val PICK_LAYER = "pick-layer"
 private const val FUEL_SOURCE = "fuel-source"
 private const val FUEL_LAYER = "fuel-layer"
 private const val FUEL_ICON = "fuel-pump"
+private const val CAMERA_SOURCE = "camera-source"
+private const val CAMERA_LAYER = "camera-layer"
+private const val CAMERA_ICON = "traffic-camera"
 private const val STOP_SOURCE = "stop-source"
 private const val STOP_LAYER = "stop-layer"
 private const val STOP_ICON = "trip-stop"
@@ -100,6 +103,8 @@ fun MapViewComposable(
     fuelStops: List<com.recon.dash.fuel.FuelStation> = emptyList(),
     /** Stops on the way, in order: the rider's own drawn as numbered pins (fuel ones go in [fuelStops]). */
     stops: List<com.recon.dash.trip.TripStop> = emptyList(),
+    /** Red-light and speed cameras on the route. */
+    cameras: List<com.recon.dash.camera.RoadCamera> = emptyList(),
     riderLocation: GeoPoint? = null,
     riderBearing: Float = 0f,
     onMapReady: ((MapLibreMap) -> Unit)? = null,
@@ -129,6 +134,7 @@ fun MapViewComposable(
     val picked = rememberUpdatedState(pickedPoint)
     val fuel = rememberUpdatedState(fuelStops)
     val tripStops = rememberUpdatedState(stops)
+    val routeCameras = rememberUpdatedState(cameras)
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
     // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
     // map actually reaches under it (a caller that already pads for the status bar would get
@@ -185,6 +191,7 @@ fun MapViewComposable(
                 setPickedPin(style, picked.value)
                 setFuelPins(context, style, fuel.value)
                 setStopPins(style, tripStops.value)
+                setCameraPins(style, routeCameras.value)
                 map.addOnMapLongClickListener { ll ->
                     val cb = longPress.value ?: return@addOnMapLongClickListener false
                     cb(GeoPoint(ll.latitude, ll.longitude)); true
@@ -235,6 +242,11 @@ fun MapViewComposable(
     LaunchedEffect(stops) {
         val style = styleRef[0]
         if (style != null && style.isFullyLoaded) setStopPins(style, stops)
+    }
+
+    LaunchedEffect(cameras) {
+        val style = styleRef[0]
+        if (style != null && style.isFullyLoaded) setCameraPins(style, cameras)
     }
 
     LaunchedEffect(pickedPoint) {
@@ -476,6 +488,28 @@ private fun dropUnusedImages(style: Style, kind: String, keep: Set<String>) {
         if (style.isFullyLoaded) gone.forEach { runCatching { style.removeImage(it) } }
     }
     added.clear(); added.addAll(keep)
+}
+
+/** Cameras on the route: a traffic light, or a lens for those that only check speed. Two pictures in all. */
+private fun setCameraPins(style: Style, cameras: List<com.recon.dash.camera.RoadCamera>) {
+    val features = cameras.map { c ->
+        val icon = "$CAMERA_ICON-${if (c.red) "light" else "lens"}"
+        if (style.getImage(icon) == null) style.addImage(icon, com.recon.dash.camera.cameraIcon(light = c.red))
+        Feature.fromGeometry(Point.fromLngLat(c.location.lng, c.location.lat)).also { it.addStringProperty("icon", icon) }
+    }
+    val geo = FeatureCollection.fromFeatures(features)
+    val existing = style.getSourceAs<GeoJsonSource>(CAMERA_SOURCE)
+    if (existing != null) { existing.setGeoJson(geo); return }
+    if (features.isEmpty()) return
+    style.addSource(GeoJsonSource(CAMERA_SOURCE, geo))
+    val layer = SymbolLayer(CAMERA_LAYER, CAMERA_SOURCE).withProperties(
+        PropertyFactory.iconImage(org.maplibre.android.style.expressions.Expression.get("icon")),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+    )
+    // Under the fuel and stop pins: those are the rider's own choices.
+    val above = style.layers.map { it.id }.firstOrNull { it == FUEL_LAYER || it == STOP_LAYER || it == RIDER_LAYER }
+    if (above != null) style.addLayerBelow(layer, above) else style.addLayer(layer)
 }
 
 /** Numbered pins for the rider's own stops (number = place in the trip's stop list). */

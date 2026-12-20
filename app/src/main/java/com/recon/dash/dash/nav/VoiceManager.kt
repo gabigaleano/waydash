@@ -140,12 +140,18 @@ class VoiceManager private constructor(context: Context) {
     }
 
     /** Fuel advice. Queued, so it never cuts a turn instruction short; its beep differs from a turn's. */
-    fun announceFuel(text: String) {
+    fun announceFuel(text: String) = announceQueued(text, ToneGenerator.TONE_PROP_BEEP2)
+
+    /** A traffic camera [meters] ahead; [phrase] builds the sentence around the spoken distance. */
+    fun announceCamera(meters: Int, phrase: (String) -> String) =
+        announceQueued(phrase(str(R.string.voice_m, meters)), ToneGenerator.TONE_PROP_PROMPT)
+
+    private fun announceQueued(text: String, beep: Int) {
         when (_mode.value) {
             VoiceMode.OFF -> Unit
             VoiceMode.CHIME -> runCatching {
                 if (tone == null) tone = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
-                tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+                tone?.startTone(beep, 400)
             }
             VoiceMode.FULL -> {
                 ensureTts()

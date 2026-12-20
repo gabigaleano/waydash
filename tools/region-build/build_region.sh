@@ -98,6 +98,9 @@ if [ ! -s "$WORK/out/$REGION-search.sqlite.gz" ]; then
   log "Adding speed limits to the search index…"
   tr -d '\r' < "$SCRIPT_DIR/build_speed_limits.py" > "$WORK/build_speed_limits.py"
   "$PYVENV/bin/python" "$WORK/build_speed_limits.py" "$PBF" "$WORK/out/$REGION-search.sqlite"
+  log "Adding cameras to the search index…"
+  tr -d '\r' < "$SCRIPT_DIR/build_cameras.py" > "$WORK/build_cameras.py"
+  "$PYVENV/bin/python" "$WORK/build_cameras.py" "$PBF" "$WORK/out/$REGION-search.sqlite"
   gzip -kf -6 "$WORK/out/$REGION-search.sqlite"
 fi
 log "Search index: $(du -h "$WORK/out/$REGION-search.sqlite.gz" | cut -f1) (gz)"

@@ -640,6 +640,8 @@ class DashViewModel @Inject constructor(
                             rerouting = progress.offRoute,
                             fuelPill = navSessionManager.fuelPill.value,
                             speedSign = navSessionManager.speedSign.value,
+                            cameras = navSessionManager.cameraPins.value,
+                            cameraAlert = navSessionManager.cameraAlert.value,
                         ))
                     } else {
                         renderer.draw(canvas, MapRenderer.Frame(

@@ -56,6 +56,8 @@ fun SettingsScreen(
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
     val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
+    val redCameraAlerts by viewModel.redCameraAlerts.collectAsStateWithLifecycle()
+    val speedCameraAlerts by viewModel.speedCameraAlerts.collectAsStateWithLifecycle()
     val bike by viewModel.bike.collectAsStateWithLifecycle()
     val bikeChosen by viewModel.bikeChosen.collectAsStateWithLifecycle()
 
@@ -234,6 +236,18 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_speed_alert),
                 subtitle = if (speedAlert == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_speed_kmh, speedAlert),
                 onClick = { viewModel.cycleSpeedAlert() },
+            )
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_red_camera_alerts),
+                subtitle = stringResource(R.string.settings_camera_alerts_subtitle),
+                checked = redCameraAlerts,
+                onToggle = { viewModel.toggleRedCameraAlerts() },
+            )
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_speed_camera_alerts),
+                subtitle = stringResource(R.string.settings_camera_alerts_subtitle),
+                checked = speedCameraAlerts,
+                onToggle = { viewModel.toggleSpeedCameraAlerts() },
             )
         }
 

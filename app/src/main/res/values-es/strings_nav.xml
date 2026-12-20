@@ -46,4 +46,9 @@
     <string name="nav_end_confirm_body">Se van a descartar el viaje y sus paradas.</string>
     <string name="nav_end_confirm_end">Terminar</string>
     <string name="nav_end_confirm_keep">Seguir navegando</string>
+    <string name="nav_camera_red">Cámara de semáforo a %1$s</string>
+    <string name="nav_camera_speed">Radar a %1$s</string>
+    <string name="nav_camera_both">Cámara de semáforo y radar a %1$s</string>
+    <string name="nav_camera_max">, máx. %1$d</string>
+    <string name="nav_say_camera_max">. Máxima %1$d</string>
 </resources>

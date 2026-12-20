@@ -36,6 +36,9 @@
     <string name="settings_speed_alert">Alerta de velocidad</string>
     <string name="settings_off">Desactivada</string>
     <string name="settings_speed_kmh">%1$d km/h</string>
+    <string name="settings_red_camera_alerts">Avisos de cámaras de semáforo</string>
+    <string name="settings_speed_camera_alerts">Avisos de radares</string>
+    <string name="settings_camera_alerts_subtitle">Datos de OpenStreetMap: puede faltar alguno</string>
     <string name="settings_section_language">Idioma</string>
     <string name="settings_language_system">Idioma del sistema</string>
     <string name="settings_language_es">Español</string>

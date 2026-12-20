@@ -46,4 +46,9 @@
     <string name="nav_end_confirm_body">The trip and its stops will be forgotten.</string>
     <string name="nav_end_confirm_end">End</string>
     <string name="nav_end_confirm_keep">Keep navigating</string>
+    <string name="nav_camera_red">Red-light camera in %1$s</string>
+    <string name="nav_camera_speed">Speed camera in %1$s</string>
+    <string name="nav_camera_both">Red-light and speed camera in %1$s</string>
+    <string name="nav_camera_max">, max. %1$d</string>
+    <string name="nav_say_camera_max">. Limit %1$d</string>
 </resources>

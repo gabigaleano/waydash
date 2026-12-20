@@ -110,6 +110,8 @@ class ActiveNavViewModel @Inject constructor(
         // (or the route origin). Matches Google/OsmAnd (they don't jump the dot to a coarse fix).
         private const val MARKER_ACCURACY_GATE_M = 35f
 
+        /** The same camera is announced again only after not being ahead for this long. */
+        private const val CAMERA_REPEAT_MS = 2 * 60_000L
         private const val RANGE_VALID_MS = 10 * 60_000L
         private const val FUEL_QUIET_MS = 5 * 60_000L
         private const val FUEL_NEAR_M = 2_000.0
@@ -259,12 +261,94 @@ class ActiveNavViewModel @Inject constructor(
      */
     private fun loadSpeedLimits(r: Route, online: Boolean) {
         speedProfile = null
+        cameras = null
         speedJob?.cancel()
         speedJob = viewModelScope.launch {
             com.recon.dash.speed.SpeedLimits.follow(r, online) { p ->
-                if (route?.routeId == r.routeId) speedProfile = p
+                if (route?.routeId != r.routeId) return@follow
+                speedProfile = p
+                // Also after each stretch fetched from the internet: its cameras came with it.
+                loadCameras(r)
             }
         }
+    }
+
+    // ── Red-light and speed cameras on the route ──
+
+    /** [red], [speed]: the alerts that were on when the list was made. */
+    private class RouteCameras(
+        val routeId: Long, val red: Boolean, val speed: Boolean, val list: List<com.recon.dash.camera.RouteCamera>,
+    )
+
+    @Volatile private var cameras: RouteCameras? = null
+    val cameraPins = navSessionManager.cameraPins
+    private val _cameraAlert = MutableStateFlow<String?>(null)
+    val cameraAlert = _cameraAlert.asStateFlow()
+
+    /** When each camera was last ahead, so a reroute next to it does not repeat the warning. */
+    private val cameraSeenMs = HashMap<GeoPoint, Long>()
+
+    private fun loadCameras(r: Route) {
+        val red = dashConfig.redCameraAlerts
+        val speed = dashConfig.speedCameraAlerts
+        val wanted = if (red || speed) com.recon.dash.camera.Cameras.all().mapNotNull { it.only(red, speed) } else emptyList()
+        val found = com.recon.dash.camera.Cameras.along(r, wanted)
+        if (route?.routeId != r.routeId) return
+        cameras = RouteCameras(r.routeId, red, speed, found)
+        navSessionManager.setCameraPins(found.map { it.camera })
+        com.recon.dash.util.NavLog.event("cameras", "n=${found.size} at=${found.take(20).joinToString(" ") { it.alongMeters.toInt().toString() }}")
+    }
+
+    private fun updateCamera(progress: NavProgress) {
+        val r = route
+        val loaded = cameras?.takeIf { it.routeId == r?.routeId }
+        if (r != null && loaded != null &&
+            (loaded.red != dashConfig.redCameraAlerts || loaded.speed != dashConfig.speedCameraAlerts)
+        ) {
+            // Switched in Settings during the ride.
+            cameras = null
+            clearCameraAlert()
+            viewModelScope.launch(Dispatchers.Default) { loadCameras(r) }
+            return
+        }
+        val list = loaded?.list
+        if (r == null || list == null ||
+            progress.arrived || progress.offRoute || progress.offRouteSuspect
+        ) {
+            clearCameraAlert()
+            return
+        }
+        val traveled = r.totalMeters - progress.remainingMeters
+        val next = list.firstOrNull { it.alongMeters >= traveled }
+        val meters = (next?.alongMeters ?: 0.0) - traveled
+        val limit = next?.let { c -> speedProfile?.takeIf { it.routeId == r.routeId }?.at(c.alongMeters)?.kmh }
+        if (next == null || meters > com.recon.dash.camera.Cameras.warnMeters(next.camera, limit)) {
+            clearCameraAlert()
+            return
+        }
+        val cam = next.camera
+        val words = when {
+            cam.red && cam.speed -> R.string.nav_camera_both
+            cam.red -> R.string.nav_camera_red
+            else -> R.string.nav_camera_speed
+        }
+        val distance = "${Math.round(meters / 10) * 10} m"
+        val max = cam.maxKmh?.let { context.getString(R.string.nav_camera_max, it) } ?: ""
+        _cameraAlert.value = context.getString(words, distance) + max
+        navSessionManager.setCameraAlert(NavSessionManager.CameraAlert(cam.red, cam.speed, distance + max))
+
+        val now = System.currentTimeMillis()
+        val seen = cameraSeenMs.put(cam.location, now)
+        if (seen != null && now - seen < CAMERA_REPEAT_MS) return
+        com.recon.dash.util.NavLog.event("camera", "red=${cam.red} speed=${cam.speed} m=${meters.toInt()} limit=$limit")
+        voiceManager?.announceCamera(Math.round(meters / 50).toInt().coerceAtLeast(1) * 50) { distance ->
+            context.getString(words, distance) + (cam.maxKmh?.let { context.getString(R.string.nav_say_camera_max, it) } ?: "")
+        }
+    }
+
+    private fun clearCameraAlert() {
+        _cameraAlert.value = null
+        navSessionManager.setCameraAlert(null)
     }
 
     // ── Fuel: where to refuel, from the range the dash reports and the stations on the route ──
@@ -720,6 +804,7 @@ class ActiveNavViewModel @Inject constructor(
 
         lastHeading = headingForRouting(location)
         updateUserStop(progress, rawPos)
+        updateCamera(progress)
         updateFuel(progress, rawPos, speed)
 
         if (progress.arrived && !arrivedHandled) {

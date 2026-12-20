@@ -1,5 +1,7 @@
 package com.recon.dash.speed
 
+import com.recon.dash.camera.Cameras
+import com.recon.dash.camera.OnlineCameras
 import com.recon.dash.util.DebugLog
 import com.recon.dash.util.Overpass
 import org.json.JSONObject
@@ -9,7 +11,7 @@ import kotlin.math.cos
 /**
  * Posted speed limits from OpenStreetMap (Overpass) for the parts of a route the offline index
  * knows no road for: another country, or no region downloaded. Only real maxspeed tags: the legal
- * defaults used offline are Argentina's.
+ * defaults used offline are Argentina's. The cameras there come with the same queries ([Cameras]).
  */
 internal object OnlineSpeedLimits {
     private const val TAG = "OnlineSpeed"
@@ -55,16 +57,21 @@ internal object OnlineSpeedLimits {
     /** Fetches the roads around [boxes]; false when the servers could not be reached. */
     suspend fun fetch(samples: List<SpeedSample>, boxes: List<IntRange>): Boolean {
         val q = buildString {
+            val cameras = StringBuilder()
             append("[out:json][timeout:60];(")
             for (b in boxes) {
                 var s = 90.0; var w = 180.0; var n = -90.0; var e = -180.0
                 for (k in b) samples[k].let { s = minOf(s, it.lat); n = maxOf(n, it.lat); w = minOf(w, it.lon); e = maxOf(e, it.lon) }
                 append(String.format(Locale.US, "way[\"highway\"~\"%s\"](%.4f,%.4f,%.4f,%.4f);",
                     ROADS, s - PAD_DEG, w - PAD_DEG, n + PAD_DEG, e + PAD_DEG))
+                cameras.append(OnlineCameras.query(String.format(Locale.US, "%.4f,%.4f,%.4f,%.4f",
+                    s - PAD_DEG, w - PAD_DEG, n + PAD_DEG, e + PAD_DEG)))
             }
-            append(");out tags geom;")
+            append(");out tags geom;(").append(cameras).append(");out geom;")
         }
         val json = Overpass.query(q) ?: return false
+        runCatching { Cameras.addOnline(OnlineCameras.parse(json)) }
+            .onFailure { DebugLog.w(TAG) { "bad cameras: ${it.message}" } }
         val near = boxes.flatMap { b -> b.map { samples[it] } }
         val roads = runCatching { parse(json) }.getOrElse { DebugLog.w(TAG) { "bad answer: ${it.message}" }; return false }
             .filter { isNear(it, near) }

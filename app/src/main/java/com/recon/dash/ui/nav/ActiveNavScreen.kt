@@ -108,6 +108,7 @@ private fun NavMapLayer(viewModel: ActiveNavViewModel) {
     val traveledFraction by viewModel.traveledFraction.collectAsStateWithLifecycle()
     val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
     val stopPins by viewModel.stops.collectAsStateWithLifecycle()
+    val cameraPins by viewModel.cameraPins.collectAsStateWithLifecycle()
     MapViewComposable(
         modifier = Modifier.fillMaxSize(),
         centerLat = viewModel.destination.lat,
@@ -120,6 +121,7 @@ private fun NavMapLayer(viewModel: ActiveNavViewModel) {
         destination = viewModel.destination,
         fuelStops = fuelPins,
         stops = stopPins,
+        cameras = cameraPins,
         riderLocation = riderPosition,
         riderBearing = riderBearing,
     )
@@ -318,6 +320,8 @@ private fun BoxScope.NavOverlays(
                 }
             }
 
+            CameraAlertRow(viewModel)
+
             fuelCard?.takeIf { !navState.arrived }?.let { card ->
                 Spacer(Modifier.height(Space.s))
                 FuelRow(card, onAdd = viewModel::addFuelStop, onRemove = viewModel::removeFuelStop)
@@ -361,6 +365,21 @@ private fun BoxScope.NavOverlays(
             )
         }
     }
+}
+
+/** The camera coming up; reads its own state, so the distance counting down redraws only this row. */
+@Composable
+private fun CameraAlertRow(viewModel: ActiveNavViewModel) {
+    val text = viewModel.cameraAlert.collectAsStateWithLifecycle().value ?: return
+    Spacer(Modifier.height(Space.s))
+    Text(
+        text, color = Warning, fontSize = TextSize.title, fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.m))
+            .background(WarningContainer)
+            .padding(horizontal = Space.l, vertical = Space.m),
+    )
 }
 
 @Composable

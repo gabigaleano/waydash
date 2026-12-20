@@ -36,6 +36,9 @@
     <string name="settings_speed_alert">Speed alert</string>
     <string name="settings_off">Off</string>
     <string name="settings_speed_kmh">%1$d km/h</string>
+    <string name="settings_red_camera_alerts">Red-light camera alerts</string>
+    <string name="settings_speed_camera_alerts">Speed camera alerts</string>
+    <string name="settings_camera_alerts_subtitle">From OpenStreetMap: some may be missing</string>
     <string name="settings_section_language">Language</string>
     <string name="settings_language_system">System language</string>
     <string name="settings_language_es">Español</string>
