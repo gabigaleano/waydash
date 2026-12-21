@@ -1,38 +1,75 @@
 # RutaLink
 
-A CarPlay-inspired navigation companion for the **Royal Enfield Tripper Dash** (Guerrilla 450, Himalayan 450, and compatible round TFT displays). RutaLink streams offline turn-by-turn navigation and a live map to the bike's cluster over Wi-Fi, and turns the phone into the setup/companion screen so the rider keeps their eyes on the road.
+[English](#english) · [Português](#português)
 
-> RutaLink is a modified version of [Recon Dash](https://github.com/dubey44/recon-dash), changed since December 2026 and released under the same license. Credit for the original app goes to its authors.
+Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de Royal Enfield** (Guerrilla 450, Himalayan 450 y pantallas TFT redondas compatibles). RutaLink calcula la ruta en el teléfono, sin conexión, y manda al tablero por WiFi el mapa en vivo y las indicaciones giro a giro. El teléfono queda para preparar el viaje; en marcha, la vista está en el tablero.
 
-> Independent, community project. Not affiliated with, endorsed by, or associated with Royal Enfield. "Royal Enfield" and "Tripper" are trademarks of their respective owners.
+> Basada en [Recon Dash](https://github.com/dubey44/recon-dash), de sus autores originales, con la misma licencia.
 
-## Features
+> Proyecto independiente y comunitario, sin relación con Royal Enfield. "Royal Enfield" y "Tripper" son marcas de sus respectivos dueños.
 
-- **Offline-first navigation** — on-device routing (Valhalla) and pre-cached vector map tiles (PMTiles); no data connection needed during a ride.
-- **Dash projection** — streams a live navigation map to the bike's display over the K1G protocol (H.264 over Wi-Fi), or sends turn-by-turn only in analogue mode.
-- **CarPlay-style UI** — dark, glanceable, single-purpose screens with a gold accent.
-- **Search** — Photon (OSM) with an optional Google Places layer for local POIs.
-- **Ride history, favorites, wallpapers, and a telemetry lab** for decoding the dash's instrument data.
+## Funciones
 
-## Tech
+**Navegación**
+- **Sin conexión durante el viaje:** ruteo en el teléfono (Valhalla), mapa vectorial (PMTiles) y búsqueda de direcciones y lugares descargados de antemano. Los mapas de Argentina se bajan desde [rutalink-maps](https://github.com/gabigaleano/rutalink-maps); en otros países, la ruta y los datos se piden por internet.
+- **Rutas a medida:** modos (más rápida, equilibrada, sin autopistas, explorar, más corta), evitar peajes, rutas alternativas y paradas intermedias. El viaje se retoma si la app se cierra.
+- **Llegada estimada realista:** según el tramo que falta y, si hay clave de Google, el tránsito.
+- **Límites de velocidad y radares:** cartel con la máxima del tramo y aviso de radares y cámaras de semáforo, por voz, en el teléfono y en el tablero.
+- **Combustible:** usa la autonomía que informa el tablero para sugerir paradas en estaciones sobre la ruta.
+- **Indicaciones por voz**, en español o en inglés.
+- **Compartir desde Google Maps o Waze** para abrir el destino en RutaLink.
 
-Kotlin · Jetpack Compose · Hilt · Room · Coroutines · MapLibre GL · Valhalla (on-device, JNI) · a C++/NDK geo hot path.
+**Tablero**
+- **Mapa en vivo** (video H.264 por WiFi) cuando el tablero está en estilo digital, y **flechas de giro** cuando está en analógico; el estilo se detecta solo.
+- **Se conecta solo** al tablero vinculado y se reconecta si se pierde la señal. Avisa si el WiFi del teléfono está apagado o si el tablero dejó de responder.
+- **Música y llamadas:** lo que suena en el teléfono aparece en el tablero, y el joystick pausa, cambia de tema y ajusta el volumen.
 
-## Build
+**En el teléfono**
+- **Viajes:** cada recorrido con el tablero conectado o con navegación se guarda con distancia, tiempo y combustible consumido.
+- **Garaje:** tu moto, cargas de combustible, servicios y odómetro estimado.
+- **Lugares guardados** (casa, trabajo y otros) con accesos directos en la pantalla de inicio.
+- Interfaz oscura y de un vistazo, con acento dorado. Idiomas: español e inglés.
+
+## Estado
+
+En desarrollo activo y en uso diario. Hoy el foco está en la fiabilidad de la navegación y de la conexión con el tablero.
+
+- Probado en una GRR 450 (Guerrilla 450) en Buenos Aires, Argentina. El protocolo del tablero también está validado en Himalayan 450 (firmware 11.63).
+- Mapas sin conexión: Argentina. En el resto de los países hace falta conexión.
+- A veces el tablero deja de responder aunque su WiFi siga activo; la app lo avisa y se arregla apagando y encendiendo la moto.
+
+## Tecnología
+
+Kotlin · Jetpack Compose · Hilt · Room · Coroutines · MapLibre GL · Valhalla (en el teléfono, JNI) · C++/NDK para cálculos geográficos.
+
+## Compilar
 
 ```bash
-./gradlew :app:assembleDebug        # debug APK
-./gradlew :app:testDebugUnitTest    # unit tests
+./gradlew :app:assembleDebug        # APK de prueba
+./gradlew :app:testDebugUnitTest    # tests
 ```
 
-Requires the Android SDK (set `sdk.dir` in `local.properties`) and, for the native geo layer, the NDK + CMake. The prebuilt Valhalla routing library is not committed — see [`valhalla/README.md`](valhalla/README.md) for how to fetch it.
+Hace falta:
+- JDK 17 o posterior y el Android SDK (`sdk.dir` en `local.properties`), con el NDK y CMake para la capa nativa.
+- La librería de ruteo Valhalla, que no está en el repo: ver [`valhalla/README.md`](valhalla/README.md).
 
-`local.properties` (git-ignored) may hold an optional `GOOGLE_PLACES_KEY` to enable the Google Places search layer; without it the app falls back to Photon.
+En `local.properties` (ignorado por git) se pueden agregar, si se quiere:
+- `GOOGLE_PLACES_KEY`: suma Google Places a la búsqueda; sin ella se usa Photon (OpenStreetMap).
+- `GOOGLE_ROUTES_KEY`: llegada estimada con tránsito; sin ella se usa la de Places.
+- `REGION_MANIFEST_URL`: otra fuente de mapas sin conexión, por ejemplo un servidor local de prueba.
 
-## Status
+Los datos de mapas se arman con los scripts de [`tools/region-build`](tools/region-build).
 
-Under active development. Navigation reliability is the current focus. Hardware-validated on Guerrilla 450 and Himalayan 450 (firmware 11.63).
-
-## License
+## Licencia
 
 [GNU AGPL-3.0](LICENSE).
+
+---
+
+## English
+
+RutaLink is a CarPlay-style motorcycle navigation app for the Royal Enfield Tripper dash (Guerrilla 450, Himalayan 450 and compatible round TFT displays). It routes offline on the phone and streams a live map and turn-by-turn directions to the dash over Wi-Fi. It also warns about speed limits and traffic cameras, suggests fuel stops from the dash's range, shows music and calls on the dash, and logs every ride. Offline maps cover Argentina; elsewhere it works online. The app is in Spanish and English. Based on [Recon Dash](https://github.com/dubey44/recon-dash), under the same license (AGPL-3.0). Not affiliated with Royal Enfield.
+
+## Português
+
+RutaLink é um app de navegação para moto no estilo CarPlay, feito para o painel Tripper da Royal Enfield (Guerrilla 450, Himalayan 450 e telas TFT redondas compatíveis). Calcula a rota offline no celular e envia ao painel, por Wi-Fi, o mapa ao vivo e as indicações curva a curva. Também avisa limites de velocidade e radares, sugere paradas para abastecer com base na autonomia do painel, mostra música e chamadas no painel e registra cada viagem. Os mapas offline cobrem a Argentina; em outros países funciona com internet. O app está em espanhol e inglês. Baseado no [Recon Dash](https://github.com/dubey44/recon-dash), com a mesma licença (AGPL-3.0). Sem vínculo com a Royal Enfield.
