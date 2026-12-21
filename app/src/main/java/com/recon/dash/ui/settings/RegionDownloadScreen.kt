@@ -214,10 +214,9 @@ private fun AssetCard(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(title, color = OnSurface, fontSize = TextSize.body)
-                if (updateAvailable) Text(stringResource(R.string.settings_maps_update_available), color = GoldAccent, fontSize = TextSize.micro)
-            }
+            Text(title, color = OnSurface, fontSize = TextSize.body)
+            // On its own line: beside a long title it was squeezed to one letter per line.
+            if (updateAvailable) Text(stringResource(R.string.settings_maps_update_available), color = GoldAccent, fontSize = TextSize.caption)
             Text(subtitle, color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
         }
         when {
