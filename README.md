@@ -34,7 +34,7 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 
 En desarrollo activo y en uso diario. Hoy el foco está en la fiabilidad de la navegación y de la conexión con el tablero.
 
-- En uso diario en Argentina. El protocolo del tablero está validado en Guerrilla 450 y Himalayan 450 (firmware 11.63).
+- Probado en una GRR 450 (Guerrilla 450) en Buenos Aires, Argentina. El protocolo del tablero también está validado en Himalayan 450 (firmware 11.63).
 - Mapas sin conexión: Argentina. En el resto de los países hace falta conexión.
 - A veces el tablero deja de responder aunque su WiFi siga activo; la app lo avisa y se arregla apagando y encendiendo la moto.
 
