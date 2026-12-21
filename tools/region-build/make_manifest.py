@@ -39,6 +39,10 @@ def asset(out_dir, name, version, **extra):
             "sizeMb": round(size / (1024 * 1024)), "sha256": sha256(p), **extra}
 
 
+# Same text as official_cameras.ATTRIBUTION (that script adds those cameras for Argentina).
+OFFICIAL_CAMERAS = "Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Transporte PBA, ANSV (CC BY 4.0)"
+
+
 def main(out_dir, region_id, region_name, version):
     pm = f"{region_id}.pmtiles"
     search_gz = f"{region_id}-search.sqlite.gz"
@@ -52,7 +56,8 @@ def main(out_dir, region_id, region_name, version):
         "search": asset(out_dir, search_gz, version, gzip=True, schemaVersion="3",
                         installedMb=round(os.path.getsize(search_raw) / (1024 * 1024))
                         if os.path.exists(search_raw) else None),
-        "attribution": "© OpenStreetMap contributors, © OpenMapTiles",
+        "attribution": "© OpenStreetMap contributors, © OpenMapTiles"
+                       + ("; " + OFFICIAL_CAMERAS if region_id == "argentina" else ""),
     }
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
