@@ -106,9 +106,6 @@ class MapRenderer(private val tiles: TileProvider) {
 
     // Camera warning: solid amber with dark text, to stand out from the dark pills at a glance.
     private val cameraPillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(251, 188, 5) }
-    private val cameraPillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(20, 22, 26); style = Paint.Style.STROKE; strokeWidth = 2.5f
-    }
     private val cameraTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(20, 22, 26); textSize = 21f; isFakeBoldText = true
     }
@@ -347,11 +344,10 @@ class MapRenderer(private val tiles: TileProvider) {
         val icons = listOfNotNull(lightIcon.takeIf { alert.red }, lensIcon.takeIf { alert.speed })
         val iconsW = icons.size * (r * 2 + 4f)
         val width = 5f + iconsW + 4f + cameraTextPaint.measureText(alert.text) + 14f
-        val top = 12f; val bottom = top + r * 2 + 10f
+        val top = CAMERA_PILL_TOP; val bottom = top + r * 2 + 10f
         val cy = (top + bottom) / 2f
         pillRect.set(w / 2f - width / 2f, top, w / 2f + width / 2f, bottom)
         canvas.drawRoundRect(pillRect, cy - top, cy - top, cameraPillPaint)
-        canvas.drawRoundRect(pillRect, cy - top, cy - top, cameraPillBorder)
         var x = pillRect.left + 5f
         for (icon in icons) { drawIcon(canvas, icon, x + r, cy, r); x += r * 2 + 4f }
         val fm = cameraTextPaint.fontMetrics
@@ -544,3 +540,5 @@ private const val SIGN_EDGE = 58f
 
 /** Radius (px) of the camera icons on the map. */
 private const val CAMERA_PIN_R = 15f
+// Below the top of the round bezel, where the pill sat too high (ride of 2026-12-20).
+private const val CAMERA_PILL_TOP = 24f
