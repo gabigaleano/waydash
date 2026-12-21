@@ -23,4 +23,5 @@
         <item quantity="one">%1$d parada pendiente</item>
         <item quantity="other">%1$d paradas pendientes</item>
     </plurals>
+    <string name="home_dash_not_answering">Tablero no responde</string>
 </resources>

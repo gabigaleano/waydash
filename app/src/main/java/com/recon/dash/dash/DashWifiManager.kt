@@ -219,7 +219,7 @@ class DashWifiManager(
                 _state.value = WifiState(
                     status = WifiConnStatus.ERROR,
                     ssid   = pendingSsid,
-                    error  = "Could not connect to '$pendingSsid': network not found or wrong password",
+                    error  = "Could not connect to '$pendingSsid': not in range, refused by the dash, or declined",
                 )
                 // Don't auto-retry onUnavailable; user must try again
                 wantConnected = false

@@ -23,4 +23,5 @@
         <item quantity="one">%1$d stop left</item>
         <item quantity="other">%1$d stops left</item>
     </plurals>
+    <string name="home_dash_not_answering">Dash not answering</string>
 </resources>
