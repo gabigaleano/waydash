@@ -105,13 +105,35 @@ class NavSessionManager @Inject constructor() {
 
     fun setFuelPill(text: String?) { _fuelPill.value = text }
 
-    /** Speed limit of the stretch being ridden, for the sign on the dash map; null when unknown. */
+    /** Speed limit for the sign on the dash map; null when unknown. */
     data class SpeedSign(val limit: com.recon.dash.speed.SpeedLimit, val over: Boolean)
+
+    companion object {
+        /** Over the limit only past this margin, as GPS speed is a little off. */
+        const val SPEED_TOLERANCE_KMH = 3f
+
+        /**
+         * The sign to show: the limit the camera ahead enforces while its warning is on, otherwise
+         * the one of the stretch being ridden. The dash's camera pill gives only the distance.
+         */
+        fun signShown(road: SpeedSign?, camera: CameraAlert?, speedKmh: Float): SpeedSign? {
+            val max = camera?.maxKmh ?: return road
+            return SpeedSign(com.recon.dash.speed.SpeedLimit(max, estimated = false), speedKmh > max + SPEED_TOLERANCE_KMH)
+        }
+    }
+
+    private var roadSign: SpeedSign? = null
+    private var speedKmh = 0f
 
     private val _speedSign = MutableStateFlow<SpeedSign?>(null)
     val speedSign = _speedSign.asStateFlow()
 
-    fun setSpeedSign(sign: SpeedSign?) { _speedSign.value = sign }
+    /** [sign] is the limit of the stretch being ridden; a camera warning may stand in for it. */
+    fun setSpeedSign(sign: SpeedSign?, speedKmh: Float) {
+        roadSign = sign
+        this.speedKmh = speedKmh
+        _speedSign.value = signShown(sign, _cameraAlert.value, speedKmh)
+    }
 
     /** Cameras on the route, for the phone and dash maps. */
     private val _cameraPins = MutableStateFlow<List<RoadCamera>>(emptyList())
@@ -119,13 +141,16 @@ class NavSessionManager @Inject constructor() {
 
     fun setCameraPins(cameras: List<RoadCamera>) { _cameraPins.value = cameras }
 
-    /** Camera close ahead, for the dash map; [text] is the distance and its limit, if known. */
-    data class CameraAlert(val red: Boolean, val speed: Boolean, val text: String)
+    /** Camera close ahead, for the dash map: [text] is the distance, [maxKmh] the limit it enforces. */
+    data class CameraAlert(val red: Boolean, val speed: Boolean, val text: String, val maxKmh: Int? = null)
 
     private val _cameraAlert = MutableStateFlow<CameraAlert?>(null)
     val cameraAlert = _cameraAlert.asStateFlow()
 
-    fun setCameraAlert(alert: CameraAlert?) { _cameraAlert.value = alert }
+    fun setCameraAlert(alert: CameraAlert?) {
+        _cameraAlert.value = alert
+        _speedSign.value = signShown(roadSign, alert, speedKmh)
+    }
 
     private var engine: NavEngine? = null
 
@@ -239,6 +264,7 @@ class NavSessionManager @Inject constructor() {
         _stops.value = emptyList()
         _fuelStops.value = emptyList()
         _fuelPill.value = null
+        roadSign = null
         _speedSign.value = null
         _cameraPins.value = emptyList()
         _cameraAlert.value = null

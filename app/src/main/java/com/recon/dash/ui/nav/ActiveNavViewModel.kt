@@ -98,7 +98,7 @@ class ActiveNavViewModel @Inject constructor(
         private const val TAG = "ActiveNavVM"
         private const val MIN_REROUTE_INTERVAL_MS = 6_000L
         /** km/h above the posted limit before the speed turns red (GPS speed noise). */
-        private const val SPEED_LIMIT_TOLERANCE_KMH = 3f
+        private const val SPEED_LIMIT_TOLERANCE_KMH = NavSessionManager.SPEED_TOLERANCE_KMH
         private const val REROUTE_ACCURACY_GATE_M = 50f
         private const val MIN_HEADING_SPEED_MPS = 2f  // ~7 km/h; below this GPS bearing is noise
         // If a real GPS fix arrived within this window, ignore NETWORK-provider fixes entirely.
@@ -335,7 +335,8 @@ class ActiveNavViewModel @Inject constructor(
         val distance = "${Math.round(meters / 10) * 10} m"
         val max = cam.maxKmh?.let { context.getString(R.string.nav_camera_max, it) } ?: ""
         _cameraAlert.value = context.getString(words, distance) + max
-        navSessionManager.setCameraAlert(NavSessionManager.CameraAlert(cam.red, cam.speed, distance + max))
+        // The dash pill gives the distance only: its limit goes on the sign beside it.
+        navSessionManager.setCameraAlert(NavSessionManager.CameraAlert(cam.red, cam.speed, distance, cam.maxKmh))
 
         val now = System.currentTimeMillis()
         val seen = cameraSeenMs.put(cam.location, now)
@@ -772,7 +773,7 @@ class ActiveNavViewModel @Inject constructor(
         }
 
         val over = limit != null && speedKmh > limit.kmh + SPEED_LIMIT_TOLERANCE_KMH
-        navSessionManager.setSpeedSign(limit?.let { NavSessionManager.SpeedSign(it, over) })
+        navSessionManager.setSpeedSign(limit?.let { NavSessionManager.SpeedSign(it, over) }, speedKmh)
 
         _navState.value = NavDisplayState(
             etaText = formatEta(progress.etaSeconds),
