@@ -2,7 +2,7 @@
 
 [English](#english) · [Português](#português)
 
-Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de Royal Enfield** (Guerrilla 450, Himalayan 450 y pantallas TFT redondas compatibles). RutaLink calcula la ruta en el teléfono, sin conexión, y manda al tablero por WiFi el mapa en vivo y las indicaciones giro a giro. El teléfono queda para preparar el viaje; en marcha, la vista está en el tablero.
+Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de Royal Enfield** (Guerrilla 450, Himalayan 450 y Bear 650). RutaLink calcula la ruta en el teléfono, sin conexión, y manda al tablero por WiFi el mapa en vivo y las indicaciones giro a giro. El teléfono queda para preparar el viaje; en marcha, la vista está en el tablero.
 
 > Basada en [Recon Dash](https://github.com/dubey44/recon-dash), de sus autores originales, con la misma licencia.
 
