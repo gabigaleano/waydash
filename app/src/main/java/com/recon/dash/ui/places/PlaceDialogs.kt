@@ -115,7 +115,9 @@ fun EditPlaceDialog(
                         fontSize = TextSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SmallAction(Icons.Rounded.EditLocationAlt, stringResource(R.string.places_change_location), OnSurface, onChangeLocation)
+                    // Weighted: in the narrow dialog "Tap to confirm" squeezed the other one.
+                    SmallAction(Icons.Rounded.EditLocationAlt, stringResource(R.string.places_change_location), OnSurface,
+                        Modifier.weight(1f, fill = false).padding(end = Space.s), onChangeLocation)
                     SmallAction(
                         Icons.Rounded.DeleteOutline,
                         if (confirmDelete) stringResource(R.string.places_tap_to_confirm) else stringResource(R.string.common_delete),
@@ -222,9 +224,12 @@ private fun TypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color, onClick: () -> Unit) {
+private fun SmallAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color,
+    modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
     Row(
-        modifier = Modifier.clip(RoundedCornerShape(Radius.s)).clickable(onClick = onClick)
+        modifier = modifier.clip(RoundedCornerShape(Radius.s)).clickable(onClick = onClick)
             .padding(vertical = Space.s, horizontal = Space.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {

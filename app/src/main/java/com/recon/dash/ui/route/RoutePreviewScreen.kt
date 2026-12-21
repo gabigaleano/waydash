@@ -611,8 +611,10 @@ private fun RegionMissingCard(
             Spacer(Modifier.height(Space.l))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 if (state.available) {
+                    // Weighted, so a long region name wraps here instead of squeezing "Retry".
                     Button(
                         onClick = onDownload,
+                        modifier = Modifier.weight(1f, fill = false),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = GoldAccent, contentColor = Color.Black,
                         ),

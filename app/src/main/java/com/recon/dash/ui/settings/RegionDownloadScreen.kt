@@ -132,7 +132,9 @@ fun RegionDownloadScreen(
                     .background(DarkSurface).padding(Space.l),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.settings_maps_on_device, fmtSize(installedSizeMb)), color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium)
+                // Weighted: with a large font the version beside it would get what is left.
+                Text(stringResource(R.string.settings_maps_on_device, fmtSize(installedSizeMb)), color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f).padding(end = Space.s))
                 Text(stringResource(R.string.settings_maps_data_version, m.version), color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
             }
             Spacer(Modifier.height(Space.l))
@@ -214,10 +216,9 @@ private fun AssetCard(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(title, color = OnSurface, fontSize = TextSize.body)
-                if (updateAvailable) Text(stringResource(R.string.settings_maps_update_available), color = GoldAccent, fontSize = TextSize.micro)
-            }
+            Text(title, color = OnSurface, fontSize = TextSize.body)
+            // On its own line: beside a long title it was squeezed to one letter per line.
+            if (updateAvailable) Text(stringResource(R.string.settings_maps_update_available), color = GoldAccent, fontSize = TextSize.caption)
             Text(subtitle, color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
         }
         when {
