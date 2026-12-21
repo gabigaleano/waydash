@@ -132,7 +132,9 @@ fun RegionDownloadScreen(
                     .background(DarkSurface).padding(Space.l),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.settings_maps_on_device, fmtSize(installedSizeMb)), color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium)
+                // Weighted: with a large font the version beside it would get what is left.
+                Text(stringResource(R.string.settings_maps_on_device, fmtSize(installedSizeMb)), color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f).padding(end = Space.s))
                 Text(stringResource(R.string.settings_maps_data_version, m.version), color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
             }
             Spacer(Modifier.height(Space.l))
