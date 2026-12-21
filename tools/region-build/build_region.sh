@@ -101,6 +101,11 @@ if [ ! -s "$WORK/out/$REGION-search.sqlite.gz" ]; then
   log "Adding cameras to the search index…"
   tr -d '\r' < "$SCRIPT_DIR/build_cameras.py" > "$WORK/build_cameras.py"
   "$PYVENV/bin/python" "$WORK/build_cameras.py" "$PBF" "$WORK/out/$REGION-search.sqlite"
+  if [ "$REGION" = "argentina" ]; then
+    log "Adding the official camera lists (CABA, Provincia de Buenos Aires, ANSV)…"
+    tr -d '\r' < "$SCRIPT_DIR/official_cameras.py" > "$WORK/official_cameras.py"
+    "$PYVENV/bin/python" "$WORK/official_cameras.py" "$WORK/out/$REGION-search.sqlite" "$WORK/official-cameras"
+  fi
   gzip -kf -6 "$WORK/out/$REGION-search.sqlite"
 fi
 log "Search index: $(du -h "$WORK/out/$REGION-search.sqlite.gz" | cut -f1) (gz)"
