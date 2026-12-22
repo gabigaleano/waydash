@@ -44,6 +44,20 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    // Optional: DEBUG_KEYSTORE=<path> in local.properties signs debug builds with a shared debug key,
+    // so builds from different PCs can update the same install. Default: ~/.android/debug.keystore.
+    val debugKeystore = rootProject.file("local.properties").takeIf { it.exists() }
+        ?.readLines()?.firstOrNull { it.startsWith("DEBUG_KEYSTORE=") }
+        ?.substringAfter("=")?.trim()?.takeIf { it.isNotEmpty() }
+    if (debugKeystore != null) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(debugKeystore)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
