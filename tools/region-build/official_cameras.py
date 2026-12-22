@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add Argentina's official traffic-camera lists to a search index built by build_cameras.py.
 
-  official_cameras.py <search.sqlite> <cache-dir>
+  official_cameras.py <search.sqlite> <cache-dir> [<cinemometros.csv>]
 
 OpenStreetMap misses many cameras on Buenos Aires routes and in the City. These open lists fill in:
 
@@ -14,10 +14,24 @@ OpenStreetMap misses many cameras on Buenos Aires routes and in the City. These 
          speed cameras and red-light controllers. Not the ones on municipal streets.
   ANSV   Radares fijos autorizados en rutas nacionales, Agencia Nacional de Seguridad Vial
          (argentina.gob.ar, CC BY 4.0).
+  LISTA  data/cinemometros.csv: fixed speed cameras of several provinces (its `provincia` column),
+         from INTI's verified devices and RutaLink's own survey (see data/README.md, which asks
+         for credit). The list gives an address or a route and km, not coordinates. Placed by
+         camera_list/ and kept in the repository: an address by its house number in OpenStreetMap
+         (exact, or interpolated between numbers on the same street, and only where every match
+         agrees and Georef does not place it elsewhere), a route and km between known km points
+         (OSM milestones, PBA and ANSV cameras) no more than 1 km away; then moved onto the street
+         or road. A device counts whether its verification still holds or ran out less than two
+         years before the list was placed, not one whose authorization was withdrawn, and none
+         within 150 m (50 m on streets) of a camera the other sources already have, nor one on a
+         route where PBA or ANSV have a camera within 1 km of its km watching the same way. Its
+         limit goes in as maxspeed. The file is a snapshot and this script does not filter it by
+         date again: devices are verified again every year (`vencimiento` is for information).
 
-None of them gives the travel direction or the limit, so a camera goes in with heading -1 and
-maxspeed 0: the app warns either way and its speed sign keeps the road's limit. One that stands
-within SAME_M of an OpenStreetMap camera of the same kind is left out: OSM may know its direction.
+None of them gives the travel direction, so a camera goes in with heading -1; only LISTA gives the
+limit, the others go in with maxspeed 0 and the app's speed sign keeps the road's limit. One that
+stands within SAME_M of an OpenStreetMap camera of the same kind is left out: OSM may know its
+direction.
 
 Each download is cached in <cache-dir>. When one fails, or brings far fewer cameras than the
 copy before it, the cached copy is used; with no cached copy that source is skipped.
@@ -47,7 +61,7 @@ ANSV_URL = ("https://docs.google.com/spreadsheets/d/1qKy9Ok4BSOkuFpmeTvLMsre6ZkH
             "gviz/tq?tqx=out:csv&sheet=fijo")
 
 ATTRIBUTION = ("Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Transporte PBA, "
-               "ANSV (CC BY 4.0)")
+               "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de RutaLink")
 
 
 class SourceError(Exception):
@@ -121,8 +135,23 @@ def parse_ansv(data):
     return out
 
 
+def parse_list(data):
+    """The curated list: [((lat, lon), SPEED, maxspeed)]."""
+    rows = list(csv.DictReader(io.StringIO(cameras_text(data))))
+    if not rows or "lat" not in rows[0]:
+        raise SourceError("unexpected camera list")
+    out = []
+    for r in rows:
+        kmh = int(r.get("maxspeed") or 0)
+        out.append(((float(r["lat"]), float(r["lon"])), SPEED, kmh if 5 <= kmh <= 150 else 0))
+    return out
+
+
 def merge(existing, official):
-    """Official cameras to add: [(lat, lon, kind)] not already in [existing] (lat, lon, kind)."""
+    """Official cameras to add: [(lat, lon, kind, maxspeed)] not already in [existing].
+
+    [existing] holds (lat, lon, kind, ...); [official] holds ((lat, lon), kind[, maxspeed]).
+    """
     cells = {}
 
     def cell(p):
@@ -131,10 +160,10 @@ def merge(existing, official):
     def put(p, kind):
         cells.setdefault(cell(p), []).append((p, kind))
 
-    for lat, lon, kind in existing:
+    for lat, lon, kind, *_ in existing:
         put((lat, lon), kind)
     added = []
-    for p, kind in official:
+    for p, kind, *rest in official:
         if not in_argentina(*p):
             continue
         cy, cx = cell(p)
@@ -142,7 +171,7 @@ def merge(existing, official):
         if any(k & kind and metres(p, q) <= SAME_M for q, k in near):
             continue
         put(p, kind)
-        added.append((p[0], p[1], kind))
+        added.append((p[0], p[1], kind, rest[0] if rest else 0))
     return added
 
 
@@ -175,7 +204,7 @@ def fetch(url, cache, parse, label):
         return old, "cached"
 
 
-def main(db_path, cache_dir):
+def main(db_path, cache_dir, list_path=None):
     caba_csv, caba_state = fetch(CABA_URL, os.path.join(cache_dir, "caba.csv"), caba_rows, "CABA")
     signals, _ = fetch(CABA_SIGNALS_URL, os.path.join(cache_dir, "caba-semaforos.csv"),
                        lambda d: list(csv.DictReader(io.StringIO(cameras_text(d)))), "CABA signals")
@@ -194,16 +223,24 @@ def main(db_path, cache_dir):
         sources["ANSV"] = parse_ansv(ansv)
         print(f"  ANSV: {len(sources['ANSV'])} cameras ({ansv_state})")
 
+    if list_path:
+        try:
+            with open(list_path, "rb") as f:
+                sources["LISTA"] = parse_list(f.read())
+            print(f"  LISTA: {len(sources['LISTA'])} cameras")
+        except (OSError, SourceError, ValueError, KeyError) as e:
+            print(f"  LISTA: skipped ({e})")
+
     db = sqlite3.connect(db_path)
     existing = [(la / 1e6, lo / 1e6, k) for la, lo, k in db.execute("SELECT lat, lon, kind FROM camera")]
     total = {}
     for name, cams in sources.items():
         added = merge(existing, cams)
         existing += added
-        db.executemany("INSERT INTO camera VALUES(?,?,?,0,-1,0)",
-                       [(round(la * 1e6), round(lo * 1e6), k) for la, lo, k in added])
-        total[name] = {"added": len(added), "red": sum(k & RED > 0 for *_, k in added),
-                       "speed": sum(k & SPEED > 0 for *_, k in added)}
+        db.executemany("INSERT INTO camera VALUES(?,?,?,?,-1,0)",
+                       [(round(la * 1e6), round(lo * 1e6), k, kmh) for la, lo, k, kmh in added])
+        total[name] = {"added": len(added), "red": sum(k & RED > 0 for _, _, k, _ in added),
+                       "speed": sum(k & SPEED > 0 for _, _, k, _ in added)}
     db.execute("INSERT OR REPLACE INTO meta VALUES('camera_sources', ?)", (json.dumps(total),))
     db.commit()
     print("official cameras added:", total, "| total now:", db.execute("SELECT count(*) FROM camera").fetchone()[0])
@@ -211,4 +248,4 @@ def main(db_path, cache_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)

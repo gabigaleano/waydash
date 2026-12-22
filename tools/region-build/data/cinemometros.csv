@@ -1,0 +1,127 @@
+lat,lon,maxspeed,provincia,localidad,metodo,vencimiento,ubicacion
+-24.769903,-65.425381,0,Salta,Salta,altura interpolada en OSM,2027-02-26,"Av. Arenales N° 1700 de la localidad de Salta, provincia de Salta."
+-34.834811,-58.404771,60,Buenos Aires,Almirante Brown,altura exacta en OSM,2027-05-18,Av. Monteverde 4101 – sentido ascendente - Carril 1 y Carril 2 - Almirante Brown - provincia de Buenos Aires
+-34.835454,-58.398821,60,Buenos Aires,Almirante Brown,altura exacta en OSM,2027-05-22,Av. Monteverde 4408 - Descendente - Carril 1 y Carril 2 - Almirante Brown - provincia de Buenos Aires
+-34.864063,-58.357852,60,Buenos Aires,Almirante Brown,altura exacta en OSM,2027-08-21,"Av. República Argentina 7450, carril 1 sentido ascendente, carril 2 sentido descendente, Ate. Brown, Buenos Aires, Argentina"
+-34.812602,-58.394661,60,Buenos Aires,Almirante Brown,altura exacta en OSM,2027-05-18,"Carril 1 y carril 2 ascendente. - Av. San Martín 242, en la Localidad de Almirante Brown, Provincia de Buenos Aires"
+-34.902318,-58.390662,60,Buenos Aires,Almirante Brown,altura exacta en OSM,2027-08-02,"Hipolito Yrigoyen 22200, sentido descendente, carril 1 y 2, Almirante Brown, Buenos Aires, Argentina"
+-34.672118,-58.344152,0,Buenos Aires,Avellaneda,altura exacta en OSM,2027-07-01,"Av. Debenedetti 3222 entre Espora y Zamudio, carril 2 sentido descendente, Avellaneda, Provincia de Buenos Aires"
+-34.679474,-58.38419,0,Buenos Aires,Avellaneda,altura exacta en OSM,2027-06-19,"Av. Hipolito Yrigoyen N° 1915, Avellaneda, Provincia de Buenos Aires, Carril 3 sentido ascendente."
+-34.698011,-58.32486,0,Buenos Aires,Avellaneda,altura exacta en OSM,2026-10-13,Av. Mitre N° 5564 - Carril 2 - sentido descendente - Avellaneda - provincia de Buenos Aires.
+-34.698939,-58.324103,0,Buenos Aires,Avellaneda,altura exacta en OSM,2026-10-12,Av. Mitre N° 5691 - Carril 1 - sentido ascendente - Avellaneda - provincia de Buenos Aires.
+-34.700297,-58.305689,0,Buenos Aires,Avellaneda,altura exacta en OSM,2026-12-26,Av. Ramon Franco 6600 - Carril 2 - sentido descendente - Avellaneda - provincia de Buenos Aires.
+-34.678368,-58.389518,0,Buenos Aires,Avellaneda,altura exacta en OSM,2027-07-06,"Cabildo N°360, sentido desdencente, entre Catamarca y Jorge Chavez, Avellaneda, Buenos Aires, Argentina"
+-34.682176,-58.363925,0,Buenos Aires,Avellaneda,altura interpolada en OSM,2026-12-26,Crisologo Larralde 1802 - Carril 1 - sentido descendente - Avellaneda - provincia de Buenos Aires.
+-34.685685,-58.359596,0,Buenos Aires,Avellaneda,altura exacta en OSM,2026-12-22,Crisologo Larralde 2551 - Carril 1 - sentido ascendente - Avellaneda - provincia de Buenos Aires.
+-34.705001,-58.336118,40,Buenos Aires,Avellaneda,altura exacta en OSM,2027-06-17,Crisólogo Larralde 5295 - Carril 2 con sentido de circulación ascendente - Provincia de Buenos Aires
+-38.66294,-62.275483,60,Buenos Aires,Bahía Blanca,altura interpolada en OSM,2027-04-07,Avenida Juan Domingo Perón 2750 - Carril 1 - sentido descendente - Bahía Blanca - provincia de Buenos Aires.
+-37.833404,-58.262104,0,Buenos Aires,Balcarce,altura exacta en OSM,2027-08-14,Av. Caseros 345 – Carril 1 con sentido de circulación descendente y Carril 2 con sentido de circulación ascendente – Balcarce – Provincia de Buenos Aires
+-37.809663,-58.210086,0,Buenos Aires,Balcarce,km de ruta,2027-04-14,"Ruta Provincial Nº 55 km 80,5 - Carril 1 sentido ascendente y Carril 2 sentido descendente - Balcarce - provincia de Buenos Aires"
+-35.169816,-58.242824,60,Buenos Aires,Brandsen,altura exacta en OSM,2027-06-03,Mariano Moreno 740 - Carril 1 - sentido ascendente - Coronel Brandsen - Provincia de Buenos Aires
+-34.185065,-58.943045,50,Buenos Aires,Campana,altura interpolada en OSM,2027-06-11,"Av. 6 De Julio 1100, Campana, Provincia de Buenos Aires, Carril 1 sentido Descendente."
+-34.161595,-58.951469,50,Buenos Aires,Campana,altura interpolada en OSM,2027-06-12,"Av. H. Yrigoyen N° 240, Campana, Provincia de Buenos Aires"
+-35.513452,-58.023082,100,Buenos Aires,Chascomús,km de ruta,2027-05-11,"Ruta Provincial 2 km 113,5, sentido descendente, Chascomús, provincia de Buenos Aires"
+-35.517713,-58.021338,80,Buenos Aires,Chascomús,km de ruta,2027-05-12,"Ruta Provincial N.º 2, km 114 - sentido ascendente, Chascomús, provincia de Buenos Aires."
+-34.29686,-59.101522,40,Buenos Aires,Exaltación de la Cruz,altura exacta en OSM,2026-08-22,Rivadavia N° 160 - Carril 1 - sentido ascendente - Exaltación de La Cruz - provincia de Buenos Aires.
+-34.585865,-58.674699,60,Buenos Aires,Hurlingham,altura exacta en OSM,2026-10-27,Juana Manuela Gorriti N° 3520 - Carril 2 - sentido descendente - Hurlingham - provincia de Buenos Aires.
+-34.585617,-58.675005,60,Buenos Aires,Hurlingham,altura interpolada en OSM,2026-10-27,Juana Manuela Gorriti N° 3585 - Carril 2 - sentido ascendente - Hurlingham - provincia de Buenos Aires.
+-34.606483,-58.620937,0,Buenos Aires,Hurlingham,altura interpolada en OSM,2026-10-27,RP Diego Armando Maradona ex Vicente Camargo N°1930 - Carril 2 con sentido de circulación ascendente - Localidad de Hurlingham - Provincia de Buenos Aires
+-34.678325,-58.66902,60,Buenos Aires,Ituzaingó,altura interpolada en OSM,2027-01-08,Fray Luis Beltran 2110 - Carril 1 y Carril 2 - sentido descendente - Ituzaingó - provincia de Buenos Aires.
+-34.678941,-58.669798,60,Buenos Aires,Ituzaingó,altura interpolada en OSM,2027-01-07,Fray Luis Beltran 2181 - Carril 1 y Carril 2 - sentido ascendente - Ituzaingó - provincia de Buenos Aires.
+-34.634556,-58.603911,40,Buenos Aires,Ituzaingó,altura interpolada en OSM,2027-01-05,calle José María Paz 2790 - Carril 1 - sentido descendente - Ituzaingó - provincia de Buenos Aires.
+-34.734695,-58.610196,60,Buenos Aires,La Matanza,altura interpolada en OSM,2027-06-23,"Av. Juan Bautista Lasalle N° 3366, carril 2 sentido de circulación descendente, La Matanza, Provincia de Buenos Aires"
+-34.932328,-57.995743,60,Buenos Aires,La Plata,altura exacta en OSM,2027-08-26,Av. 137 N° 200 - Carril 1 con sentido de circulación descendente y carril 2 con sentido de circulación ascendente - La Plata - Provincia de Buenos Aires
+-34.90368,-57.972317,60,Buenos Aires,La Plata,altura exacta en OSM,2027-08-25,"Avenida 32 N° 764, carril 1 y 2, sentido descendente, La Plata, Buenos Aires, Argentina"
+-34.9205,-57.989625,60,Buenos Aires,La Plata,altura exacta en OSM,2026-12-26,Boulevard 82 N° 529 - Carril 1 y carril 2 - sentido ascendente - Carril 1 y Carril 2 - sentido ascendente - La Plata - provincia de Buenos Aires.
+-34.920002,-57.989497,60,Buenos Aires,La Plata,altura interpolada en OSM,2026-12-26,Boulevard 82 N° 574 - Carril 1 y carril 2 - sentido descendente - Carril 1 y Carril 2 - sentido descendente - La Plata - provincia de Buenos Aires.
+-34.689283,-58.388356,0,Buenos Aires,Lanús,altura exacta en OSM,2027-06-06,Av. Hipólito Yrigoyen 2817 - Carril 1 sentido ascendente - Localidad de Lanús - Provincia de Buenos Aires
+-34.689748,-58.388402,0,Buenos Aires,Lanús,altura exacta en OSM,2027-06-06,Av. Hipólito Yrigoyen 2868 - Carril 1 con sentido de circulación descendente - Localidad de Lanús - Provincia de Buenos Aires
+-34.731235,-58.396633,0,Buenos Aires,Lanús,altura exacta en OSM,2027-09-15,"Av. Hipólito Yrigoyen 6533, carril 1, sentido ascendente, Lanús, Buenos Aires, Argentina"
+-34.731459,-58.396561,0,Buenos Aires,Lanús,altura exacta en OSM,2027-09-15,"Av. Hipólito Yrigoyen 6576, carril 1, sentido descendente, Lanús, Buenos Aires, Argentina"
+-34.803082,-58.406353,60,Buenos Aires,Lomas de Zamora,altura interpolada en OSM,2027-07-24,Av. Hipólito Yrigoyen 12769 - Carril 1 y Carril 2 con sentido de circulación ascendente - Lomas de Zamora - Provincia de Buenos Aires
+-34.783435,-58.329955,0,Buenos Aires,Lomas de Zamora,altura interpolada en OSM,2027-07-22,"Camino Pte. Perón 5540, sentido descendente, carril 1 y 2, Lomas de Zamora, Buenos Airtes, Argentina"
+-34.555538,-59.098419,60,Buenos Aires,Luján,altura interpolada en OSM,2027-01-08,Av. Fernandez Beschtedt 1700 - carril 1 sentido ascendente y carril 2 sentido descendente - Carril 1 y Carril 2 - sentido - Luján - provincia de Buenos Aires.
+-37.950059,-57.541042,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2026-12-15,Av. Carlos Tejedor 2957 - Carril - sentido descendente - Mar del Plata - provincia de Buenos Aires.
+-37.990564,-57.575702,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2026-09-16,Av. Colon 5124 - Carril 3 - sentido descendente - Gral. Pueyrredon - provincia de Buenos Aires.
+-37.969885,-57.545122,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2027-09-02,"Av. Constitución 4158, carril 2, sentido descendente, Gral. Pueyrredón, Buenos Aires, Argentina"
+-38.031859,-57.554214,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2027-09-03,"Av. Juan B. Justo 1282, carril 2, sentido descendente, Gral. Pueyrredón, Buenos Aires, Argentina"
+-38.016074,-57.57503,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2027-09-03,Av. Juan B. Justo N° 3628 - Carril 3 con sentido de circulación descendente - General Pueyrredón - Provincia de Buenos Aires
+-38.033959,-57.551237,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2027-09-03,Av. Juan B. Justo N° 929 - Carril 3 con sentido de circulación ascendente - Partido de General Pueyrredón - Provincia de Buenos Aires
+-38.045097,-57.591901,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2027-09-03,"Av. Mario Bravo N°5851, sentido descendente, Gral. Pueyrredon, Buenos Aires, Argentina"
+-38.016886,-57.527242,40,Buenos Aires,Mar del Plata,altura interpolada en OSM,2026-12-15,Av. Patricio P. Ramos N° 4209 - Carril 2 - sentido descendente - Mar del Plata - Gral. Pueyrredon - provincia de Buenos Aires.
+-37.987488,-57.544884,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2027-09-03,Av. Patricio Peralta Ramos 575 - Carril 2 con sentido de circulación descendente - Localidad de General Pueyrredón - Provincia de Buenos Aires
+-37.975091,-57.592932,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2026-09-18,Av. Pedro Luro 7246 - Carril - sentido descendente - Mar del Plata - Gral.Pueyrredon - provincia de Buenos Aires.
+-37.974818,-57.593005,60,Buenos Aires,Mar del Plata,altura exacta en OSM,2026-09-18,Av. Pedro Luro 7269 - Carril 2 - sentido ascendente - Mar del Plata - Gral.Pueyrredon - provincia de Buenos Aires.
+-34.634912,-58.66518,60,Buenos Aires,Merlo,altura interpolada en OSM,2027-09-17,Av. Otero N° 681 - Carril 2 - sentido ascendente - Merlo - provincia de Buenos Aires.
+-34.666333,-58.717377,60,Buenos Aires,Merlo,altura interpolada en OSM,2027-06-29,Av. Pres. Juan Domingo Perón - N° 24940 – Carril 2 con sentido de circulación ascendente – Merlo - Provincia de Buenos Aires
+-34.696159,-58.643705,60,Buenos Aires,Morón,altura exacta en OSM,2026-06-26,Av. Callao N° 2034 - Carril - sentido descendente - Morón - provincia de Buenos Aires.
+-34.696208,-58.644053,60,Buenos Aires,Morón,altura exacta en OSM,2026-06-25,Av. Callao N° 2081 - Carril - sentido ascendente - Morón - provincia de Buenos Aires.
+-34.643453,-58.585412,60,Buenos Aires,Morón,altura exacta en OSM,2027-07-24,Av. Rivadavia 15595 – Carril 2 con sentido de circulación ascendente – Localidad de Morón – provincia de Buenos Aires
+-34.656987,-58.658353,60,Buenos Aires,Morón,altura exacta en OSM,2027-07-20,"Av. Rivadavia N° 21005 – Carril 2 con sentido de circulación ascendente - Morón, Provincia de Buenos Aires"
+-34.620763,-58.589177,40,Buenos Aires,Morón,altura interpolada en OSM,2027-09-14,"Av. Teniente General Bergamini N°1551, sentido ascendente, Morón, Buenos Aires, Argentina"
+-34.621085,-58.588914,40,Buenos Aires,Morón,altura interpolada en OSM,2027-09-14,Av. Teniente General Bergamini N°1594 - Carril con sentido de circulación descendente Localidad de Morón - Provincia de Buenos Aires
+-34.63567,-58.601311,60,Buenos Aires,Morón,altura exacta en OSM,2027-07-14,Av. presidente Perón N° 2801 – Carril 2 con sentido de circulación ascendente – Localidad de Morón – Provincia de Buenos Aires
+-34.664067,-58.601359,40,Buenos Aires,Morón,altura exacta en OSM,2027-09-14,Curupayti N° 1481 - Carril 2 - sentido ascendente - Moron - provincia de Buenos Aires.
+-34.663623,-58.603489,40,Buenos Aires,Morón,altura exacta en OSM,2027-09-15,Córdoba N°1370 - Carril 2 - sentido descendente - Moron - provincia de Buenos Aires.
+-34.639632,-58.625509,40,Buenos Aires,Morón,altura interpolada en OSM,2027-07-14,"RP Diego A. Maradona, ex Blvd. Juan Manual de Rosas N° 225 – Carril 3 con sentido de circulación ascendente – Partido de Moron - Provincia de Buenos Aires"
+-34.639926,-58.625324,40,Buenos Aires,Morón,altura interpolada en OSM,2027-07-14,"RP Diego A. Maradona, ex Juan Manual de Rosas N° 202, Moron, Provincia de Buenos Aires"
+-34.648782,-58.628735,40,Buenos Aires,Morón,altura interpolada en OSM,2027-07-13,"RP Diego Armando Maradona, ex Cañada de Juan Ruiz N°300 - carril 2 - sentido ascendente - Morón - Prov. de Buenos Aires."
+-33.921832,-60.568101,60,Buenos Aires,Pergamino,altura interpolada en OSM,2027-08-07,Avenida presidente Frondizi 800 – Sentido descendente - Pergamino - provincia de Buenos Aires
+-33.914504,-60.580614,60,Buenos Aires,Pergamino,altura exacta en OSM,2026-07-18,Dr.Ricardo Balbin 420 - Carril - sentido ascendente - Pergamino - provincia de Buenos Aires.
+-34.448416,-58.537105,60,Buenos Aires,San Fernando,altura interpolada en OSM,2027-03-12,Av. Libertador 2900 - Carril 1 - sentido descendente - San Fernando - provincia de Buenos Aires
+-34.442852,-58.551211,60,Buenos Aires,San Fernando,altura exacta en OSM,2027-05-06,"Avenida Del Libertador 1600 - Carril 1 y Carril 2 - Sentido descendente - San Fernando, Provincia de Buenos Aires"
+-34.443504,-58.551961,60,Buenos Aires,San Fernando,altura exacta en OSM,2027-05-08,"Avenida Presidente Perón 1600 - Carril 2 - Sentido ascendente - San Fernando, Provincia de Buenos Aires."
+-34.468909,-58.561322,60,Buenos Aires,San Fernando,altura interpolada en OSM,2027-09-14,Avenida Uruguay 3800 - Carril 1 y carril 2 con sentido de circulación ascendente - Localidad de San Fernando - Provincia de Buenos Aires
+-34.510232,-58.566547,60,Buenos Aires,San Isidro,altura interpolada en OSM,2025-05-06,"Av. Avelino Rolón 2160, en la localidad de San Isidro - Provincia de Buenos Aires."
+-34.492903,-58.586342,40,Buenos Aires,San Isidro,altura exacta en OSM,2025-06-24,Bernardo de Irigoyen 2351 C1 Asc. San Isidro Bs. As.
+-34.477565,-58.547904,40,Buenos Aires,San Isidro,altura interpolada en OSM,2025-06-25,Int. Tomkinson 2360 C1 Desc. San Isidro Bs. As.
+-34.486181,-58.481511,40,Buenos Aires,San Isidro,altura exacta en OSM,2025-08-20,Juan Díaz de Solis 2490 C1 Asc. San Isidro Bs. As.
+-34.495811,-58.573458,40,Buenos Aires,San Isidro,altura exacta en OSM,2025-08-08,Nuestras Malvinas 1215 C1 San Isidro Bs.As.
+-34.503858,-58.577926,40,Buenos Aires,San Isidro,altura exacta en OSM,2025-06-25,Olazabal 1170 C1 Desc. San Isidro Bs.As.
+-34.476719,-58.485392,40,Buenos Aires,San Isidro,altura exacta en OSM,2025-08-09,Sebastián Elcano 1560 C1 Asc. San Isidro Bs.A.
+-34.467116,-58.554987,60,Buenos Aires,San Isidro,altura exacta en OSM,2025-08-21,av. Sucre 3300 C1 Desc. San Isidro Bs. As.
+-34.563399,-58.57666,60,Buenos Aires,San Martín,altura interpolada en OSM,2027-07-16,Av. 101 Dr. Ricardo Balbín 5199 – Carril 2 con sentido de circulación ascendente – Localidad de San Martin – Provincia de Buenos Aires
+-36.789039,-59.871682,60,Buenos Aires,San Martín,altura interpolada en OSM,2027-01-05,Av. 25 de Mayo N° 1301 - Carril 3 - sentido ascendente - San Martin - provincia de Buenos Aires.
+-36.790075,-59.872907,60,Buenos Aires,San Martín,altura exacta en OSM,2027-01-05,Av. 25 de Mayo N° 1380 - Carril 3 - sentido descendente - San Martin - provincia de Buenos Aires.
+-34.549739,-58.583084,60,Buenos Aires,San Martín,altura interpolada en OSM,2026-07-15,Juan M. de Rosas 4700 - Carril - sentido descendente - San Martin - provincia de Buenos Aires.
+-33.363346,-60.193059,0,Buenos Aires,San Nicolás de los Arroyos,altura exacta en OSM,2025-04-05,Av. Hipolito Yrigoyen 624 C1 desc. San Nicolás de Los Arroyos Bs. As.
+-33.329407,-60.232146,0,Buenos Aires,San Nicolás de los Arroyos,altura exacta en OSM,2025-04-04,Av. Mariano Moreno 413 C1 asc. San Nicolás de Los Arroyos Bs. As.
+-33.352253,-60.199267,0,Buenos Aires,San Nicolás de los Arroyos,altura exacta en OSM,2025-04-05,Av. Savio 1040 C1 desc. San Nicolás de Los Arroyos Bs. As.
+-33.365016,-60.181457,0,Buenos Aires,San Nicolás de los Arroyos,altura exacta en OSM,2025-05-03,"Av. Savio 1988, San Nicolás de los Arroyos, Provincia de Buenos Aires.. Sentido de circulación: Descendente."
+-33.365269,-60.181104,0,Buenos Aires,San Nicolás de los Arroyos,altura exacta en OSM,2025-05-03,"Av. Savio 1997, San Nicolás de los Arroyos, Provincia de Buenos Aires.. Sentido de circulación: Ascendente."
+-33.689773,-59.677365,60,Buenos Aires,San Pedro,altura interpolada en OSM,2027-06-25,Sentido ascendente - Camino Gral. Belgrano 2750 - sentido ascendente - San Pedro - provincia de Buenos Aires.
+-33.905185,-60.570384,40,Buenos Aires,San Vicente,altura interpolada en OSM,2027-08-19,Av. presidente Perón 1450 – Carril 1 y Carril 2 con sentido de circulación descendente – San Vicente – Provincia de Buenos Aires
+-34.562864,-58.612347,60,Buenos Aires,Tres de Febrero,altura interpolada en OSM,2027-07-07,Av. Eva Perón 9851 - Carril 2 - Sentido ascendente - Tres de Febrero - Provincia de Buenos Aires
+-34.562868,-58.612655,60,Buenos Aires,Tres de Febrero,altura interpolada en OSM,2027-07-07,Av. Eva Perón 9874 - carril 2 - sentido descendente - Tres de Febrero - provincia de Buenos Aires.
+-34.640158,-58.546017,60,Buenos Aires,Tres de Febrero,altura interpolada en OSM,2027-03-06,Av. Rivadavia 12911 - Carril 2 y Carril 3 - sentido ascendente - Tres de Febrero - provincia de Buenos Aires
+-34.610524,-58.547487,60,Buenos Aires,Tres de Febrero,altura interpolada en OSM,2027-06-26,Justo José de Urquiza 3665 - Carril 2 - sentido ascendente - Tres de Febrero - provincia de Buenos Aires
+-34.516869,-58.487628,60,Buenos Aires,Vicente López,altura exacta en OSM,2027-04-14,Av. Maipú 2122 - Carril 2 y Carril 3 - Sentido Descendente - Vicente López - Provincia de Buenos Aires
+-33.688547,-65.472857,0,San Luis,Villa Mercedes,altura interpolada en OSM,2026-12-09,"Av. 25 de mayo Extremo Sur N° 151 de la localidad de Villa Mercedes, provincia de San Luis."
+-33.692783,-65.449671,0,San Luis,Villa Mercedes,altura interpolada en OSM,2026-12-10,"Av. Coronel Pringles N° 875 de la localidad de Villa Mercedes, provincia de San Luis."
+-26.777535,-60.446795,0,Chaco,Presidencia Roque Sáenz Peña,altura exacta en OSM,2027-03-10,"Av. Malvinas Argentinas N° 1200 de la localidad de Presidencia Roque Saenz Peña, provincia de Chaco"
+-25.984164,-54.581945,0,Misiones,Colonia Wanda,km de ruta,2026-12-16,"Ruta Nacional N° 12 - km 1591,3, en jurisdicción de la localidad de Colonia Wanda, provincia de Misiones."
+-27.460169,-55.832521,0,Misiones,Garupá,km de ruta,2026-10-21,"Ruta Nacional N° 12 - km 1353,1, en jurisdicción de la localidad de Garupá, provincia de Misiones"
+-27.605622,-55.279998,0,Misiones,Leandro N. Alem,km de ruta,2026-10-21,"Ruta Nacional N° 14 - km 852,6, en jurisdicción de la localidad de Leandro N. Alem, provincia de Misiones"
+-27.465255,-55.956253,0,Misiones,Posadas,km de ruta,2026-08-06,"Ruta Nacional N° 12 - km 1335,8, en jurisdicción de la localidad de Posadas, provincia de Misiones."
+-25.596336,-54.58657,0,Misiones,Puerto Iguazú,altura exacta en OSM,2026-12-17,"Avenida Tres Fronteras 649 de la localidad de Puerto Iguazú, provincia de Misiones"
+-25.60869,-54.565348,0,Misiones,Puerto Iguazú,altura interpolada en OSM,2026-12-18,"Avenida Victoria Aguirre 1341 de la localidad de Puerto Iguazú, provincia de Misiones"
+-25.611681,-54.560864,0,Misiones,Puerto Iguazú,km de ruta,2025-10-01,"Ruta Nacional No 12 - km 1639, en jurisdicción de la localidad de Puerto Iguazú, provincia de Misiones. Carril C1 con sentido de circulación descendente contiguo al cantero central - Captura frontal o en aproximación."
+-40.136633,-71.297483,0,Neuquén,San Martín de los Andes,altura interpolada en OSM,2027-05-07,Av. Callejón de bello 319 – Carril con sentido de circulación Ascendente – jurisdicción de San Martín de los Andes – Provincia de Neuquén
+-40.136437,-71.297739,0,Neuquén,San Martín de los Andes,altura interpolada en OSM,2027-05-07,Av. Callejón de bello 350 – Carril con sentido de circulación descendente – localidad de San Martín de los Andes – Provincia de Neuquén
+-33.163357,-60.521332,0,Santa Fe,Arroyo Seco,altura interpolada en OSM,2027-09-02,Dr. Rene Favaloro 830 (Ruta Provincial N°26) – Carril 1 con sentido de circulación ascendente y carril 2 con sentido de circulación descendente - Localidad de Arroyo Seco - Provincia de Santa Fe
+-32.929069,-60.808808,60,Santa Fe,Rosario,altura exacta en OSM,2026-10-01,"Av. Arturo Illia N° 1402 de la localidad de Rosario, provincia de Santa Fe"
+-32.928665,-60.654853,60,Santa Fe,Rosario,altura interpolada en OSM,2026-09-04,"Avenida Estanislao López 2531 de la localidad de Rosario, provincia de Santa Fe."
+-32.90792,-60.710607,60,Santa Fe,Rosario,altura exacta en OSM,2027-05-20,"Avenida Sorrento N° 6431 de la localidad de Rosario, provincia de Santa Fe"
+-32.990867,-60.650248,0,Santa Fe,Rosario,altura interpolada en OSM,2026-09-03,"Avenida Uriburu 1185 de la localidad de Rosario, provincia de Santa Fe."
+-32.888162,-60.694169,60,Santa Fe,Rosario,altura interpolada en OSM,2026-10-02,"Bv. Rondeau N° 2741 de la localidad de Rosario, provincia de Santa Fe"
+-32.879728,-60.696712,0,Santa Fe,Rosario,altura interpolada en OSM,2026-10-02,"Bv. Rondeau N° 3860 de la localidad de Rosario, provincia de Santa Fe"
+-32.949344,-60.737097,0,Santa Fe,Rosario,km de ruta,2025-12-04,"Ruta Nacional N° 9 - km 298,3, en jurisdicción de la localidad de Rosario, provincia de Santa Fe."
+-31.614488,-60.670898,0,Santa Fe,Santa Fe de la Vera Cruz,altura exacta en OSM,2027-03-12,"Avenida Almirante Brown N° 6400 de la localidad de Santa Fe de la Vera Cruz, provincia de Santa Fe."
+-31.612057,-60.713077,0,Santa Fe,Santa Fe de la Vera Cruz,altura interpolada en OSM,2027-03-11,"Avenida Ángel V. Peñaloza N° 5700 de la localidad de Santa Fe de la Vera Cruz, provincia de Santa Fe."
+-31.644759,-60.697667,0,Santa Fe,Santa Fe de la Vera Cruz,altura interpolada en OSM,2027-08-13,Marcial Candiotti N°2783 - Carril 1 y Carril 2 con sentido de circulación descendente - Ciudad de Santa fe de la Vera Cruz - Provincia de Santa Fe
+-27.487016,-58.813877,0,Corrientes,Corrientes,altura exacta en OSM,2026-10-14,"Av. Cazadores Correntinos N° 3167 de la localidad de Corrientes, provincia de Corrientes"
+-27.486973,-58.803728,0,Corrientes,Corrientes,altura interpolada en OSM,2026-10-14,"Av. Presidente Nicolás Avellaneda N° 4033 de la localidad de Corrientes, provincia de Corrientes."
+-27.474422,-58.84583,0,Corrientes,Corrientes,altura exacta en OSM,2027-04-08,Avenida 3 de abril N°427 – Carril 1 y 2 con sentido de circulación descendente (este/oeste) - Localidad de Corrientes - Provincia de Corrientes
+-27.480523,-58.802556,0,Corrientes,Corrientes,altura exacta en OSM,2027-04-07,Avenida Independencia N°4070 – Carril 1 y 2 con sentido de circulación ascendente - Localidad de Corrientes - Provincia de Corrientes
+-27.501253,-58.813128,0,Corrientes,Corrientes,altura interpolada en OSM,2027-04-21,"Avenida Maipú N.º 3203, Carril 1 contiguo al cantero central con sentido de circulación descendente (Sur a Norte) y Carril 2 contiguo al cantero central con sentido de circulación ascendente (Norte-Sur), de la localidad de Corrientes, provincia de Corrientes"
+-27.473969,-58.801593,0,Corrientes,Corrientes,altura interpolada en OSM,2026-10-15,"Avenida Raúl Alfonsín N° 4030 de la localidad de Corrientes, provincia de Corrientes."

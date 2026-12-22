@@ -60,6 +60,61 @@ class OfficialCamerasTest(unittest.TestCase):
     def test_outside_argentina_is_dropped(self):
         self.assertEqual([], oc.merge([], [((40.4, -3.7), oc.SPEED)]))
 
+    LIST = ("lat,lon,maxspeed,provincia,localidad,metodo,vencimiento,ubicacion\n"
+            "-34.834811,-58.404771,60,Buenos Aires,Almirante Brown,altura exacta en OSM,2027-05-18,\"Av. X 1, a\"\n"
+            "-27.480523,-58.802556,0,Corrientes,Corrientes,altura exacta en OSM,2027-04-07,Av. Y 2\n"
+            "-35.513452,-58.023082,100,Buenos Aires,Chascomús,km de ruta,2026-12-01,RP 2 km 113,5\n")
+
+    def test_list_keeps_the_limit_and_rows_past_their_verification_date(self):
+        # A snapshot: devices get verified again, so a passed date does not drop a camera.
+        self.assertEqual([((-34.834811, -58.404771), oc.SPEED, 60), ((-27.480523, -58.802556), oc.SPEED, 0),
+                          ((-35.513452, -58.023082), oc.SPEED, 100)],
+                         oc.parse_list(self.LIST.encode("utf-8")))
+
+    def test_list_limit_goes_into_merge(self):
+        cams = oc.parse_list(self.LIST)
+        added = oc.merge([(-34.6, -58.4, oc.SPEED)], cams)
+        self.assertEqual([(-34.834811, -58.404771, oc.SPEED, 60), (-27.480523, -58.802556, oc.SPEED, 0),
+                          (-35.513452, -58.023082, oc.SPEED, 100)], added)
+        # Already in from an earlier source (four-field rows as merge returns them): left out.
+        self.assertEqual([], oc.merge(added, cams))
+
+    def test_unexpected_list_is_a_failure(self):
+        with self.assertRaises(oc.SourceError):
+            oc.parse_list("a,b\n1,2\n")
+
+    def test_repository_list_parses(self):
+        path = os.path.join(os.path.dirname(__file__), "data", "cinemometros.csv")
+        with open(path, "rb") as f:
+            cams = oc.parse_list(f.read())
+        self.assertGreater(len(cams), 50)
+        self.assertTrue(all(oc.in_argentina(*p) and k == oc.SPEED and 0 <= kmh <= 150 for p, k, kmh in cams))
+
+    def test_main_writes_the_limit(self):
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            db_path = os.path.join(d, "s.sqlite")
+            db = sqlite3.connect(db_path)
+            db.execute("CREATE TABLE camera(lat INTEGER, lon INTEGER, kind INTEGER, maxspeed INTEGER, "
+                       "heading INTEGER, axis INTEGER)")
+            db.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)")
+            db.commit()
+            db.close()
+            list_path = os.path.join(d, "l.csv")
+            with open(list_path, "w", encoding="utf-8") as f:
+                f.write(self.LIST)
+            real_fetch = oc.fetch
+            oc.fetch = lambda *a, **k: (None, "skipped")  # no network in tests
+            try:
+                oc.main(db_path, os.path.join(d, "cache"), list_path)
+            finally:
+                oc.fetch = real_fetch
+            db = sqlite3.connect(db_path)
+            self.assertEqual([(60,), (0,), (100,)], db.execute("SELECT maxspeed FROM camera ORDER BY rowid").fetchall())
+            self.assertEqual(-1, db.execute("SELECT DISTINCT heading FROM camera").fetchone()[0])
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
