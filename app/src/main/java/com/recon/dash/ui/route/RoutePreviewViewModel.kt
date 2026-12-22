@@ -20,6 +20,19 @@ import com.recon.dash.fuel.OnlineFuelStations
 import com.recon.dash.fuel.RouteStation
 import com.recon.dash.trip.TripStop
 import com.recon.dash.data.kmPerLitre
+import com.recon.dash.weather.HourlyForecast
+import com.recon.dash.weather.OpenMeteo
+import com.recon.dash.weather.RouteWeather
+import com.recon.dash.weather.WeatherPoint
+import com.recon.dash.weather.WeatherReport
+import com.recon.dash.weather.WeatherStretch
+import com.recon.dash.util.DebugLog
+import com.recon.dash.util.LocationHelper
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -41,7 +54,15 @@ data class RouteChoice(
     val isSelected: Boolean,
 )
 
+/** Asking OpenStreetMap for the stations outside the downloaded region. */
+enum class FuelSearch { DONE, SEARCHING, FAILED }
+
+/** Where a stop is on the route: "km 223" and "2h 44m" of riding from the start. */
+data class StopPlace(val km: Int, val time: String)
+
 sealed class RoutePreviewState {
+    /** No fix yet: the route waits for one. */
+    object Locating : RoutePreviewState()
     object Loading : RoutePreviewState()
     object NoGraph : RoutePreviewState()
     data class Ready(
@@ -49,8 +70,12 @@ sealed class RoutePreviewState {
         val distanceText: String,
         val etaText: String,
         val turnCount: Int,
+        val totalMeters: Double,
+        val totalSeconds: Double,
         val maneuvers: List<String>,
         val alternatives: List<RouteChoice> = emptyList(),
+        /** One for each stop of the trip, in the same order. */
+        val stopPlaces: List<StopPlace> = emptyList(),
         val avoidTolls: Boolean = false,
         val mode: com.recon.dash.dash.nav.RideMode = com.recon.dash.dash.nav.RideMode.BALANCED,
         val isOnlineRoute: Boolean = false,
@@ -59,8 +84,9 @@ sealed class RoutePreviewState {
         /** Null while it is being worked out, or when there is nothing to say. */
         val fuel: com.recon.dash.fuel.TripFuel? = null,
         val fuelStopAdded: Boolean = false,
-        /** Still asking OpenStreetMap for the stations outside the downloaded region. */
-        val fuelSearching: Boolean = false,
+        val fuelSearch: FuelSearch = FuelSearch.DONE,
+        /** The dash never told the range: [fuel] counts on the full tank of the chosen bike. */
+        val fuelEstimated: Boolean = false,
     ) : RoutePreviewState()
     data class Error(val message: String) : RoutePreviewState()
     /**
@@ -74,6 +100,32 @@ sealed class RoutePreviewState {
         val available: Boolean,
     ) : RoutePreviewState()
 }
+
+/** The weather card of the selected route. */
+sealed class WeatherState {
+    object Loading : WeatherState()
+    data class Ready(val report: WeatherReport, val stretches: List<WeatherStretch>) : WeatherState()
+    object Failed : WeatherState()
+}
+
+/** What was last asked for the selected route, whatever the departure time. */
+private sealed class Forecast {
+    object Loading : Forecast()
+    data class Loaded(
+        val route: Route,
+        val points: List<WeatherPoint>,
+        val hourly: List<HourlyForecast>,
+        val fetchedAt: Long,
+    ) : Forecast()
+    object Failed : Forecast()
+}
+
+private const val DEPARTURE_KEY = "departure"
+private const val FORECAST_FRESH_MS = 30 * 60_000L
+/** "Now" moves on: the card is worked out again this often while on screen. */
+private const val WEATHER_TICK_MS = 60_000L
+/** The station servers can take minutes to give up. The rider is told after this; the search goes on. */
+private const val FUEL_PATIENCE_MS = 25_000L
 
 /** Key on the preview's back-stack entry where search / pick-on-map leave the place chosen for a stop. */
 const val STOP_PICK_KEY = "stopPick"
@@ -111,12 +163,12 @@ class RoutePreviewViewModel @Inject constructor(
     private val destName: String = savedStateHandle.get<String>("destName") ?: context.getString(R.string.route_destination_default)
     val destLat: Double = savedStateHandle.get<String>("destLat")?.toDoubleOrNull() ?: 0.0
     val destLng: Double = savedStateHandle.get<String>("destLng")?.toDoubleOrNull() ?: 0.0
-    private val originLat: Double = savedStateHandle.get<String>("originLat")?.toDoubleOrNull() ?: 0.0
-    private val originLng: Double = savedStateHandle.get<String>("originLng")?.toDoubleOrNull() ?: 0.0
+    /** Where the trip starts: the phone's place when the route was first worked out, or last retried. */
+    private var origin: GeoPoint? = null
 
     /**
      * Places to go through on the way, in order: the rider's own and, once added, the fuel stops.
-     * All of them can be moved, replaced or removed; this exact list goes to the navigation.
+     * All of them can be replaced or removed, and the rider's own moved; this exact list goes to the navigation.
      */
     private val _stops = MutableStateFlow<List<TripStop>>(emptyList())
     val stops = _stops.asStateFlow()
@@ -128,7 +180,41 @@ class RoutePreviewViewModel @Inject constructor(
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
     private var usedOnlineRouting = false
     private var fuelJob: Job? = null
+    private var stationSearch: Job? = null
+    private var patience: Job? = null
+    private val stationsSlow = MutableStateFlow(false)
     private var routeJob: Job? = null
+
+    // Weather lives apart from [RoutePreviewState.Ready], which is rebuilt on every change.
+    // Declared before init: calculating the route already touches these.
+    private var weatherJob: Job? = null
+    private var weatherRouteId: Long? = null
+    private val forecasts = mutableMapOf<Long, Forecast.Loaded>()
+    private val forecast = MutableStateFlow<Forecast>(Forecast.Loading)
+
+    /** Epoch ms the rider plans to leave; null is now, and so is a time already past. */
+    val departure = savedStateHandle.getStateFlow<Long?>(DEPARTURE_KEY, null)
+
+    val weather = combine(
+        forecast,
+        departure,
+        flow {
+            while (true) {
+                emit(Unit)
+                delay(WEATHER_TICK_MS)
+            }
+        },
+    ) { f, chosen, _ ->
+        when (f) {
+            is Forecast.Loading -> WeatherState.Loading
+            is Forecast.Failed -> WeatherState.Failed
+            is Forecast.Loaded -> {
+                val now = System.currentTimeMillis()
+                val report = RouteWeather.evaluate(f.points, f.hourly, maxOf(chosen ?: now, now))
+                WeatherState.Ready(report, RouteWeather.stretches(f.route, report))
+            }
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeatherState.Loading)
 
     init {
         calculateRoute()
@@ -142,7 +228,11 @@ class RoutePreviewViewModel @Inject constructor(
             // A fuel stop moved to another place is still where the rider refuels.
             val stop = if (list[index].isFuel) TripStop.fuel(com.recon.dash.fuel.FuelStation(place.name, place.location)) else place
             list.toMutableList().also { it[index] = stop }
-        } else if (canAddStop) list + place else return
+        } else if (canAddStop) {
+            // Among fuel stops it goes where the route passes it: last could mean riding back.
+            val route = getSelectedRoute()?.takeIf { list.any { it.isFuel } }
+            if (route != null) com.recon.dash.dash.nav.StopsOnRoute.insert(route, list, place) { it.location } else list + place
+        } else return
         calculateRoute()
     }
 
@@ -152,7 +242,7 @@ class RoutePreviewViewModel @Inject constructor(
         calculateRoute()
     }
 
-    /** Moves the stop at [index] one place earlier ([delta] -1) or later (+1). */
+    /** Moves the rider's own stop at [index] one place earlier ([delta] -1) or later (+1). */
     fun moveStop(index: Int, delta: Int) {
         val list = _stops.value.toMutableList()
         val to = index + delta
@@ -163,6 +253,7 @@ class RoutePreviewViewModel @Inject constructor(
     }
 
     fun retry() {
+        origin = null // the rider may have moved, or location may only be on now
         calculateRoute()
     }
 
@@ -186,11 +277,55 @@ class RoutePreviewViewModel @Inject constructor(
 
     fun getSelectedRoute(): Route? = allRoutes.getOrNull(selectedIndex)
 
+    fun setDeparture(epochMs: Long?) {
+        savedStateHandle[DEPARTURE_KEY] = epochMs
+    }
+
+    fun retryWeather() {
+        val route = getSelectedRoute() ?: return
+        weatherRouteId = null
+        loadWeather(route)
+    }
+
+    /** The forecast along [route]: the one fetched less than half an hour ago, or a new one. */
+    private fun loadWeather(route: Route) {
+        // Already on its way (the ready state is rebuilt more than once).
+        if (route.routeId == weatherRouteId && weatherJob?.isActive == true) return
+        weatherJob?.cancel()
+        weatherRouteId = route.routeId
+        val kept = forecasts[route.routeId]
+        if (kept != null && System.currentTimeMillis() - kept.fetchedAt < FORECAST_FRESH_MS) {
+            forecast.value = kept
+            return
+        }
+        forecast.value = Forecast.Loading
+        weatherJob = viewModelScope.launch {
+            val points = withContext(Dispatchers.Default) { RouteWeather.sample(route) }
+            val hourly = OpenMeteo.forecast(points.map { it.location })
+            forecast.value = if (hourly == null) {
+                Forecast.Failed
+            } else {
+                Forecast.Loaded(route, points, hourly, System.currentTimeMillis()).also { forecasts[route.routeId] = it }
+            }
+        }
+    }
+
     private fun calculateRoute() {
-        _state.value = RoutePreviewState.Loading
+        _state.value = if (origin == null) RoutePreviewState.Locating else RoutePreviewState.Loading
         routeJob?.cancel()
+        weatherJob?.cancel()
+        weatherRouteId = null
+        forecasts.clear() // new routes get new ids: these would never be read again
+        forecast.value = Forecast.Loading
         routeJob = viewModelScope.launch {
-            val from = GeoPoint(originLat, originLng)
+            val from = origin ?: LocationHelper.await(context)
+            if (from == null) {
+                allRoutes = emptyList()
+                _state.value = RoutePreviewState.Error(context.getString(R.string.route_error_no_location))
+                return@launch
+            }
+            origin = from
+            _state.value = RoutePreviewState.Loading
             val to = GeoPoint(destLat, destLng)
             val via = _stops.value.map { it.location }
 
@@ -232,7 +367,7 @@ class RoutePreviewViewModel @Inject constructor(
                     // Both offline AND online failed. If the origin is inside the configured region
                     // but its offline data isn't installed, offer to download it (the durable fix).
                     val manifest = regionManager.manifest()
-                    if (manifest != null && regionManager.isInRegion(originLat, originLng) && !regionManager.isRoutingInstalled()) {
+                    if (manifest != null && regionManager.isInRegion(from.lat, from.lng) && !regionManager.isRoutingInstalled()) {
                         _state.value = RoutePreviewState.RegionMissing(
                             regionId = manifest.id,
                             regionName = manifest.name,
@@ -244,7 +379,11 @@ class RoutePreviewViewModel @Inject constructor(
                             is com.recon.dash.dash.nav.RouterError.GraphNotLoaded -> err.message
                             is com.recon.dash.dash.nav.RouterError.NoRouteFound ->
                                 context.getString(if (via.isEmpty()) R.string.route_error_no_route else R.string.route_error_no_route_stops)
-                            is com.recon.dash.dash.nav.RouterError.RoutingFailed -> context.getString(R.string.route_error_routing, err.cause.message)
+                            is com.recon.dash.dash.nav.RouterError.RoutingFailed -> {
+                                // The cause is for the log: it can be a bare web address.
+                                DebugLog.w("RoutePreview") { "Routing failed: ${err.cause.message}" }
+                                context.getString(R.string.route_error_routing)
+                            }
                             is com.recon.dash.dash.nav.RouterError.OffGraph ->
                                 context.getString(if (via.isEmpty()) R.string.route_error_no_route else R.string.route_error_no_route_stops)
                         }
@@ -269,6 +408,8 @@ class RoutePreviewViewModel @Inject constructor(
             turnCount = route.maneuvers.count {
                 it.type != ManeuverType.DEPART && it.type != ManeuverType.CONTINUE
             },
+            totalMeters = route.totalMeters,
+            totalSeconds = route.totalSeconds,
             maneuvers = route.maneuvers
                 .filter { it.type != ManeuverType.DEPART }
                 .map { it.instruction },
@@ -282,59 +423,86 @@ class RoutePreviewViewModel @Inject constructor(
                     isSelected = i == selectedIndex,
                 )
             },
+            stopPlaces = com.recon.dash.dash.nav.StopsOnRoute.locateInOrder(route, _stops.value.map { it.location }).map {
+                val seconds = com.recon.dash.weather.RouteWeather.secondsAt(route, it.alongMeters, route.cumulative.lastOrNull() ?: 0.0)
+                StopPlace((it.alongMeters / 1000).toInt(), formatEta(seconds))
+            },
             avoidTolls = avoidTolls,
             mode = mode,
             isOnlineRoute = usedOnlineRouting,
             // Offer the offline download when routing isn't installed but this route is inside the
             // configured region — "you could have this offline."
-            downloadableRegionName = if (regionManager.isInRegion(originLat, originLng) && !regionManager.isRoutingInstalled())
+            downloadableRegionName = if (origin?.let { regionManager.isInRegion(it.lat, it.lng) } == true && !regionManager.isRoutingInstalled())
                 regionManager.regionName() else null,
             fuelStopAdded = _stops.value.any { it.isFuel },
         )
         loadFuel(route)
+        loadWeather(route)
     }
 
-    /** Range on a full tank: the highest the dash has shown, or the tank times the measured km/l. */
-    private suspend fun fullTankKm(): Int? {
-        val bike = bikes.look.value?.model
-        val kml = rides.observeAll().first().kmPerLitre() ?: bike?.ratedKmPerLitre ?: 0.0
-        return maxOf(FuelRange.highestKm ?: 0, ((bike?.tankLitres ?: 0.0) * kml).toInt()).takeIf { it > 0 }
-    }
+    /** Km a full tank of [bike] gives, at the use measured on past rides or else the claimed one. */
+    private fun tankKm(bike: com.recon.dash.data.BikeLook?, measuredKml: Double?): Int? =
+        bike?.model?.let { (it.tankLitres * (measuredKml ?: it.ratedKmPerLitre)).toInt() }
 
-    /** Compares the route with the range the dash last reported, and the stations on the way. */
+    /**
+     * Compares the route with the range the dash last reported, or with a full tank of the chosen
+     * bike when it never did, and the stations on the way.
+     */
     private fun loadFuel(route: Route) {
         fuelJob?.cancel()
         fuelJob = viewModelScope.launch {
-            val full = fullTankKm()
+            val kml = rides.observeAll().first().kmPerLitre()
             // Offline stations at once; outside the downloaded region, OpenStreetMap's a moment later.
             val found = MutableStateFlow<Pair<List<RouteStation>, Boolean>?>(null)
-            val searching = MutableStateFlow(usedOnlineRouting)
-            launch(Dispatchers.Default) {
+            val search = MutableStateFlow(if (usedOnlineRouting) FuelSearch.SEARCHING else FuelSearch.DONE)
+            stationSearch = launch(Dispatchers.Default) {
                 val offline = FuelPlan.merge(FuelStations.all(), OnlineFuelStations.known)
                 found.value = FuelPlan.stationsAlong(route, offline) to offline.isNotEmpty()
-                if (usedOnlineRouting) {
+                if (search.value == FuelSearch.SEARCHING) {
                     val online = OnlineFuelStations.along(route)
                     if (online != null) found.value = FuelPlan.stationsAlong(route, FuelPlan.merge(offline, online)) to true
-                    searching.value = false
+                    search.value = if (online != null) FuelSearch.DONE else FuelSearch.FAILED
                 }
             }
-            // The bike may connect while this screen is open: follow the range.
-            combine(found.filterNotNull(), FuelRange.last.distinctUntilChangedBy { it?.km }, searching) { s, reading, busy ->
-                FuelPlan.trip(route.totalMeters, s.first, reading?.km, s.second, full) to busy
-            }.collect { (fuel, busy) ->
+            waitForStations()
+            // The bike may connect, or be chosen, while this screen is open.
+            combine(
+                found.filterNotNull(), FuelRange.last.distinctUntilChangedBy { it?.km }, search, stationsSlow, bikes.chosen,
+            ) { (stations, known), reading, searching, slow, chosen ->
+                val estimate = if (reading == null) tankKm(chosen, kml) else null
+                // The highest the dash has shown, or the tank times the km/l.
+                val full = maxOf(FuelRange.highestKm ?: 0, tankKm(bikes.look.value, kml) ?: 0).takeIf { it > 0 }
+                val fuel = FuelPlan.trip(route.totalMeters, stations, reading?.km ?: estimate, known, estimate ?: full)
+                Triple(fuel, if (slow && searching == FuelSearch.SEARCHING) FuelSearch.FAILED else searching, estimate != null)
+            }.collect { (fuel, searching, estimated) ->
                 val ready = _state.value as? RoutePreviewState.Ready ?: return@collect
                 _state.value = ready.copy(
                     fuel = fuel,
-                    fuelSearching = busy,
+                    fuelSearch = searching,
+                    fuelEstimated = estimated,
                     fuelStopAdded = _stops.value.any { it.isFuel },
                 )
             }
         }
     }
 
+    private fun waitForStations() {
+        patience?.cancel()
+        stationsSlow.value = false
+        patience = viewModelScope.launch {
+            delay(FUEL_PATIENCE_MS)
+            stationsSlow.value = true
+        }
+    }
+
+    /** Keeps waiting for a search still on its way, or starts another one. */
+    fun retryFuel() {
+        if (stationSearch?.isActive == true) waitForStations() else getSelectedRoute()?.let(::loadFuel)
+    }
+
     /**
      * Adds the suggested fuel stops to the stop list, in route order (or takes every fuel stop out).
-     * Once in the list they are stops like any other: the rider can move, replace or remove them.
+     * Once in the list the rider can replace or remove them, but not move them: the road decides the order.
      */
     fun toggleFuelStop() {
         val ready = _state.value as? RoutePreviewState.Ready ?: return

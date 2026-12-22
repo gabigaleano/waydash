@@ -16,6 +16,7 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 - **Llegada estimada realista:** según el tramo que falta y, si hay clave de Google, el tránsito.
 - **Límites de velocidad y radares:** cartel con la máxima del tramo y aviso de radares y cámaras de semáforo, por voz, en el teléfono y en el tablero.
 - **Combustible:** usa la autonomía que informa el tablero para sugerir paradas en estaciones sobre la ruta.
+- **Clima en ruta:** antes de salir, qué se espera en cada tramo a la hora en que se pasa (lluvia, tormenta, nieve, viento fuerte, niebla), con hora de salida a elección y los tramos afectados pintados en el mapa. Necesita internet; datos de [Open-Meteo.com](https://open-meteo.com/).
 - **Indicaciones por voz**, en español o en inglés.
 - **Compartir desde Google Maps o Waze** para abrir el destino en RutaLink.
 
