@@ -24,7 +24,21 @@ data class TripFuel(
     val stops: List<RouteStation> = emptyList(),
     /** False when some stretch after the last stop is too long even on a full tank. */
     val reachesDestination: Boolean = true,
+    /** Range after filling up. */
+    val fullTankKm: Int? = rangeKm,
 ) {
+    /** Range left on reaching each of [stops], in the same order. */
+    val rangeAtStops: List<Int> get() {
+        var at = 0.0
+        var fuel = rangeKm ?: return emptyList()
+        return stops.map { stop ->
+            val left = (fuel - (stop.alongMeters - at) / 1000).toInt()
+            at = stop.alongMeters
+            fuel = fullTankKm ?: fuel
+            left
+        }
+    }
+
     enum class Status { ENOUGH, REFUEL, OUT_OF_REACH, NO_STATIONS, RANGE_UNKNOWN }
     data class Gap(val fromKm: Int, val lengthKm: Int)
 }
@@ -115,16 +129,17 @@ object FuelPlan {
         val gap = if (hasStationData) longestGap(totalMeters, stations) else null
         if (rangeKm == null) return TripFuel(null, TripFuel.Status.RANGE_UNKNOWN, null, null, gap)
         val totalKm = totalMeters / 1000.0
+        val full = maxOf(fullTankKm ?: rangeKm, rangeKm)
         if (rangeKm - RESERVE_KM >= totalKm) {
-            return TripFuel(rangeKm, TripFuel.Status.ENOUGH, null, (rangeKm - totalKm).toInt(), gap)
+            return TripFuel(rangeKm, TripFuel.Status.ENOUGH, null, (rangeKm - totalKm).toInt(), gap, fullTankKm = full)
         }
-        val (stops, reaches) = chain(totalMeters, stations, rangeKm, maxOf(fullTankKm ?: rangeKm, rangeKm))
+        val (stops, reaches) = chain(totalMeters, stations, rangeKm, full)
         val status = when {
             !hasStationData || stations.isEmpty() -> TripFuel.Status.NO_STATIONS
             stops.isNotEmpty() -> TripFuel.Status.REFUEL
             else -> TripFuel.Status.OUT_OF_REACH
         }
-        return TripFuel(rangeKm, status, stops.firstOrNull() ?: stations.firstOrNull(), null, gap, stops, reaches)
+        return TripFuel(rangeKm, status, stops.firstOrNull() ?: stations.firstOrNull(), null, gap, stops, reaches, full)
     }
 
     /** Fill up as late as the reserve allows, each time: the fewest stops. */

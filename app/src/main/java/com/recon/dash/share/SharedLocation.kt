@@ -40,7 +40,11 @@ object SharedLocation {
     private val URL_RE = Regex("""(?:https?://|geo:|google\.navigation:)\S+""", RegexOption.IGNORE_CASE)
 
     /** First link-like token in a shared text, or null. */
-    internal fun extractUrl(text: String): String? = URL_RE.find(text)?.value?.trimEnd(')', '.', ',')
+    internal fun extractUrl(text: String): String? =
+        if (isLocationUri(text)) text.trim() else URL_RE.find(text)?.value?.trimEnd(')', '.', ',')
+
+    /** All of [text] is one geo: / google.navigation: link. Some apps leave spaces in its label. */
+    private fun isLocationUri(text: String) = Regex("""^\s*(?:geo|google\.navigation):[^\n]*$""", RegexOption.IGNORE_CASE).matches(text.trimEnd())
 
     /** Coordinates embedded in [s] (URL or text), or null. Rejects 0,0 and out-of-range values. */
     internal fun coordinatesIn(s: String): GeoPoint? {
@@ -64,18 +68,19 @@ object SharedLocation {
         return null
     }
 
-    /** Place name from a Maps URL path (/maps/place/Obelisco+de+Buenos+Aires/@…). */
+    /** Place name from a Maps URL path (/maps/place/Obelisco+de+Buenos+Aires/@…), or a geo: label (q=lat,lng(Obelisco)). */
     internal fun nameFromUrl(url: String): String? {
         val seg = Regex("""/place/([^/@?]+)""").find(url)?.groupValues?.get(1)
             ?: Regex("""[?&](?:q|query)=([^&]+)""").find(url)?.groupValues?.get(1)
             ?: return null
         val decoded = runCatching { URLDecoder.decode(seg, "UTF-8") }.getOrDefault(seg).trim()
-        return decoded.takeIf { it.isNotBlank() && coordinatesIn("geo:$it") == null }
+        val name = if (coordinatesIn("geo:$decoded") == null) decoded else decoded.substringAfter('(', "").removeSuffix(")").trim()
+        return name.ifBlank { null }
     }
 
     /** The human part of a shared text: every non-link line (Maps shares "Name\nAddress\nlink"). */
     internal fun textLines(text: String): List<String> =
-        text.lines().map { line -> URL_RE.replace(line, "").trim() }.filter { it.isNotBlank() }
+        if (isLocationUri(text)) emptyList() else text.lines().map { line -> URL_RE.replace(line, "").trim() }.filter { it.isNotBlank() }
 
     /** Resolve a shared text/URI to a destination; null when nothing usable was found. */
     suspend fun resolve(shared: String, biasLat: Double?, biasLng: Double?): SharedDestination? =

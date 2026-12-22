@@ -296,6 +296,11 @@ fun SettingsScreen(
                 subtitle = "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
                 onClick = { runCatching { aboutLinks.openUri("https://www.openstreetmap.org/copyright") } },
             )
+            SettingsRow(
+                title = stringResource(R.string.settings_about_weather_data),
+                subtitle = "Open-Meteo.com · CC BY 4.0",
+                onClick = { runCatching { aboutLinks.openUri("https://open-meteo.com/") } },
+            )
         }
 
         Spacer(Modifier.height(Space.xxxl))

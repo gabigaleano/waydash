@@ -53,7 +53,7 @@ object Routes {
     /** Route patterns, as registered (also what popBackStack / getBackStackEntry match). */
     const val SEARCH_PATTERN = "$SEARCH?saveSlot={saveSlot}&relocate={relocate}&stopIndex={stopIndex}"
     const val PICK_ON_MAP_PATTERN = "$PICK_ON_MAP?saveSlot={saveSlot}&relocate={relocate}&stopIndex={stopIndex}"
-    const val ROUTE_PREVIEW_PATTERN = "$ROUTE_PREVIEW/{destName}/{destLat}/{destLng}/{originLat}/{originLng}"
+    const val ROUTE_PREVIEW_PATTERN = "$ROUTE_PREVIEW/{destName}/{destLat}/{destLng}"
 
     /** Not choosing a stop's place. */
     const val NO_STOP = -2
@@ -75,11 +75,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
     }
 
     fun routePreviewPath(name: String, lat: Double, lng: Double): String {
-        val origin = LocationHelper.getLastKnown(context)
-        val oLat = origin?.lat ?: 0.0
-        val oLng = origin?.lng ?: 0.0
         // Encode: place names can contain "/", "?" or "%" ("YPF Full / Shop"), which break the route.
-        return "${Routes.ROUTE_PREVIEW}/${android.net.Uri.encode(name)}/$lat/$lng/$oLat/$oLng"
+        return "${Routes.ROUTE_PREVIEW}/${android.net.Uri.encode(name)}/$lat/$lng"
     }
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -233,8 +230,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 navArgument("destName") { type = NavType.StringType },
                 navArgument("destLat") { type = NavType.StringType },
                 navArgument("destLng") { type = NavType.StringType },
-                navArgument("originLat") { type = NavType.StringType },
-                navArgument("originLng") { type = NavType.StringType },
             ),
         ) { entry ->
             val destName = entry.arguments?.getString("destName") ?: ""
@@ -255,6 +250,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onDownloadRegion = {
                     navController.navigate(Routes.REGION_DOWNLOAD)
                 },
+                onChooseBike = { navController.navigate(Routes.BIKE_PICKER) },
                 onChooseStop = { index ->
                     navController.navigate("${Routes.SEARCH}?stopIndex=$index")
                 },

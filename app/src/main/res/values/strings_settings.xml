@@ -101,4 +101,5 @@
     <string name="settings_about_based_on">Based on Recon Dash</string>
     <string name="settings_about_license">Modified version · GNU AGPL-3.0 license, no warranty</string>
     <string name="settings_about_map_data">Map data</string>
+    <string name="settings_about_weather_data">Weather data</string>
 </resources>

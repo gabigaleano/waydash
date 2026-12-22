@@ -57,4 +57,19 @@ class SharedLocationTest {
             SharedLocation.nameFromUrl("https://www.google.com/maps/place/Obelisco+de+Buenos+Aires/@-34.6,-58.38,17z"))
         assertNull(SharedLocation.nameFromUrl("https://maps.google.com/?q=-34.6,-58.38"))
     }
+
+    @Test
+    fun `name from the label of a geo link`() {
+        fun name(shared: String): String? {
+            assertEquals(emptyList<String>(), SharedLocation.textLines(shared))
+            return SharedLocation.nameFromUrl(SharedLocation.extractUrl(shared)!!)
+        }
+        assertEquals("Bariloche", name("geo:-41.1335,-71.3103?q=-41.1335,-71.3103(Bariloche)"))
+        assertEquals("San Carlos de Bariloche", name("geo:0,0?q=-41.1335,-71.3103(San%20Carlos%20de%20Bariloche)"))
+        assertEquals("San Carlos de Bariloche", name("geo:0,0?q=-41.1335,-71.3103(San Carlos de Bariloche)"))
+        assertEquals("Refugio (centro)", name("geo:0,0?q=-41.1335,-71.3103(Refugio+(centro))&z=15"))
+        assertEquals("Obelisco", name("geo:0,0?q=Obelisco"))
+        assertNull(name("geo:-41.1335,-71.3103?q=-41.1335,-71.3103"))
+        assertNull(name("geo:-41.1335,-71.3103?q=-41.1335,-71.3103()"))
+    }
 }
