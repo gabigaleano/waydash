@@ -10,7 +10,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import official_cameras as oc  # noqa: E402
 
-from .geo import province_code  # noqa: E402
+from .geo import province_code, route_key  # noqa: E402
 
 FILES = {'pba.json': oc.PBA_URL, 'ansv.csv': oc.ANSV_URL, 'caba.csv': oc.CABA_URL}
 
@@ -43,17 +43,16 @@ def km_points(src_dir):
         m = re.search(r'\bRuta (Provincial|Nacional) (\d+)\b', r['ruta'])
         k = re.search(r'(\d+(?:[.,]\d+)?)', r['km'] or '')
         if m and k and r.get('lat'):
-            key = ('RN ' if m.group(1) == 'Nacional' else 'B:RP ') + str(int(m.group(2)))
+            key = route_key('RN' if m.group(1) == 'Nacional' else 'RP', m.group(2), 'B')
             out.append((key, num(k.group(1)), (r['lat'], r['lon']), 'PBA'))
     with open(os.path.join(src_dir, 'ansv.csv'), encoding='utf-8') as f:
         rows = list(csv.reader(f))
     for r in rows[1:]:
-        m = re.match(r'(RN|RP)\s*(\d+)', r[5].strip())
+        m = re.match(r'(RN|RP)\s*([A-Z]?\d+)\b', r[5].strip())
         prov = province_code(r[0])
         try:
             if m and (m.group(1) == 'RN' or prov):
-                key = f'RN {int(m.group(2))}' if m.group(1) == 'RN' else f'{prov}:RP {int(m.group(2))}'
-                out.append((key, num(r[6]), (float(r[8]), float(r[9])), 'ANSV'))
+                out.append((route_key(m.group(1), m.group(2), prov), num(r[6]), (float(r[8]), float(r[9])), 'ANSV'))
         except ValueError:
             pass
     return out

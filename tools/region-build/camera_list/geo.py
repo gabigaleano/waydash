@@ -13,6 +13,17 @@ PROVINCES = {
 }
 
 
+def route_key(kind, number, prov):
+    """'RN 14', 'RN A12' (Santa Fe's lettered national routes), 'W:RP 27', 'S:AP 1'.
+
+    National routes are one numbering for the country; provincial ones and autopistas repeat
+    between provinces, so their key carries the province.
+    """
+    number = number.upper().replace(' ', '')
+    n = number[0] + str(int(number[1:])) if number[0].isalpha() else str(int(number))
+    return f'{kind} {n}' if kind == 'RN' else f'{prov}:{kind} {n}'
+
+
 def norm(s):
     s = unicodedata.normalize('NFD', (s or '').lower())
     s = ''.join(c for c in s if unicodedata.category(c) != 'Mn')

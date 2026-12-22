@@ -1,8 +1,8 @@
 # Datos de radares
 
-## `cinemometros_bsas_corrientes.csv`
+## `cinemometros.csv`
 
-Cinemómetros fijos (radares de velocidad) de las provincias de Buenos Aires y Corrientes, con su
+Cinemómetros fijos (radares de velocidad) de varias provincias argentinas (columna `provincia`), con su
 ubicación y, cuando se conoce, la velocidad máxima del lugar. `official_cameras.py` los suma a la
 base de radares de RutaLink al armar los mapas de Argentina.
 
@@ -15,8 +15,10 @@ Las fuentes dan una dirección o una ruta y un kilómetro, sin coordenadas. Las 
 calcularon una sola vez con datos de **© OpenStreetMap contributors**: la altura exacta de la calle
 o una interpolación entre alturas vecinas de la misma calle, y los mojones kilométricos de las rutas.
 Para controlar, también se usaron la API Georef de datos.gob.ar y los radares de la ANSV y del
-Ministerio de Transporte de la Provincia de Buenos Aires. Solo se incluyeron equipos con la
-verificación vigente al 21/12/2026 que todavía no estaban en esas fuentes.
+Ministerio de Transporte de la Provincia de Buenos Aires. Se incluyen los equipos con la
+verificación vigente y también los vencidos, que pueden seguir instalados; no los que la ANSV dio de
+baja, ni los móviles, portátiles o de tramo, ni los que ya estaban en esas fuentes. Cuando el mismo
+poste aparece con una verificación vieja y una nueva, queda un solo radar.
 
 | Columna | Contenido |
 |---|---|
@@ -40,11 +42,12 @@ cd tools/region-build
 python -m camera_list --work ~/camera-work \
     --list radares_buenos_aires.json --list radares_corrientes.json \
     --pbf B=buenos_aires.osm.pbf --pbf W=corrientes.osm.pbf \
-    --out data/cinemometros_bsas_corrientes.csv
+    --out data/cinemometros.csv
 ```
 
-- Las letras son los códigos ISO 3166-2:AR de cada provincia (B Buenos Aires, W Corrientes, etc.).
-  Se puede sumar cualquier provincia con su lista y su extracto.
+- Las letras son los códigos ISO 3166-2:AR de cada provincia (B Buenos Aires, W Corrientes, S Santa Fe,
+  M Mendoza, A Salta, H Chaco, E Entre Ríos, D San Luis, Q Neuquén, N Misiones, etc.). Van todas las
+  listas en una misma corrida, cada una con el extracto de su provincia: el archivo sale completo.
 - La carpeta de trabajo guarda las descargas, lo que se leyó de OSM y las respuestas de Nominatim y
   Georef. Una segunda corrida solo consulta lo nuevo; Nominatim va a una consulta por segundo.
 - Deja `cameras.geojson` en la carpeta de trabajo, para revisar los puntos en un mapa, e imprime
@@ -56,8 +59,8 @@ python -m camera_list --work ~/camera-work \
 Este archivo llevó trabajo de relevamiento y de ubicación. Si lo usás, lo copiás o lo adaptás en
 otro proyecto, una app, un mapa o una publicación, **pedimos que des el crédito**:
 
-> Radares de Buenos Aires y Corrientes: RutaLink (https://github.com/gabigaleano/rutalink), con
-> datos del INTI y de © OpenStreetMap contributors.
+> Radares de Argentina: RutaLink (https://github.com/gabigaleano/rutalink), con datos del INTI y
+> de © OpenStreetMap contributors.
 
 Las posiciones salen de OpenStreetMap, así que la base también queda bajo la
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/): hay que

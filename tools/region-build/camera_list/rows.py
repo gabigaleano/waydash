@@ -8,10 +8,14 @@ A list is a JSON array of rows like
 import json
 import re
 
-from .geo import province_code
+from .geo import province_code, route_key
 
-ROUTE = re.compile(r'(?:\bRuta\s+(Nacional|Provincial|Prov\.?|Nac\.?)|\b(RN|RP|R\.N\.|R\.P\.)\s*)\s*(?:N\s*[°º.o]*\s*)?(\d+)'
-                   r'[^\d]{0,25}?\bkm\.?\s*(\d+(?:[.,]\d+)?)', re.I)
+ROUTE = re.compile(r'(?:\bRuta\s+(Nacional|Provincial|Prov\.?|Nac\.?)|\b(RN|RP|R\.N\.|R\.P\.)\s*)\s*(?:N\s*[°º.o]*\s*)?'
+                   r'([A-Z]?\d+)(?:\s*/\s*\d+)?[^\d]{0,25}?\bkm\.?\s*-?\s*(\d+(?:[.,]\d+)?)', re.I)
+# Santa Fe's autopista Rosario - Santa Fe: "Autopista AP 01", "AP-01", "AP01"
+AUTOPISTA = re.compile(r'\bAP\s*-?\s*(\d+)\b[^\d]{0,60}?\bkm\.?\s*-?\s*(\d+(?:[.,]\d+)?)', re.I)
+# Types kept: a fixed camera, or one the list does not name (most are fixed cameras on a post).
+FIXED = ('Cinemómetro fijo', 'No especificado')
 NOISE = re.compile(r'carril|sentido|provincia|pcia|municip|partido|localidad|argentina|ascendente|descendente|'
                    r'\bbs\.?\s*as|\bdesc\b|\basc\b|circulaci|jurisdicci|^\s*c\d\b|banquina|cantero', re.I)
 
@@ -21,20 +25,27 @@ def route_km(u, prov):
     u2 = u.replace('Provicial', 'Provincial')
     u2 = re.sub(r'^uta ', 'Ruta ', u2)
     m = ROUTE.search(u2)
-    if not m:
-        return None
-    word = m.group(1) or m.group(2).replace('.', '')
-    nat = word.upper().startswith('N') or word.upper() == 'RN'
-    key = f'RN {int(m.group(3))}' if nat else f'{prov}:RP {int(m.group(3))}'
-    return key, float(m.group(4).replace(',', '.'))
+    if m:
+        word = m.group(1) or m.group(2).replace('.', '')
+        nat = word.upper().startswith('N') or word.upper() == 'RN'
+        return route_key('RN' if nat else 'RP', m.group(3), prov), float(m.group(4).replace(',', '.'))
+    m = AUTOPISTA.search(u2)
+    if m:
+        return route_key('AP', m.group(1), prov), float(m.group(2).replace(',', '.'))
+    return None
 
 
 def keep(r):
-    """Why the row is left out, or None."""
-    if r['estado_verificacion'] != 'vigente':
-        return 'verificación vencida'
-    if r['tipo_equipo'] != 'Cinemómetro fijo':
+    """Why the row is left out, or None.
+
+    A device whose verification ran out counts like one still verified: it may stand there
+    still, and the same post with its newer verification becomes one camera (build.SAME_POST_M).
+    One whose authorization was withdrawn does not.
+    """
+    if r['tipo_equipo'] not in FIXED:
         return r['tipo_equipo']
+    if re.search(r'(?i)retir[óo] la autorizaci|autorizaci[óo]n retirada|dado de baja', r.get('observacion') or ''):
+        return 'autorización retirada'
     if 'Velocidad máxima permitida' in r['ubicacion'] or 'Operativo' in r['ubicacion']:
         return 'sin ubicación'
     return None

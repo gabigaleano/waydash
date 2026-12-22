@@ -19,6 +19,16 @@ class RowsTest(unittest.TestCase):
         self.assertEqual(('RN 9', 141.5), rows.route_km('uta Nacional N° 9, km 141,5 - Baradero', 'B'))
         self.assertIsNone(rows.route_km('Av. Monteverde 4408 - Descendente', 'B'))
 
+    def test_route_formats_of_other_provinces(self):
+        self.assertEqual(('RN 9', 1461.3), rows.route_km('Ruta Nacional N° 9/34 - km 1461,3, en jurisdicción', 'A'))
+        self.assertEqual(('RN 89', 188.9), rows.route_km('Ruta Nacional nº 89 km - 188,9 - Carril', 'H'))
+        self.assertEqual(('RN A12', 0.6), rows.route_km('Ruta Nacional N° A012 - km 0,6, en jurisdicción', 'S'))
+        self.assertEqual(('S:AP 1', 78.9), rows.route_km('Autopista AP 01 "Brigadier Estanislao López" - km 78,9', 'S'))
+        self.assertEqual(('S:AP 1', 10.8), rows.route_km('Autopista AP01 Brigadier Estanislao López - km 10,8 (carril', 'S'))
+        self.assertEqual(('H:RP 90', 70.0), rows.route_km('Ruta Provincial N.º 90 - km 70, en jurisdicción', 'H'))
+        # Lettered and zero-padded refs give one key, as OSM and ANSV write them.
+        self.assertEqual(geo.route_key('RN', 'A012', 'S'), geo.route_key('RN', 'A12', 'S'))
+
     def test_street_and_number(self):
         cases = {
             'Av. Monteverde 4408 - Descendente - Carril 1 y Carril 2 - Almirante Brown': ('Av. Monteverde', 4408),
@@ -38,8 +48,13 @@ class RowsTest(unittest.TestCase):
     def test_keep(self):
         row = {'estado_verificacion': 'vigente', 'tipo_equipo': 'Cinemómetro fijo', 'ubicacion': 'Av. X 100'}
         self.assertIsNone(rows.keep(row))
-        self.assertEqual('verificación vencida', rows.keep({**row, 'estado_verificacion': 'vencida'}))
+        # A verification that ran out counts like one still valid; an unnamed type too.
+        self.assertIsNone(rows.keep({**row, 'estado_verificacion': 'vencida'}))
+        self.assertIsNone(rows.keep({**row, 'tipo_equipo': 'No especificado'}))
         self.assertEqual('Cinemómetro portátil', rows.keep({**row, 'tipo_equipo': 'Cinemómetro portátil'}))
+        self.assertEqual('Cinemómetro móvil', rows.keep({**row, 'tipo_equipo': 'Cinemómetro móvil'}))
+        self.assertEqual('autorización retirada', rows.keep(
+            {**row, 'observacion': 'La ANSV retiró la autorización de este radar (Disposición 276/2026).'}))
         self.assertEqual('sin ubicación', rows.keep({**row, 'ubicacion': 'Rango Velocidad: 30 km/h; Velocidad máxima permitida: 60'}))
 
 

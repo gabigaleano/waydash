@@ -14,15 +14,16 @@ OpenStreetMap misses many cameras on Buenos Aires routes and in the City. These 
          speed cameras and red-light controllers. Not the ones on municipal streets.
   ANSV   Radares fijos autorizados en rutas nacionales, Agencia Nacional de Seguridad Vial
          (argentina.gob.ar, CC BY 4.0).
-  LISTA  data/cinemometros_bsas_corrientes.csv: fixed speed cameras of Buenos Aires and Corrientes,
+  LISTA  data/cinemometros.csv: fixed speed cameras of several provinces (its `provincia` column),
          from INTI's verified devices and RutaLink's own survey (see data/README.md, which asks
          for credit). The list gives an address or a route and km, not coordinates. Placed by
          camera_list/ and kept in the repository: an address by its house number in OpenStreetMap
          (exact, or interpolated between numbers on the same street, and only where every match
          agrees and Georef does not place it elsewhere), a route and km between known km points
          (OSM milestones, PBA and ANSV cameras) no more than 1 km away; then moved onto the street
-         or road. Only rows still verified when placed, and none within 150 m (50 m on streets)
-         of a camera the other sources already have. Its limit goes in as maxspeed. The file is a
+         or road. A device counts whether its verification still holds or ran out, not one whose
+         authorization was withdrawn, and none within 150 m (50 m on streets) of a camera the
+         other sources already have. Its limit goes in as maxspeed. The file is a
          snapshot: devices are verified again every year, so an expiry date that has passed does
          not drop a row (`vencimiento` is kept for when the list is replaced by a newer one).
 
@@ -59,7 +60,7 @@ ANSV_URL = ("https://docs.google.com/spreadsheets/d/1qKy9Ok4BSOkuFpmeTvLMsre6ZkH
             "gviz/tq?tqx=out:csv&sheet=fijo")
 
 ATTRIBUTION = ("Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Transporte PBA, "
-               "ANSV (CC BY 4.0), cinemómetros de Buenos Aires y Corrientes (INTI y relevamiento propio de RutaLink)")
+               "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de RutaLink")
 
 
 class SourceError(Exception):

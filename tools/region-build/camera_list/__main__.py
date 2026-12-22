@@ -4,14 +4,15 @@
   python -m camera_list --work ~/camera-work \\
       --list radares_buenos_aires.json --list radares_corrientes.json \\
       --pbf B=buenos_aires.osm.pbf --pbf W=corrientes.osm.pbf \\
-      --out data/cinemometros_bsas_corrientes.csv
+      --out data/cinemometros.csv
   python -m camera_list --work ~/camera-work ... --validate     # accuracy, writes nothing
 
 Needs pyosmium (`pip install osmium`) and the provinces' OSM extracts (codes ISO 3166-2:AR, see
 geo.PROVINCES): https://download.openstreetmap.fr/extracts/south-america/argentina/
 The work folder keeps the downloads of PBA, ANSV and CABA (src/), what was read from OSM and the
 answers of Nominatim and Georef (geocache.json): a re-run asks the network only for what is new.
---refresh downloads the official lists again; delete osm-*.json after replacing an extract.
+--refresh downloads the official lists again; what was read from OSM is read again by itself when
+an extract or the streets looked for change.
 """
 import argparse
 import collections
@@ -26,13 +27,16 @@ from .interp import Addresses
 from .routes import Routes
 
 
-def cached(path, make):
+def cached(path, make, sig):
+    """make(), kept in path for as long as sig (what it was made from) stays the same."""
     if os.path.exists(path):
         with open(path, encoding='utf-8') as f:
-            return json.load(f)
+            doc = json.load(f)
+        if doc.get('sig') == sig:
+            return doc['data']
     data = make()
     with open(path, 'w', encoding='utf-8') as f:
-        json.dump(data, f)
+        json.dump({'sig': sig, 'data': data}, f)
     return data
 
 
@@ -66,7 +70,8 @@ def main(argv=None):
         if not r['drop'] and 'number' in r:
             want |= tokens(r['street'])
     print('reading OSM (routes, milestones, cameras, addresses)…')
-    o = cached(os.path.join(work, 'osm-routes.json'), lambda: osm.routes(pbfs, want))
+    sig = [[c, os.path.basename(p), os.path.getsize(p), int(os.path.getmtime(p))] for c, p in pbfs] + [sorted(want)]
+    o = cached(os.path.join(work, 'osm-routes.json'), lambda: osm.routes(pbfs, want), sig)
     routes = Routes(o['ways'], o['milestones'], sources.km_points(src))
     addresses = Addresses(o['addresses'])
     if a.validate:

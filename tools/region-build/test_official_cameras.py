@@ -84,7 +84,7 @@ class OfficialCamerasTest(unittest.TestCase):
             oc.parse_list("a,b\n1,2\n")
 
     def test_repository_list_parses(self):
-        path = os.path.join(os.path.dirname(__file__), "data", "cinemometros_bsas_corrientes.csv")
+        path = os.path.join(os.path.dirname(__file__), "data", "cinemometros.csv")
         with open(path, "rb") as f:
             cams = oc.parse_list(f.read())
         self.assertGreater(len(cams), 50)

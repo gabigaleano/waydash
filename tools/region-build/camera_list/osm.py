@@ -12,9 +12,9 @@ import re
 
 import osmium
 
-from .geo import tokens
+from .geo import route_key, tokens
 
-REF = re.compile(r'\b(RN|RP)\s*-?\s*(\d+)\b')
+REF = re.compile(r'\b(RN|RP|AP)\s*-?\s*([A-Z]?\d+)\b')
 NO_ROUTE = ('footway', 'path', 'cycleway', 'service', 'track')
 NO_STREET = {'footway', 'path', 'cycleway', 'steps', 'pedestrian', 'track', 'bridleway', 'construction', 'proposed'}
 
@@ -58,7 +58,7 @@ def routes(pbfs, want):
             if not hw or hw in NO_ROUTE:
                 return
             refs = (w.tags.get('ref') or '') + ';' + (w.tags.get('official_ref') or '')
-            keys = {f'{a} {int(b)}' for a, b in REF.findall(refs.upper())}
+            keys = {route_key(a, b, self.prov) for a, b in REF.findall(refs.upper())}
             if not keys:
                 return
             try:
@@ -66,7 +66,7 @@ def routes(pbfs, want):
             except osmium.InvalidLocationError:
                 return
             for k in keys:
-                out['ways'][k if k.startswith('RN') else f'{self.prov}:{k}'].append({'id': w.id, 'pts': pts})
+                out['ways'][k].append({'id': w.id, 'pts': pts})
 
     for prov, path in pbfs:
         H(prov).apply_file(path, locations=True)
