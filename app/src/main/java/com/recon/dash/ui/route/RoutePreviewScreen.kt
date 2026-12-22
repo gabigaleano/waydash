@@ -344,49 +344,6 @@ internal fun ReadyContent(
     weather: @Composable () -> Unit,
 ) = ProvideTextStyle(PreviewText) {
     Column {
-        // Offline download suggestion: shown whenever this origin's bundle isn't installed
-        // (you're navigating a region you don't have offline), regardless of whether the route
-        // itself came from online fallback or a neighbouring installed bundle.
-        if (state.downloadableRegionName != null) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onDownloadRegion),
-                colors = CardDefaults.cardColors(containerColor = GoldAccent.copy(alpha = 0.1f)),
-                shape = RoundedCornerShape(Radius.m),
-            ) {
-                Row(
-                    modifier = Modifier.padding(Space.ml),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CloudDownload,
-                        contentDescription = null,
-                        tint = GoldAccent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.route_download_named, state.downloadableRegionName),
-                            color = GoldAccent,
-                            fontSize = TextSize.small,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = if (state.isOnlineRoute)
-                                stringResource(R.string.route_calculated_online)
-                            else
-                                stringResource(R.string.route_not_offline_yet),
-                            color = OnSurface.copy(alpha = 0.5f),
-                            fontSize = TextSize.micro,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(Space.m))
-        }
-
         // Where to and how long; the weather and the fuel fold out below.
         Column(
             modifier = Modifier
@@ -436,6 +393,18 @@ internal fun ReadyContent(
         weather()
         Spacer(Modifier.height(Space.s))
         FuelFoldout(state, onToggleFuelStop, onRetryFuel, onChooseBike)
+        // Whenever this origin's region isn't installed, whether the route came from the online
+        // fallback or a neighbouring region.
+        if (state.downloadableRegionName != null) {
+            Spacer(Modifier.height(Space.s))
+            LinkRow(
+                title = stringResource(R.string.route_offline_map),
+                action = stringResource(R.string.route_offline_map_download),
+                description = stringResource(R.string.route_download_named, state.downloadableRegionName),
+                icon = { Icon(Icons.Rounded.CloudDownload, contentDescription = null, tint = GoldAccent, modifier = it) },
+                onClick = onDownloadRegion,
+            )
+        }
 
         if (state.alternatives.size > 1) {
             Spacer(Modifier.height(Space.s))
