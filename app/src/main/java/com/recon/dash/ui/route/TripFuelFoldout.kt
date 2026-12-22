@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocalGasStation
@@ -38,6 +39,42 @@ import com.recon.dash.ui.theme.OnSurfaceDim
 import com.recon.dash.ui.theme.Radius
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.TextSize
+
+/** The closed look of a [Foldout], for something that opens on another screen. */
+@Composable
+internal fun LinkRow(
+    title: String,
+    action: String,
+    /** What a tap does, for screen readers. */
+    description: String,
+    icon: @Composable (Modifier) -> Unit,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.m))
+            .background(DarkSurface)
+            .clickable(onClickLabel = description, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(start = Space.l, end = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        icon(Modifier.size(20.dp))
+        Text(title, color = OnSurface, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            text = action,
+            color = GoldAccent,
+            fontSize = TextSize.small,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = OnSurfaceDim, modifier = Modifier.size(18.dp))
+    }
+}
 
 /** One line that says the essential, and opens to the rest. */
 @Composable

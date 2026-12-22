@@ -2,9 +2,9 @@
 <resources>
     <string name="route_start_navigation">Start Navigation</string>
     <string name="route_calculating">Calculating route</string>
+    <string name="route_offline_map">Offline map</string>
+    <string name="route_offline_map_download">Download</string>
     <string name="route_download_named">Download %1$s</string>
-    <string name="route_calculated_online">This route was calculated online. Download for offline navigation.</string>
-    <string name="route_not_offline_yet">You don\'t have this region offline yet. Download for offline navigation.</string>
     <string name="route_avoid_tolls">Avoid tolls</string>
     <string name="route_directions">Directions</string>
     <string name="route_more">+%1$d more</string>

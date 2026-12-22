@@ -114,6 +114,7 @@ class RoutePreviewScreenTest {
     private var fuelRetries = 0
     private var bikeAsked = 0
     private var fuelToggles = 0
+    private var downloads = 0
 
     /** Opens [unfold], one of the two lines that fold out. */
     private fun show(first: WeatherState, trip: RoutePreviewState.Ready = this.trip, unfold: String? = "Clima en ruta") {
@@ -123,7 +124,7 @@ class RoutePreviewScreenTest {
                 PreviewPage(onStart = { starts++ }, map = { MapPicture() }) {
                     ReadyContent(
                         trip, { fuelToggles++ }, {}, {}, {}, onAddStop = { stopsAsked++ },
-                        onRetryFuel = { fuelRetries++ }, onChooseBike = { bikeAsked++ }, departure = departure,
+                        onDownloadRegion = { downloads++ }, onRetryFuel = { fuelRetries++ }, onChooseBike = { bikeAsked++ }, departure = departure,
                     ) {
                         TripWeather(state, trip.totalMeters, departure, { departure = it }, { retries++ })
                     }
@@ -251,6 +252,13 @@ class RoutePreviewScreenTest {
         compose.onNodeWithText("Reintentar").performScrollTo().performClick()
         assertEquals(1, fuelRetries)
         save("13-sin-respuesta")
+    }
+
+    @Test fun `a region not downloaded is one more line`() {
+        show(ready(emptyList(), clear = true), trip.copy(downloadableRegionName = "Argentina"), unfold = null)
+        compose.onNodeWithText("Mapa sin conexión").performScrollTo().performClick()
+        assertEquals(1, downloads)
+        save("mapa-sin-conexion")
     }
 
     @Test fun `only the rider's own stops can be moved`() {

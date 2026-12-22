@@ -2,9 +2,9 @@
 <resources>
     <string name="route_start_navigation">Iniciar navegación</string>
     <string name="route_calculating">Calculando ruta</string>
+    <string name="route_offline_map">Mapa sin conexión</string>
+    <string name="route_offline_map_download">Descargar</string>
     <string name="route_download_named">Descargar %1$s</string>
-    <string name="route_calculated_online">Esta ruta se calculó en línea. Descárguela para navegar sin conexión.</string>
-    <string name="route_not_offline_yet">Aún no tiene esta región sin conexión. Descárguela para navegar sin conexión.</string>
     <string name="route_avoid_tolls">Evitar peajes</string>
     <string name="route_directions">Indicaciones</string>
     <string name="route_more">+%1$d más</string>
