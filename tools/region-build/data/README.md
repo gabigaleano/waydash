@@ -27,6 +27,30 @@ verificación vigente al 21/12/2026 que todavía no estaban en esas fuentes.
 | `vencimiento` | Vencimiento de la verificación según la fuente (informativo) |
 | `ubicacion` | Texto original de la fuente |
 
+### Regenerar la lista
+
+Cuando llegue una versión nueva de las listas (JSON con `provincia`, `localidad`, `ubicacion`,
+`tipo_equipo`, `velocidad_maxima_kmh`, `estado_verificacion` y `vencimiento_verificacion`), el
+paquete [`camera_list`](../camera_list) vuelve a ubicarlas:
+
+```bash
+pip install osmium
+# extractos por provincia: https://download.openstreetmap.fr/extracts/south-america/argentina/
+cd tools/region-build
+python -m camera_list --work ~/camera-work \
+    --list radares_buenos_aires.json --list radares_corrientes.json \
+    --pbf B=buenos_aires.osm.pbf --pbf W=corrientes.osm.pbf \
+    --out data/cinemometros_bsas_corrientes.csv
+```
+
+- Las letras son los códigos ISO 3166-2:AR de cada provincia (B Buenos Aires, W Corrientes, etc.).
+  Se puede sumar cualquier provincia con su lista y su extracto.
+- La carpeta de trabajo guarda las descargas, lo que se leyó de OSM y las respuestas de Nominatim y
+  Georef. Una segunda corrida solo consulta lo nuevo; Nominatim va a una consulta por segundo.
+- Deja `cameras.geojson` en la carpeta de trabajo, para revisar los puntos en un mapa, e imprime
+  cuántas filas entraron y por qué quedaron afuera las demás.
+- `--validate` no escribe nada: mide el error de los dos métodos sacando de a un punto conocido.
+
 ### Si usás estos datos, citá la fuente
 
 Este archivo llevó trabajo de relevamiento y de ubicación. Si lo usás, lo copiás o lo adaptás en

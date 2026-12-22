@@ -16,8 +16,8 @@ OpenStreetMap misses many cameras on Buenos Aires routes and in the City. These 
          (argentina.gob.ar, CC BY 4.0).
   LISTA  data/cinemometros_bsas_corrientes.csv: fixed speed cameras of Buenos Aires and Corrientes,
          from INTI's verified devices and RutaLink's own survey (see data/README.md, which asks
-         for credit). The list gives an address or a route and km, not coordinates.
-         Placed once and kept in the repository: an address by its house number in OpenStreetMap
+         for credit). The list gives an address or a route and km, not coordinates. Placed by
+         camera_list/ and kept in the repository: an address by its house number in OpenStreetMap
          (exact, or interpolated between numbers on the same street, and only where every match
          agrees and Georef does not place it elsewhere), a route and km between known km points
          (OSM milestones, PBA and ANSV cameras) no more than 1 km away; then moved onto the street
