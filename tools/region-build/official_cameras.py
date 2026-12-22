@@ -21,11 +21,12 @@ OpenStreetMap misses many cameras on Buenos Aires routes and in the City. These 
          (exact, or interpolated between numbers on the same street, and only where every match
          agrees and Georef does not place it elsewhere), a route and km between known km points
          (OSM milestones, PBA and ANSV cameras) no more than 1 km away; then moved onto the street
-         or road. A device counts whether its verification still holds or ran out, not one whose
-         authorization was withdrawn, and none within 150 m (50 m on streets) of a camera the
-         other sources already have. Its limit goes in as maxspeed. The file is a
-         snapshot: devices are verified again every year, so an expiry date that has passed does
-         not drop a row (`vencimiento` is kept for when the list is replaced by a newer one).
+         or road. A device counts whether its verification still holds or ran out less than two
+         years before the list was placed, not one whose authorization was withdrawn, and none
+         within 150 m (50 m on streets) of a camera the other sources already have, nor one on a
+         route where PBA or ANSV have a camera within 1 km of its km watching the same way. Its
+         limit goes in as maxspeed. The file is a snapshot and this script does not filter it by
+         date again: devices are verified again every year (`vencimiento` is for information).
 
 None of them gives the travel direction, so a camera goes in with heading -1; only LISTA gives the
 limit, the others go in with maxspeed 0 and the app's speed sign keeps the road's limit. One that

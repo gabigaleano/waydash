@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
-from camera_list import geo, rows  # noqa: E402
+from camera_list import build, geo, rows  # noqa: E402
 from camera_list.interp import Addresses  # noqa: E402
 
 M = 1 / 110540.0  # degrees of latitude in a metre
@@ -53,9 +53,36 @@ class RowsTest(unittest.TestCase):
         self.assertIsNone(rows.keep({**row, 'tipo_equipo': 'No especificado'}))
         self.assertEqual('Cinemómetro portátil', rows.keep({**row, 'tipo_equipo': 'Cinemómetro portátil'}))
         self.assertEqual('Cinemómetro móvil', rows.keep({**row, 'tipo_equipo': 'Cinemómetro móvil'}))
+        # ...but not one that ran out more than two years ago: taken as gone.
+        old = {**row, 'estado_verificacion': 'vencida', 'vencimiento_verificacion': '2024-12-21'}
+        self.assertEqual('vencida hace más de 2 años', rows.keep(old, '2024-12-22'))
+        self.assertIsNone(rows.keep({**old, 'vencimiento_verificacion': '2024-12-22'}, '2024-12-22'))
+        self.assertEqual('2024-12-22', rows.cutoff(__import__('datetime').date(2026, 12, 22)))
+        self.assertEqual('2026-02-28', rows.cutoff(__import__('datetime').date(2028, 2, 29)))
         self.assertEqual('autorización retirada', rows.keep(
             {**row, 'observacion': 'La ANSV retiró la autorización de este radar (Disposición 276/2026).'}))
         self.assertEqual('sin ubicación', rows.keep({**row, 'ubicacion': 'Rango Velocidad: 30 km/h; Velocidad máxima permitida: 60'}))
+
+
+class OfficialTwinTest(unittest.TestCase):
+    # Guaminí, RN 33: the province lists km 233 and 233,6, the INTI list 232,3 and 233,8.
+    BY_KM = {'RN 33': [(233.0, 'asc'), (233.6, 'desc')]}
+
+    def row(self, km, text):
+        return {'route': 'RN 33', 'km': km, 'sentido': rows.sentido(text)}
+
+    def test_same_way_within_a_km_is_the_same_device(self):
+        self.assertEqual((233.0, 'asc'), build.official_twin(self.row(232.3, 'sentido ascendente'), self.BY_KM))
+        self.assertEqual((233.6, 'desc'), build.official_twin(self.row(233.8, 'sentido descendente'), self.BY_KM))
+
+    def test_other_way_or_further_is_another_camera(self):
+        self.assertIsNone(build.official_twin(self.row(232.3, 'sentido descendente'), {'RN 33': [(233.0, 'asc')]}))
+        self.assertIsNone(build.official_twin(self.row(231.5, 'sentido ascendente'), self.BY_KM))
+        self.assertIsNone(build.official_twin({**self.row(233.0, ''), 'route': 'RN 3'}, self.BY_KM))
+
+    def test_direction_not_said_matches_either(self):
+        self.assertEqual('asc', build.official_twin(self.row(233.2, 'carril 1 ascendente, carril 2 descendente'), self.BY_KM)[1])
+        self.assertIsNone(rows.sentido('Carril 1 con sentido ascendente y carril 2 con sentido descendente'))
 
 
 class GeoTest(unittest.TestCase):

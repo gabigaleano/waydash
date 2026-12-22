@@ -5,6 +5,7 @@ A list is a JSON array of rows like
    "tipo_equipo": "Cinemómetro fijo", "velocidad_maxima_kmh": 60,
    "estado_verificacion": "vigente", "vencimiento_verificacion": "2027-05-04"}
 """
+import datetime
 import json
 import re
 
@@ -35,20 +36,43 @@ def route_km(u, prov):
     return None
 
 
-def keep(r):
+EXPIRED_YEARS = 2
+
+
+def cutoff(today=None, years=EXPIRED_YEARS):
+    """The oldest verification expiry that still counts, as YYYY-MM-DD."""
+    t = today or datetime.date.today()
+    try:
+        return t.replace(year=t.year - years).isoformat()
+    except ValueError:  # 29 February
+        return t.replace(year=t.year - years, day=28).isoformat()
+
+
+def keep(r, oldest=None):
     """Why the row is left out, or None.
 
-    A device whose verification ran out counts like one still verified: it may stand there
-    still, and the same post with its newer verification becomes one camera (build.SAME_POST_M).
-    One whose authorization was withdrawn does not.
+    A device whose verification ran out counts like one still verified, for `oldest` and later
+    (two years back by default): it may stand there still, and the same post with its newer
+    verification becomes one camera (build.SAME_POST_M). Older ones are taken as gone, and so are
+    those whose authorization was withdrawn.
     """
+    oldest = oldest or cutoff()
     if r['tipo_equipo'] not in FIXED:
         return r['tipo_equipo']
     if re.search(r'(?i)retir[óo] la autorizaci|autorizaci[óo]n retirada|dado de baja', r.get('observacion') or ''):
         return 'autorización retirada'
+    if (r.get('vencimiento_verificacion') or '9999') < oldest:
+        return 'vencida hace más de %d años' % EXPIRED_YEARS
     if 'Velocidad máxima permitida' in r['ubicacion'] or 'Operativo' in r['ubicacion']:
         return 'sin ubicación'
     return None
+
+
+def sentido(u):
+    """'asc' or 'desc' when the text names one direction only, else None (both, or none said)."""
+    t = u.lower()
+    a, d = 'ascendente' in t, 'descendente' in t
+    return 'asc' if a and not d else 'desc' if d and not a else None
 
 
 def street_part(u):
@@ -77,8 +101,12 @@ def street_part(u):
     return None
 
 
-def load(paths):
-    """Every row of the lists, with 'drop' (why it is left out, or None) and what its text says."""
+def load(paths, oldest=None):
+    """Every row of the lists, with 'drop' (why it is left out, or None) and what its text says.
+
+    oldest: verifications that ran out before this date (YYYY-MM-DD) are left out; see keep().
+    """
+    oldest = oldest or cutoff()
     out = []
     for f, path in enumerate(paths):
         seen = set()
@@ -91,7 +119,7 @@ def load(paths):
             row = {'key': f'{prov}:{f}:{i}', 'prov': prov, 'provincia': r['provincia'], 'localidad': r['localidad'],
                    'ubicacion': r['ubicacion'], 'maxspeed': r['velocidad_maxima_kmh'] or 0,
                    'vence': r['vencimiento_verificacion']}
-            why = keep(r)
+            why = keep(r, oldest)
             if not why and (r['localidad'], r['ubicacion']) in seen:
                 why = 'repetida'
             seen.add((r['localidad'], r['ubicacion']))
@@ -100,6 +128,7 @@ def load(paths):
                 rk = route_km(r['ubicacion'], prov)
                 if rk:
                     row['route'], row['km'] = rk
+                    row['sentido'] = sentido(r['ubicacion'])
                 else:
                     sp = street_part(r['ubicacion'])
                     if sp:

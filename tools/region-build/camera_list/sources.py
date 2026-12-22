@@ -58,6 +58,36 @@ def km_points(src_dir):
     return out
 
 
+def speed_cameras_by_km(src_dir):
+    """{route key: [(km, 'asc' | 'desc' | None)]} of the fixed speed cameras of PBA and ANSV.
+
+    Their km and the list's often differ by a few hundred metres for one device, more than the
+    distance check of build.place_all forgives.
+    """
+    out = {}
+    with open(os.path.join(src_dir, 'pba.json'), encoding='utf-8') as f:
+        pba = json.load(f)
+    for r in pba['radares']:
+        m = re.search(r'\bRuta (Provincial|Nacional) (\d+)\b', r['ruta'])
+        k = re.search(r'(\d+(?:[.,]\d+)?)', r['km'] or '')
+        if m and k and r['tipo'] == 'FIJO':
+            key = route_key('RN' if m.group(1) == 'Nacional' else 'RP', m.group(2), 'B')
+            out.setdefault(key, []).append((num(k.group(1)), {'A': 'asc', 'D': 'desc'}.get(r.get('sentido'))))
+    with open(os.path.join(src_dir, 'ansv.csv'), encoding='utf-8') as f:
+        rows = list(csv.reader(f))
+    for r in rows[1:]:
+        m = re.match(r'(RN|RP)\s*([A-Z]?\d+)\b', r[5].strip())
+        prov = province_code(r[0])
+        s = r[4].strip().lower()
+        try:
+            if m and (m.group(1) == 'RN' or prov):
+                out.setdefault(route_key(m.group(1), m.group(2), prov), []).append(
+                    (num(r[6]), 'asc' if s.startswith('asc') else 'desc' if s.startswith('desc') else None))
+        except ValueError:
+            pass
+    return out
+
+
 def camera_points(src_dir):
     """Positions of every camera these lists put in the index (and some they do not: better a miss)."""
     with open(os.path.join(src_dir, 'pba.json'), encoding='utf-8') as f:

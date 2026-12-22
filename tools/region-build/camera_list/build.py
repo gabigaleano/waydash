@@ -11,6 +11,7 @@ SNAP_M = 60.0           # onto a street of that name at most this far
 KNOWN_M = 150.0         # a camera of the other sources this close on a route: already in the index
 STREET_KNOWN_M = 50.0   # on streets cameras of other crossings can be close
 SAME_POST_M = 25.0      # rows of one post (lanes, directions) are one camera
+SAME_KM = 1.0           # an official camera this close in km, same way: the same device
 COLUMNS = ['lat', 'lon', 'maxspeed', 'provincia', 'localidad', 'metodo', 'vencimiento', 'ubicacion']
 
 
@@ -37,6 +38,15 @@ def street_point(row, geocoder, addresses):
     if gpts and min(dist(p, q) for q in gpts) > GEOREF_AGREE_M:
         return None, how + ': Georef disagrees'
     return p, how
+
+
+def official_twin(row, by_km):
+    """An official speed camera on the row's route at most SAME_KM away in km and watching the
+    same way (or either side not saying), taken as the same device: None, or its (km, sentido)."""
+    for km, s in by_km.get(row['route'], []):
+        if abs(km - row['km']) <= SAME_KM and (s is None or row.get('sentido') is None or s == row['sentido']):
+            return km, s
+    return None
 
 
 class Streets:
@@ -72,14 +82,21 @@ class Known:
         return min(ds) if ds else 1e9
 
 
-def place_all(rows, routes, street_pts, streets, known):
-    """[camera dict], Counter of what happened to each row by (province, outcome)."""
+def place_all(rows, routes, street_pts, streets, known, by_km=None):
+    """[camera dict], Counter of what happened to each row by (province, outcome).
+
+    by_km: sources.speed_cameras_by_km(), the official cameras by route and km.
+    """
+    by_km = by_km or {}
     placed, report = [], collections.Counter()
     for r in rows:
         if r['drop']:
             report[(r['prov'], 'fuera: ' + r['drop'])] += 1
             continue
         if 'route' in r:
+            if official_twin(r, by_km):
+                report[(r['prov'], 'ya está en la base: radar oficial a menos de 1 km, mismo sentido')] += 1
+                continue
             pts = routes.anchors.get(r['route'], [])
             q, how = routes.place(r['route'], r['km'], pts)
             if q is None:

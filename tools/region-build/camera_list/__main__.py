@@ -48,6 +48,8 @@ def main(argv=None):
     ap.add_argument('--out', help='CSV to write (and cameras.geojson in the work folder, for a look on a map)')
     ap.add_argument('--validate', action='store_true', help='print the accuracy of both methods instead')
     ap.add_argument('--refresh', action='store_true', help='download PBA, ANSV and CABA again')
+    ap.add_argument('--oldest', help='oldest verification expiry that counts, YYYY-MM-DD '
+                                     f'(default: {rows_mod.EXPIRED_YEARS} years before today)')
     a = ap.parse_args(argv)
     if not a.out and not a.validate:
         ap.error('--out or --validate')
@@ -60,8 +62,9 @@ def main(argv=None):
             ap.error(f'--pbf {p}: expected CODE=path, e.g. B=buenos_aires.osm.pbf')
         pbfs.append((code.upper(), path))
 
-    rows = rows_mod.load(a.list)
-    print(f'rows: {len(rows)}, kept {sum(not r["drop"] for r in rows)}')
+    oldest = a.oldest or rows_mod.cutoff()
+    rows = rows_mod.load(a.list, oldest)
+    print(f'rows: {len(rows)}, kept {sum(not r["drop"] for r in rows)} (verifications from {oldest} on)')
     src = os.path.join(work, 'src')
     sources.download(src, a.refresh)
 
@@ -97,7 +100,8 @@ def main(argv=None):
     print('reading OSM (streets around the addresses)…')
     ways = osm.streets(pbfs, [p for p, _ in street_pts.values()])
     known = build.Known(list(o['cams']) + sources.camera_points(src))
-    cams, report = build.place_all(rows, routes, street_pts, build.Streets(ways), known)
+    cams, report = build.place_all(rows, routes, street_pts, build.Streets(ways), known,
+                                   sources.speed_cameras_by_km(src))
     build.write(cams, a.out, os.path.join(work, 'cameras.geojson'))
     for k in sorted(report):
         print(k, report[k])

@@ -16,9 +16,12 @@ calcularon una sola vez con datos de **© OpenStreetMap contributors**: la altur
 o una interpolación entre alturas vecinas de la misma calle, y los mojones kilométricos de las rutas.
 Para controlar, también se usaron la API Georef de datos.gob.ar y los radares de la ANSV y del
 Ministerio de Transporte de la Provincia de Buenos Aires. Se incluyen los equipos con la
-verificación vigente y también los vencidos, que pueden seguir instalados; no los que la ANSV dio de
-baja, ni los móviles, portátiles o de tramo, ni los que ya estaban en esas fuentes. Cuando el mismo
-poste aparece con una verificación vieja y una nueva, queda un solo radar.
+verificación vigente y también los vencidos hace menos de 2 años al armar la lista, que pueden seguir
+instalados. No entran los que la ANSV dio de baja, ni los móviles, portátiles o de tramo, ni los que
+ya estaban en esas fuentes. Un radar de ruta cuenta como ya cargado si la Provincia o la ANSV tienen
+uno en la misma ruta, el mismo sentido y a menos de 1 km de diferencia de km: suelen ser el mismo
+equipo con el km anotado distinto. Cuando el mismo poste aparece con una verificación vieja y una
+nueva, queda un solo radar.
 
 | Columna | Contenido |
 |---|---|
@@ -52,6 +55,8 @@ python -m camera_list --work ~/camera-work \
   Georef. Una segunda corrida solo consulta lo nuevo; Nominatim va a una consulta por segundo.
 - Deja `cameras.geojson` en la carpeta de trabajo, para revisar los puntos en un mapa, e imprime
   cuántas filas entraron y por qué quedaron afuera las demás.
+- `--oldest AAAA-MM-DD` cambia la fecha de vencimiento más vieja que cuenta (por defecto, 2 años
+  antes del día en que se corre).
 - `--validate` no escribe nada: mide el error de los dos métodos sacando de a un punto conocido.
 
 ### Si usás estos datos, citá la fuente
