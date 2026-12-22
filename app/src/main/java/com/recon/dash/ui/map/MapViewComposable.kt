@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.ui.theme.color
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -75,6 +77,8 @@ private const val CAMERA_ICON = "traffic-camera"
 private const val STOP_SOURCE = "stop-source"
 private const val STOP_LAYER = "stop-layer"
 private const val STOP_ICON = "trip-stop"
+private const val WEATHER_SOURCE = "weather-source"
+private const val WEATHER_LAYER = "weather-layer"
 
 /**
  * MapLibre map wrapper. The MapView + style are created ONCE and reused; the
@@ -105,6 +109,8 @@ fun MapViewComposable(
     stops: List<com.recon.dash.trip.TripStop> = emptyList(),
     /** Red-light and speed cameras on the route. */
     cameras: List<com.recon.dash.camera.RoadCamera> = emptyList(),
+    /** Route preview: stretches coloured by the weather expected, drawn in list order. */
+    weatherStretches: List<com.recon.dash.weather.WeatherStretch> = emptyList(),
     riderLocation: GeoPoint? = null,
     riderBearing: Float = 0f,
     onMapReady: ((MapLibreMap) -> Unit)? = null,
@@ -135,6 +141,7 @@ fun MapViewComposable(
     val fuel = rememberUpdatedState(fuelStops)
     val tripStops = rememberUpdatedState(stops)
     val routeCameras = rememberUpdatedState(cameras)
+    val weather = rememberUpdatedState(weatherStretches)
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
     // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
     // map actually reaches under it (a caller that already pads for the status bar would get
@@ -192,6 +199,7 @@ fun MapViewComposable(
                 setFuelPins(context, style, fuel.value)
                 setStopPins(style, tripStops.value)
                 setCameraPins(style, routeCameras.value)
+                setWeatherLines(style, weather.value)
                 map.addOnMapLongClickListener { ll ->
                     val cb = longPress.value ?: return@addOnMapLongClickListener false
                     cb(GeoPoint(ll.latitude, ll.longitude)); true
@@ -247,6 +255,13 @@ fun MapViewComposable(
     LaunchedEffect(cameras) {
         val style = styleRef[0]
         if (style != null && style.isFullyLoaded) setCameraPins(style, cameras)
+    }
+
+    // Its own effect: keyed with the route, every new forecast would re-fit the camera over the
+    // rider's panning.
+    LaunchedEffect(weatherStretches) {
+        val style = styleRef[0]
+        if (style != null && style.isFullyLoaded) setWeatherLines(style, weatherStretches)
     }
 
     LaunchedEffect(pickedPoint) {
@@ -695,6 +710,34 @@ private fun setLine(
         )
         if (below != null && style.getLayer(below) != null) style.addLayerBelow(layer, below)
         else style.addLayer(layer)
+    }
+}
+
+/** The weather over the route line and under the pins: one source, the colour on each feature. */
+private fun setWeatherLines(style: Style, stretches: List<com.recon.dash.weather.WeatherStretch>) {
+    val geo = FeatureCollection.fromFeatures(
+        stretches.map { s ->
+            val line = LineString.fromLngLats(s.geometry.map { Point.fromLngLat(it.lng, it.lat) })
+            Feature.fromGeometry(line).also {
+                it.addStringProperty("color", "#%06X".format(s.hazard.color.toArgb() and 0xFFFFFF))
+            }
+        },
+    )
+    val existing = style.getSourceAs<GeoJsonSource>(WEATHER_SOURCE)
+    if (existing != null) { existing.setGeoJson(geo); return }
+    if (stretches.isEmpty()) return
+    style.addSource(GeoJsonSource(WEATHER_SOURCE, geo))
+    val layer = LineLayer(WEATHER_LAYER, WEATHER_SOURCE).withProperties(
+        PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
+        PropertyFactory.lineWidth(7.5f),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+    val pin = style.layers.map { it.id }.firstOrNull { it == DEST_LAYER || it == ORIGIN_LAYER || it == FUEL_LAYER || it == STOP_LAYER }
+    when {
+        style.getLayer(ROUTE_LAYER) != null -> style.addLayerAbove(layer, ROUTE_LAYER)
+        pin != null -> style.addLayerBelow(layer, pin)
+        else -> style.addLayer(layer)
     }
 }
 
