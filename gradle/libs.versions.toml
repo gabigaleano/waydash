@@ -16,6 +16,7 @@ junit = "4.13.2"
 hiltNavigationCompose = "1.2.0"
 valhallaMobile = "0.5.1"
 turbine = "1.1.0"
+robolectric = "4.16"
 commonsCompress = "1.26.2"
 
 [libraries]
@@ -43,6 +44,8 @@ androidx-security-crypto = { group = "androidx.security", name = "security-crypt
 valhalla-mobile = { group = "io.github.rallista", name = "valhalla-mobile", version.ref = "valhallaMobile" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 
 [plugins]

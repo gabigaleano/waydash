@@ -85,6 +85,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true // android.util.Log etc. return defaults in JVM tests
+        unitTests.isIncludeAndroidResources = true // screens drawn on the PC by Robolectric
     }
 }
 
@@ -119,6 +120,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
     testImplementation("org.json:json:20240303") // real org.json in JVM tests (Android stubs it)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
