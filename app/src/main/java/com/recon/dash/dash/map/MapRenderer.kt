@@ -9,11 +9,14 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import androidx.compose.ui.graphics.toArgb
 import com.recon.dash.R
 import com.recon.dash.camera.RoadCamera
 import com.recon.dash.camera.cameraIcon
 import com.recon.dash.dash.NavSessionManager
 import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.ui.theme.color
+import com.recon.dash.weather.Hazard
 
 /**
  * Draws the navigation frame for the Tripper Dash (526 × 300).
@@ -52,6 +55,7 @@ class MapRenderer(private val tiles: TileProvider) {
         val speedSign: NavSessionManager.SpeedSign? = null, // round limit sign, right edge
         val cameras: List<RoadCamera> = emptyList(),        // red-light and speed cameras on the route
         val cameraAlert: NavSessionManager.CameraAlert? = null, // camera close ahead: amber pill on top
+        val weather: NavSessionManager.WeatherBadge? = null, // rain and the like ahead, under the limit sign
     )
 
     private val bgColor   = Color.rgb(229, 227, 223) // Google Maps land colour, behind missing tiles
@@ -88,7 +92,7 @@ class MapRenderer(private val tiles: TileProvider) {
     private val etaBgPaint     = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(232, 20, 22, 26) }
     private val etaBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 255, 255, 255); style = Paint.Style.STROKE; strokeWidth = 1.5f }
     private val etaBigPaint    = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(126, 217, 87); textSize = 20f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }   // Google-nav green
-    private val etaSmallPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(196, 201, 208); textSize = 12f; textAlign = Paint.Align.CENTER }
+    private val etaSmallPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(196, 201, 208); textSize = 15f; textAlign = Paint.Align.CENTER }
     private val gpsPillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 13f
         isFakeBoldText = true
@@ -112,6 +116,12 @@ class MapRenderer(private val tiles: TileProvider) {
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val lightIcon by lazy { cameraIcon(light = true) }
     private val lensIcon by lazy { cameraIcon(light = false) }
+
+    private val weatherPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val weatherText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textSize = 15f; isFakeBoldText = true; textAlign = Paint.Align.CENTER
+    }
+    private val weatherPath = Path()
 
     // Street names: dark grey with a white halo so they read on any part of the map.
     private val nameText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -321,6 +331,7 @@ class MapRenderer(private val tiles: TileProvider) {
         }
 
         f.speedSign?.let { drawSpeedSign(canvas, it, w, h) }
+        f.weather?.let { drawWeather(canvas, it, w) }
 
         // No other on-map text overlays — the dash's own widgets show name/turn, and the
         // round bezel clips anything near the top edge.
@@ -374,6 +385,61 @@ class MapRenderer(private val tiles: TileProvider) {
         canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, signTextPaint)
     }
 
+    private fun weatherBox(badge: NavSessionManager.WeatherBadge, w: Int): RectF {
+        val width = maxOf(56f, weatherText.measureText(badge.text) + 16f)
+        // Centred under the speed sign, but no further right than it.
+        val right = minOf(w - SIGN_EDGE - 30f + width / 2f, w - SIGN_EDGE + 2f)
+        return RectF(right - width, WEATHER_TOP, right, WEATHER_TOP + 50f)
+    }
+
+    private fun drawWeather(canvas: Canvas, badge: NavSessionManager.WeatherBadge, w: Int) {
+        val box = weatherBox(badge, w)
+        canvas.drawRoundRect(box, 14f, 14f, etaBgPaint)
+        canvas.drawRoundRect(box, 14f, 14f, etaBorderPaint)
+        drawHazard(canvas, badge.hazard, box.centerX(), box.top + 17f)
+        canvas.drawText(badge.text, box.centerX(), box.bottom - 8f, weatherText)
+    }
+
+    /** About 24 px wide, in the colour the phone gives the same hazard. */
+    private fun drawHazard(canvas: Canvas, hazard: Hazard, x: Float, y: Float) {
+        val p = weatherPaint
+        p.color = hazard.color.toArgb()
+        p.strokeWidth = 2.5f
+        fun line(x0: Float, y0: Float, x1: Float, y1: Float) = canvas.drawLine(x + x0, y + y0, x + x1, y + y1, p)
+        fun shape(style: Paint.Style, build: Path.() -> Unit) {
+            weatherPath.rewind()
+            weatherPath.build()
+            weatherPath.offset(x, y)
+            p.style = style
+            canvas.drawPath(weatherPath, p)
+        }
+        when (hazard) {
+            Hazard.RAIN -> shape(Paint.Style.FILL) {
+                moveTo(0f, -12f); cubicTo(4f, -6f, 8f, -2f, 8f, 3f)
+                cubicTo(8f, 13f, -8f, 13f, -8f, 3f); cubicTo(-8f, -2f, -4f, -6f, 0f, -12f); close()
+            }
+            Hazard.STORM -> shape(Paint.Style.FILL) {
+                moveTo(3f, -12f); lineTo(-8f, 2f); lineTo(-1f, 2f); lineTo(-3f, 12f); lineTo(8f, -3f); lineTo(1f, -3f); close()
+            }
+            Hazard.SNOW, Hazard.FREEZING_RAIN -> for (i in 0 until 3) {
+                canvas.save()
+                canvas.rotate(60f * i, x, y)
+                line(0f, -11f, 0f, 11f)
+                line(0f, -7f, -3.5f, -10.5f); line(0f, -7f, 3.5f, -10.5f)
+                line(0f, 7f, -3.5f, 10.5f); line(0f, 7f, 3.5f, 10.5f)
+                canvas.restore()
+            }
+            Hazard.WIND -> shape(Paint.Style.STROKE) {
+                moveTo(-12f, -3f); lineTo(3f, -3f); cubicTo(10f, -3f, 9f, -12f, 2f, -10f)
+                moveTo(-9f, 2f); lineTo(8f, 2f); cubicTo(14f, 2f, 13f, 11f, 6f, 9f)
+                moveTo(-12f, 7f); lineTo(-1f, 7f)
+            }
+            Hazard.FOG -> {
+                line(-8f, -8f, 8f, -8f); line(-12f, -2.5f, 6f, -2.5f); line(-6f, 3f, 12f, 3f); line(-9f, 8.5f, 7f, 8.5f)
+            }
+        }
+    }
+
     /** A straight on-screen stretch of a named street, from (x0, y0) to (x1, y1). */
     private class NameSpot(val text: String, val rank: Int, val len: Float,
                            val x0: Float, val y0: Float, val x1: Float, val y1: Float, val angle: Float)
@@ -382,7 +448,7 @@ class MapRenderer(private val tiles: TileProvider) {
      * Labels the streets around the rider, placed along the longest straight stretch of each
      * street that is on screen, turned to follow it but never upside down. Bigger roads first;
      * a name is skipped when it doesn't fit its stretch or would cover the route, the rider,
-     * the speed sign, a camera, the top pill or another name. The edges are kept clear for the bezel.
+     * the speed sign, the weather badge, a camera, the top pill or another name. The edges are kept clear for the bezel.
      */
     private fun drawStreetNames(canvas: Canvas, f: Frame, w: Int, h: Int, left: Double, top: Double, pivotY: Float) {
         val roads = tiles.roadNames(f.riderLat ?: return, f.riderLng ?: return)
@@ -441,12 +507,14 @@ class MapRenderer(private val tiles: TileProvider) {
         }
         if (best.isEmpty()) return
 
-        // Things a name must not cover: the rider, the route ahead, the sign, the top pill.
+        // Things a name must not cover: the rider, the route ahead, the sign, the top and bottom pills.
         placedBoxes.clear()
         val obstacles = ArrayList<RectF>()
         obstacles.add(RectF(cxs - 22f, pivotY - 22f, cxs + 22f, pivotY + 22f))
         obstacles.add(RectF(w - SIGN_EDGE - 68f, h * 0.42f - 38f, w - SIGN_EDGE + 8f, h * 0.42f + 38f))
         obstacles.add(RectF(w * 0.25f, 0f, w * 0.75f, 52f))
+        if (f.etaPrimary != null) obstacles.add(RectF(cxs - 70f, h - 90f, cxs + 70f, h - 24f))
+        f.weather?.let { obstacles.add(weatherBox(it, w)) }
         for (cam in f.cameras) {
             val x = scrX(lngToFrac(cam.location.lng), latToFrac(cam.location.lat))
             val y = scrY(lngToFrac(cam.location.lng), latToFrac(cam.location.lat))
@@ -537,6 +605,9 @@ class MapRenderer(private val tiles: TileProvider) {
 
 /** Gap (px) between the speed sign and the right edge, clear of the round bezel. */
 private const val SIGN_EDGE = 58f
+
+/** Top (px) of the weather badge, just below the speed sign and its halo. */
+private const val WEATHER_TOP = 170f
 
 /** Radius (px) of the camera icons on the map. */
 private const val CAMERA_PIN_R = 15f

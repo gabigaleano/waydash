@@ -51,4 +51,8 @@
     <string name="nav_camera_both">Red-light and speed camera in %1$s</string>
     <string name="nav_camera_max">, max. %1$d</string>
     <string name="nav_say_camera_max">. Limit %1$d</string>
+    <string name="nav_weather_ahead">%1$d km</string>
+    <string name="nav_weather_left">%1$d km left</string>
+    <string name="nav_say_weather_ahead">%1$s in %2$s</string>
+    <string name="nav_say_weather_inside">%1$s for the next %2$s</string>
 </resources>

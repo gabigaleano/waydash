@@ -313,7 +313,7 @@ private fun details(segment: WeatherSegment): String {
     return parts.joinToString(", ")
 }
 
-private val Hazard.label: Int
+internal val Hazard.label: Int
     get() = when (this) {
         Hazard.STORM -> R.string.weather_storm
         Hazard.FREEZING_RAIN -> R.string.weather_freezing_rain

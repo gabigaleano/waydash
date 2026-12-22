@@ -51,4 +51,8 @@
     <string name="nav_camera_both">Cámara de semáforo y radar a %1$s</string>
     <string name="nav_camera_max">, máx. %1$d</string>
     <string name="nav_say_camera_max">. Máxima %1$d</string>
+    <string name="nav_weather_ahead">%1$d km</string>
+    <string name="nav_weather_left">%1$d km más</string>
+    <string name="nav_say_weather_ahead">%1$s en %2$s</string>
+    <string name="nav_say_weather_inside">%1$s durante %2$s</string>
 </resources>

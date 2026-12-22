@@ -32,6 +32,9 @@
     <string name="settings_voice_silent">Silent</string>
     <string name="settings_voice_chime">Beep before turns</string>
     <string name="settings_voice_full">Spoken directions</string>
+    <string name="settings_section_trip">Before leaving</string>
+    <string name="settings_trip_weather_subtitle">In the preview and as dash warnings, needs internet</string>
+    <string name="settings_trip_fuel_subtitle">Stops suggested from the range left</string>
     <string name="settings_section_riding">Riding</string>
     <string name="settings_speed_alert">Speed alert</string>
     <string name="settings_off">Off</string>

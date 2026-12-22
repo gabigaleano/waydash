@@ -127,15 +127,19 @@ fun RoutePreviewScreen(
                 onRetryFuel = { viewModel.retryFuel() },
                 onChooseBike = onChooseBike,
                 departure = departure,
-            ) {
-                TripWeather(
-                    weather = weather,
-                    totalMeters = s.totalMeters,
-                    departure = departure,
-                    onDeparture = { viewModel.setDeparture(it) },
-                    onRetry = { viewModel.retryWeather() },
-                )
-            }
+                showFuel = viewModel.showFuel,
+                weather = if (!viewModel.showWeather) null else {
+                    {
+                        TripWeather(
+                            weather = weather,
+                            totalMeters = s.totalMeters,
+                            departure = departure,
+                            onDeparture = { viewModel.setDeparture(it) },
+                            onRetry = { viewModel.retryWeather() },
+                        )
+                    }
+                },
+            )
             is RoutePreviewState.Error -> ErrorCard(s.message, onRetry = { viewModel.retry() })
             is RoutePreviewState.NoGraph -> NoGraphCard(onDownload = onDownloadRegion)
             is RoutePreviewState.RegionMissing -> RegionMissingCard(
@@ -341,7 +345,9 @@ internal fun ReadyContent(
     onChooseBike: () -> Unit = {},
     /** Epoch ms; null, or a time already past, is now. */
     departure: Long? = null,
-    weather: @Composable () -> Unit,
+    showFuel: Boolean = true,
+    /** Null when turned off in the settings. */
+    weather: (@Composable () -> Unit)?,
 ) = ProvideTextStyle(PreviewText) {
     Column {
         // Where to and how long; the weather and the fuel fold out below.
@@ -389,10 +395,14 @@ internal fun ReadyContent(
             }
         }
 
-        Spacer(Modifier.height(Space.s))
-        weather()
-        Spacer(Modifier.height(Space.s))
-        FuelFoldout(state, onToggleFuelStop, onRetryFuel, onChooseBike)
+        if (weather != null) {
+            Spacer(Modifier.height(Space.s))
+            weather()
+        }
+        if (showFuel) {
+            Spacer(Modifier.height(Space.s))
+            FuelFoldout(state, onToggleFuelStop, onRetryFuel, onChooseBike)
+        }
         // Whenever this origin's region isn't installed, whether the route came from the online
         // fallback or a neighbouring region.
         if (state.downloadableRegionName != null) {

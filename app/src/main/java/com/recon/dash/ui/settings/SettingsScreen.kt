@@ -58,6 +58,8 @@ fun SettingsScreen(
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
     val redCameraAlerts by viewModel.redCameraAlerts.collectAsStateWithLifecycle()
     val speedCameraAlerts by viewModel.speedCameraAlerts.collectAsStateWithLifecycle()
+    val tripWeather by viewModel.tripWeather.collectAsStateWithLifecycle()
+    val tripFuel by viewModel.tripFuel.collectAsStateWithLifecycle()
     val bike by viewModel.bike.collectAsStateWithLifecycle()
     val bikeChosen by viewModel.bikeChosen.collectAsStateWithLifecycle()
 
@@ -230,6 +232,26 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(Space.xl))
 
+        // -- Route preview --
+        SectionHeader(stringResource(R.string.settings_section_trip))
+        Spacer(Modifier.height(Space.s))
+        SettingsCard {
+            SettingsToggleRow(
+                title = stringResource(R.string.weather_title),
+                subtitle = stringResource(R.string.settings_trip_weather_subtitle),
+                checked = tripWeather,
+                onToggle = { viewModel.toggleTripWeather() },
+            )
+            SettingsToggleRow(
+                title = stringResource(R.string.route_fuel_title),
+                subtitle = stringResource(R.string.settings_trip_fuel_subtitle),
+                checked = tripFuel,
+                onToggle = { viewModel.toggleTripFuel() },
+            )
+        }
+
+        Spacer(Modifier.height(Space.xl))
+
         // -- Riding --
         SectionHeader(stringResource(R.string.settings_section_riding))
         Spacer(Modifier.height(Space.s))
@@ -285,6 +307,7 @@ fun SettingsScreen(
             SettingsRow(
                 title = stringResource(R.string.settings_about_version, stringResource(R.string.app_name), com.recon.dash.BuildConfig.VERSION_NAME),
                 subtitle = stringResource(R.string.settings_about_independent),
+                onClick = { runCatching { aboutLinks.openUri("https://github.com/gabigaleano/rutalink") } },
             )
             SettingsRow(
                 title = stringResource(R.string.settings_about_based_on),

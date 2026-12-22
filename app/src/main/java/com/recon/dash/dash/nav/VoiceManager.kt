@@ -146,6 +146,11 @@ class VoiceManager private constructor(context: Context) {
     fun announceCamera(meters: Int, phrase: (String) -> String) =
         announceQueued(phrase(str(R.string.voice_m, meters)), ToneGenerator.TONE_PROP_PROMPT)
 
+    /** Weather ahead: spoken, never a beep, which on its own would say nothing. */
+    fun announceWeather(text: String) {
+        if (_mode.value == VoiceMode.FULL) announceQueued(text, ToneGenerator.TONE_PROP_BEEP2)
+    }
+
     private fun announceQueued(text: String, beep: Int) {
         when (_mode.value) {
             VoiceMode.OFF -> Unit

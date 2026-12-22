@@ -254,6 +254,15 @@ class RoutePreviewScreenTest {
         save("13-sin-respuesta")
     }
 
+    @Test fun `weather and fuel turned off leave no line`() {
+        compose.setContent {
+            ReconDashTheme { ReadyContent(trip, {}, {}, {}, {}, showFuel = false, weather = null) }
+        }
+        compose.onNodeWithText("Clima en ruta").assertDoesNotExist()
+        compose.onNodeWithText("Nafta en ruta").assertDoesNotExist()
+        compose.onNodeWithText("Indicaciones").assertExists()
+    }
+
     @Test fun `a region not downloaded is one more line`() {
         show(ready(emptyList(), clear = true), trip.copy(downloadableRegionName = "Argentina"), unfold = null)
         compose.onNodeWithText("Mapa sin conexión").performScrollTo().performClick()

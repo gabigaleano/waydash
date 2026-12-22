@@ -28,7 +28,14 @@ class SettingsViewModel @Inject constructor(
     private val favoriteRepo: FavoriteRepository,
     private val router: Router,
     bikeArt: com.recon.dash.data.BikeArtStore,
+    private val plan: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
+
+    val tripWeather = plan.weather
+    val tripFuel = plan.fuelStops
+
+    fun toggleTripWeather() = plan.setWeather(!plan.weather.value)
+    fun toggleTripFuel() = plan.setFuelStops(!plan.fuelStops.value)
 
     val bike = bikeArt.look
     val bikeChosen = bikeArt.chosen
