@@ -43,7 +43,7 @@ object OsrmClient {
         }
     }
 
-    private fun parse(json: String): RouterResult {
+    internal fun parse(json: String): RouterResult {
         val root = JSONObject(json)
         if (root.optString("code") != "Ok") {
             return RouterResult.Failure(
@@ -70,17 +70,23 @@ object OsrmClient {
             }
 
             val maneuvers = ArrayList<Maneuver>()
+            // OSRM's times are free-flow, like Valhalla's: 0.64 of Google's in the city, 1.06 corrected.
+            var seconds = 0.0
+            val startSeconds = ArrayList<Double>()
             val legs = r.optJSONArray("legs")
             if (legs != null) {
                 for (li in 0 until legs.length()) {
                     val steps = legs.getJSONObject(li).optJSONArray("steps") ?: continue
                     for (si in 0 until steps.length()) {
                         val step = steps.getJSONObject(si)
+                        val start = seconds
+                        seconds += EtaModel.segmentSeconds(step.optDouble("distance", 0.0), step.optDouble("duration", 0.0))
                         val man = step.optJSONObject("maneuver") ?: continue
                         val loc = man.optJSONArray("location") ?: continue
                         val p = GeoPoint(loc.getDouble(1), loc.getDouble(0))
                         val type = ManeuverType.fromOsrm(man.optString("type"), man.optString("modifier"))
                         val name = step.optString("name").ifBlank { "road" }
+                        startSeconds.add(start)
                         maneuvers.add(
                             Maneuver(
                                 type = type,
@@ -97,8 +103,9 @@ object OsrmClient {
                 geometry = geometry,
                 maneuvers = maneuvers,
                 totalMeters = r.optDouble("distance", cum.last()),
-                totalSeconds = r.optDouble("duration", 0.0),
+                totalSeconds = if (seconds > 0) seconds else r.optDouble("duration", 0.0),
                 cumulative = cum,
+                maneuverStartSeconds = if (seconds > 0) startSeconds.toDoubleArray() else DoubleArray(0),
             ))
         }
 
