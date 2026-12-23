@@ -16,7 +16,7 @@ class RideForecastTest {
     private val allDay = (14..22).toSet()
 
     /** Hourly values from 14:00 to 22:00, clear except for the hours in [wet], which show [code]. */
-    private fun forecast(wet: Set<Int> = emptySet(), code: Int = 61): HourlyForecast {
+    private fun forecast(wet: Set<Int> = emptySet(), code: Int = 61, models: Double = 5.0): HourlyForecast {
         val hours = (14..22).toList()
         return HourlyForecast(
             times = hours.map { hour(it) },
@@ -27,6 +27,7 @@ class RideForecastTest {
             code = hours.map { if (it in wet) code else 0 },
             gusts = hours.map { 10.0 },
             visibility = hours.map { 20_000.0 },
+            agreement = hours.map { if (it in wet) Agreement(rain = models, storm = if (code == 95) 3 else 0) else Agreement(0.0, 0) },
         )
     }
 
@@ -77,6 +78,13 @@ class RideForecastTest {
 
     @Test fun `a storm within reach beats nearer rain`() {
         assertAhead(Hazard.STORM, false, 27_500.0, store(1 to rain, 2 to storm).warning(10_000.0))
+    }
+
+    @Test fun `what may well not happen is no warning`() {
+        assertNull(store(1 to forecast(allDay, models = 1.0)).warning(0.0))
+        // The storm of a single model neither, but the likely rain beside it is.
+        val unsure = rain.copy(code = rain.code.map { 95 })
+        assertAhead(Hazard.RAIN, false, 12_500.0, store(1 to unsure).warning(0.0))
     }
 
     @Test fun `too far ahead`() {

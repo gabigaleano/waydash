@@ -153,6 +153,22 @@ class RoutePreviewScreenTest {
     private fun ready(segments: List<WeatherSegment>, missing: List<Stretch> = emptyList(), clear: Boolean = false) =
         WeatherState.Ready(WeatherReport(segments, 8.6, 31.2, missing, clear), emptyList())
 
+    @Test fun `what may well not happen is told as possible`() {
+        show(ready(listOf(
+            segment(Hazard.STORM, 0, 15, at(0, 15), at(0, 15, 15)).copy(likely = false, maxProbability = 68),
+            segment(Hazard.RAIN, 15, 29, at(0, 15, 15), at(0, 15, 30)).copy(maxProbability = 68),
+        )))
+        compose.onNodeWithText("Lluvia y posible tormenta").assertExists()
+        compose.onNodeWithText("Posible tormenta").assertExists()
+        save("5-posible")
+    }
+
+    @Test fun `unsure rain is told as possible, with how much`() {
+        show(ready(listOf(segment(Hazard.RAIN, 15, 29, at(0, 15, 15), at(0, 15, 30)).copy(likely = false, maxProbability = 51, maxPrecipitation = 0.6))))
+        compose.onAllNodesWithText("Posible lluvia").assertCountEquals(2)
+        save("6-posible-lluvia")
+    }
+
     @Test fun `every hazard and a stretch without forecast`() {
         val d = at(1, 6)
         departure = d

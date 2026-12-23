@@ -23,7 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.recon.dash.dash.nav.GeoPoint
-import com.recon.dash.ui.theme.color
+import com.recon.dash.ui.theme.shade
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -719,7 +719,7 @@ private fun setWeatherLines(style: Style, stretches: List<com.recon.dash.weather
         stretches.map { s ->
             val line = LineString.fromLngLats(s.geometry.map { Point.fromLngLat(it.lng, it.lat) })
             Feature.fromGeometry(line).also {
-                it.addStringProperty("color", "#%06X".format(s.hazard.color.toArgb() and 0xFFFFFF))
+                it.addStringProperty("color", "#%06X".format(s.hazard.shade(s.likely).toArgb() and 0xFFFFFF))
             }
         },
     )

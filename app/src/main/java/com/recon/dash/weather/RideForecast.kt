@@ -47,7 +47,7 @@ class RideForecast {
         val departureMs = nowMs - (RouteWeather.secondsAt(route, traveledMeters, length) * 1000).toLong()
 
         val segment = RouteWeather.evaluate(remaining, forecasts, departureMs).segments
-            .filter { it.toMeters > traveledMeters && it.fromMeters <= traveledMeters + WITHIN_METERS }
+            .filter { it.likely && it.toMeters > traveledMeters && it.fromMeters <= traveledMeters + WITHIN_METERS }
             .minWithOrNull(compareBy<WeatherSegment>({ it.hazard.ordinal }, { it.fromMeters }))
             ?: return null
         val inside = segment.fromMeters <= traveledMeters

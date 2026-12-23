@@ -28,11 +28,13 @@ data class HourlyForecast(
     val code: List<Int?>,
     val gusts: List<Double?>,
     val visibility: List<Double?>,
+    /** Empty when the other models could not be asked. */
+    val agreement: List<Agreement?> = emptyList(),
 )
 
 enum class Hazard { STORM, FREEZING_RAIN, SNOW, RAIN, WIND, FOG }
 
-/** Consecutive points that expect the same [hazard]. */
+/** Consecutive points that expect the same [hazard], and are as sure of it. */
 data class WeatherSegment(
     val hazard: Hazard,
     val fromMeters: Double,
@@ -40,17 +42,20 @@ data class WeatherSegment(
     /** When the rider gets to each end, epoch ms. */
     val fromTime: Long,
     val toTime: Long,
+    /** Chance of rain, corrected: see [RainChance]. */
     val maxProbability: Int?,
     /** Millimetres in one hour, so mm/h. */
     val maxPrecipitation: Double?,
     val maxGust: Double?,
     val possibleHail: Boolean,
+    /** False when it may well not happen: worth a mention before leaving, not a warning while riding. */
+    val likely: Boolean = true,
 )
 
 data class Stretch(val fromMeters: Double, val toMeters: Double)
 
 /** A piece of the route to colour on the map; a null [hazard] is a stretch without forecast. */
-data class WeatherStretch(val geometry: List<GeoPoint>, val hazard: Hazard?)
+data class WeatherStretch(val geometry: List<GeoPoint>, val hazard: Hazard?, val likely: Boolean = true)
 
 data class WeatherReport(
     val segments: List<WeatherSegment>,
@@ -65,27 +70,42 @@ data class WeatherReport(
 object RouteWeather {
     private const val SPACING_METERS = 25_000.0
     private const val MAX_POINTS = 40
+    /** A short trip gets up to this many stretches, this far apart. */
+    private const val SHORT_INTERVALS = 4
+    private const val SHORT_SPACING_METERS = 10_000.0
 
     // What counts as a hazard.
     private const val SNOW_CM = 0.1
-    private const val RAIN_MM = 0.2
-    /** With [RAIN_MM] forecast, the probability needed to mention it. */
-    private const val RAIN_PROBABILITY_WITH_MM = 30
-    /** A probability worth mentioning whatever the amount. */
-    private const val RAIN_PROBABILITY_ALONE = 50
+    internal const val RAIN_MM = 0.2
+    /** Chance of rain worth a warning (right 72 % of the time). */
+    private const val LIKELY_CHANCE = 60
+    /**
+     * From here to that, rain is worth a mention only with this much of it, in mm/h. Below, never: with
+     * 30 to 45 % it stayed dry 63 % of the time, and more often still when 2 mm/h or more were expected.
+     */
+    private const val POSSIBLE_CHANCE = 45
+    private const val POSSIBLE_MM = 0.3
+    /**
+     * Models that must expect a storm to call it one. A single model is worth a mention only where
+     * rain is likely: there a storm came 41 % of the time, and 11 % elsewhere.
+     */
+    private const val STORM_MODELS = 2
     private const val WIND_GUST_KMH = 60.0
     private const val FOG_VISIBILITY_METERS = 1_000.0
-    private val STORM_CODES = setOf(95, 96, 99)
+    internal val STORM_CODES = setOf(95, 96, 99)
     private val HAIL_CODES = setOf(96, 99)
     private val FREEZING_CODES = setOf(56, 57, 66, 67)
     private val SNOW_CODES = (71..77).toSet() + 85 + 86
-    private val RAIN_CODES = (51..65).toSet() + (80..82).toSet()
     private val FOG_CODES = setOf(45, 48)
 
     private const val HOUR = 3_600L
 
+    /** Likely before possible, then by severity: [Hazard] is declared from most to least severe. */
+    val WORST_FIRST: Comparator<WeatherSegment> = compareBy({ !it.likely }, { it.hazard.ordinal })
+
     /**
-     * About one point every 25 km, both ends included, wider apart on long routes. Positions are
+     * About one point every 25 km, both ends included, closer on short routes and wider apart on
+     * long ones. Positions are
      * interpolated between vertices: on a straight road these can be many kilometres apart.
      */
     fun sample(route: Route): List<WeatherPoint> {
@@ -95,7 +115,8 @@ object RouteWeather {
         if (geometry.size < 2 || length <= 0.0) {
             return listOf(WeatherPoint(geometry.first(), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
         }
-        val intervals = ceil(length / SPACING_METERS).toInt().coerceIn(1, MAX_POINTS - 1)
+        val close = ceil(length / SHORT_SPACING_METERS).toInt().coerceAtMost(SHORT_INTERVALS)
+        val intervals = ceil(length / SPACING_METERS).toInt().coerceIn(close.coerceAtLeast(1), MAX_POINTS - 1)
         val step = length / intervals
         var vertex = 0 // the last vertex at or before the point; only moves forward
         return (0..intervals).map { i ->
@@ -151,12 +172,11 @@ object RouteWeather {
 
     /** The report's stretches as lines, least severe first so the worst is drawn on top. */
     fun stretches(route: Route, report: WeatherReport): List<WeatherStretch> {
-        fun line(from: Double, to: Double, hazard: Hazard?) =
-            cut(route, from, to).takeIf { it.isNotEmpty() }?.let { WeatherStretch(it, hazard) }
+        fun line(from: Double, to: Double, hazard: Hazard?, likely: Boolean = true) =
+            cut(route, from, to).takeIf { it.isNotEmpty() }?.let { WeatherStretch(it, hazard, likely) }
         val missing = report.noForecast.mapNotNull { line(it.fromMeters, it.toMeters, null) }
-        // [Hazard] is declared from most to least severe.
-        return missing + report.segments.sortedByDescending { it.hazard.ordinal }
-            .mapNotNull { line(it.fromMeters, it.toMeters, it.hazard) }
+        return missing + report.segments.sortedWith(WORST_FIRST.reversed())
+            .mapNotNull { line(it.fromMeters, it.toMeters, it.hazard, it.likely) }
     }
 
     /** Riding seconds from departure to [meters] along the geometry, [length] long. */
@@ -169,7 +189,8 @@ object RouteWeather {
 
     private class Sample(
         val point: WeatherPoint,
-        val hazards: Set<Hazard>,
+        /** Each hazard expected, and whether it is likely. */
+        val hazards: Map<Hazard, Boolean>,
         val complete: Boolean,
         val temperature: Double?,
         val probability: Int?,
@@ -187,7 +208,7 @@ object RouteWeather {
         fun time(seconds: Double) = departureMs + (seconds * 1000).toLong()
 
         val segments = Hazard.entries.flatMap { hazard ->
-            runs(samples) { hazard in it.hazards }.map { run ->
+            listOf(true, false).flatMap { likely -> runs(samples) { it.hazards[hazard] == likely }.map { likely to it } }.map { (likely, run) ->
                 WeatherSegment(
                     hazard = hazard,
                     fromMeters = run.first().point.fromMeters,
@@ -198,6 +219,7 @@ object RouteWeather {
                     maxPrecipitation = run.mapNotNull { it.precipitation }.maxOrNull(),
                     maxGust = run.mapNotNull { it.gust }.maxOrNull(),
                     possibleHail = hazard == Hazard.STORM && run.any { it.hail },
+                    likely = likely,
                 )
             }
         }.sortedBy { it.fromMeters }
@@ -243,32 +265,38 @@ object RouteWeather {
         val code = forecast?.code?.getOrNull(c)
         val instantCode = forecast?.code?.getOrNull(n)
         val precipitation = forecast?.precipitation?.getOrNull(c)
-        val probability = forecast?.probability?.getOrNull(c)
+        val agreement = forecast?.agreement?.getOrNull(c)
+        val chance = RainChance.percent(forecast?.probability?.getOrNull(c), agreement)
         val snowfall = forecast?.snowfall?.getOrNull(c)
         val gust = forecast?.gusts?.getOrNull(c)
         val visibility = forecast?.visibility?.getOrNull(n)
 
-        val wet = precipitation != null && precipitation >= RAIN_MM
-        val falling = when {
-            code in STORM_CODES -> Hazard.STORM
-            code in FREEZING_CODES -> Hazard.FREEZING_RAIN
-            code in SNOW_CODES || (snowfall != null && snowfall >= SNOW_CM) -> Hazard.SNOW
-            wet && (probability == null || probability >= RAIN_PROBABILITY_WITH_MM) -> Hazard.RAIN
-            probability != null && probability >= RAIN_PROBABILITY_ALONE -> Hazard.RAIN
-            wet && code in RAIN_CODES -> Hazard.RAIN
-            else -> null
-        }
-        val hazards = buildSet {
-            falling?.let { add(it) }
-            if (gust != null && gust >= WIND_GUST_KMH) add(Hazard.WIND)
-            if (instantCode in FOG_CODES || (visibility != null && visibility < FOG_VISIBILITY_METERS)) add(Hazard.FOG)
+        // The main forecast is one of the models, so it adds no agreement of its own.
+        val stormModels = maxOf(agreement?.storm ?: 0, if (code in STORM_CODES) 1 else 0)
+        val likelyRain = chance != null && chance >= LIKELY_CHANCE
+        val amount = precipitation ?: 0.0
+        val possibleRain = if (chance == null) amount >= RAIN_MM else chance >= POSSIBLE_CHANCE && amount >= POSSIBLE_MM
+        val storm = stormModels >= STORM_MODELS
+        val possibleStorm = !storm && stormModels > 0 && (chance == null || likelyRain)
+        val hazards = buildMap {
+            if (storm || possibleStorm) put(Hazard.STORM, storm)
+            when {
+                storm -> Unit
+                code in FREEZING_CODES -> put(Hazard.FREEZING_RAIN, true)
+                code in SNOW_CODES || (snowfall != null && snowfall >= SNOW_CM) -> put(Hazard.SNOW, true)
+                // Beside a storm that may not come, only rain that will.
+                likelyRain -> put(Hazard.RAIN, true)
+                possibleRain && !possibleStorm -> put(Hazard.RAIN, false)
+            }
+            if (gust != null && gust >= WIND_GUST_KMH) put(Hazard.WIND, true)
+            if (instantCode in FOG_CODES || (visibility != null && visibility < FOG_VISIBILITY_METERS)) put(Hazard.FOG, true)
         }
         return Sample(
             point = point,
             hazards = hazards,
             complete = code != null && instantCode != null && precipitation != null && gust != null,
             temperature = forecast?.temperature?.getOrNull(n),
-            probability = probability,
+            probability = chance,
             precipitation = precipitation,
             gust = gust,
             hail = code in HAIL_CODES,

@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,7 +54,9 @@ import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Success
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.color
+import com.recon.dash.ui.theme.shade
 import com.recon.dash.weather.Hazard
+import com.recon.dash.weather.RouteWeather
 import com.recon.dash.weather.WeatherReport
 import com.recon.dash.weather.WeatherSegment
 import java.text.NumberFormat
@@ -65,9 +68,11 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 private const val SEGMENTS_SHOWN = 4
+private const val CLOCK_TICK_MS = 15_000L
 /** Days ahead the departure can be: the forecast reaches seven, and the ride takes its own. */
 private const val DEPARTURE_DAYS_AHEAD = 5
 private const val OPEN_METEO_URL = "https://open-meteo.com/"
@@ -85,12 +90,12 @@ internal fun TripWeather(
     onRetry: () -> Unit,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    val now = System.currentTimeMillis()
+    val now = currentTime()
     val planned = departure?.takeIf { it > now }
     val report = (weather as? WeatherState.Ready)?.report
 
     // Worst first, as the names in the summary.
-    val hazards = report?.segments.orEmpty().map { it.hazard }.distinct().sortedBy { it.ordinal }
+    val hazards = report?.segments.orEmpty().sortedWith(RouteWeather.WORST_FIRST).distinctBy { it.hazard }
     Foldout(
         title = stringResource(R.string.weather_title),
         summary = when {
@@ -108,7 +113,7 @@ internal fun TripWeather(
                 weather is WeatherState.Failed -> Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = OnSurfaceDim, modifier = it)
                 report?.allClear == true -> Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Success, modifier = it)
                 hazards.isEmpty() -> Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, tint = null.color, modifier = it)
-                else -> Icon(hazards[0].icon, contentDescription = null, tint = hazards[0].color, modifier = it)
+                else -> Icon(hazards[0].hazard.icon, contentDescription = null, tint = hazards[0].hazard.shade(hazards[0].likely), modifier = it)
             }
         },
     ) {
@@ -150,10 +155,22 @@ internal fun TripWeather(
     }
 }
 
+/** The time of day, kept up while on screen: the preview may stay open long before leaving. */
+@Composable
+private fun currentTime(): Long {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(CLOCK_TICK_MS)
+            value = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
 /** When the trip ends, and when it starts if that is not now. */
 @Composable
 internal fun Arrival(totalSeconds: Double, departure: Long?) {
-    val now = System.currentTimeMillis()
+    val now = currentTime()
     val planned = departure?.takeIf { it > now }
     val at = (planned ?: now) + (totalSeconds * 1000).toLong()
     val arrival = dayAndTime(at, withDay = dateOf(at) != LocalDate.now())
@@ -194,7 +211,7 @@ private fun RouteRibbon(report: WeatherReport?, totalMeters: Double) {
         }
         report.noForecast.forEach { paint(it.fromMeters, it.toMeters, null.color) }
         // Worst last, on top, as on the map.
-        report.segments.sortedByDescending { it.hazard.ordinal }.forEach { paint(it.fromMeters, it.toMeters, it.hazard.color) }
+        report.segments.sortedWith(RouteWeather.WORST_FIRST.reversed()).forEach { paint(it.fromMeters, it.toMeters, it.hazard.shade(it.likely)) }
     }
 }
 
@@ -224,8 +241,8 @@ private fun Report(report: WeatherReport) {
     shown.forEach { segment ->
         WeatherLine(
             icon = segment.hazard.icon,
-            tint = segment.hazard.color,
-            title = stringResource(segment.hazard.label),
+            tint = segment.hazard.shade(segment.likely),
+            title = stringResource(segment.label),
             detail = details(segment),
             time = dayAndTime(segment.fromTime, withDay = dateOf(segment.fromTime) != LocalDate.now()),
             km = stringResource(R.string.weather_km_range, km(segment.fromMeters), km(segment.toMeters)),
@@ -312,6 +329,13 @@ private fun details(segment: WeatherSegment): String {
     if (segment.possibleHail) parts += stringResource(R.string.weather_possible_hail)
     return parts.joinToString(", ")
 }
+
+private val WeatherSegment.label: Int
+    get() = when {
+        likely -> hazard.label
+        hazard == Hazard.STORM -> R.string.weather_possible_storm
+        else -> R.string.weather_possible_rain
+    }
 
 internal val Hazard.label: Int
     get() = when (this) {
