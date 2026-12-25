@@ -56,6 +56,7 @@ fun SettingsScreen(
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
     val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
+    val streetNames by viewModel.streetNames.collectAsStateWithLifecycle()
     val redCameraAlerts by viewModel.redCameraAlerts.collectAsStateWithLifecycle()
     val speedCameraAlerts by viewModel.speedCameraAlerts.collectAsStateWithLifecycle()
     val tripWeather by viewModel.tripWeather.collectAsStateWithLifecycle()
@@ -228,6 +229,15 @@ fun SettingsScreen(
                 },
                 onClick = { viewModel.cycleVoiceMode() },
             )
+            // Only the spoken directions use it (Voz completa).
+            if (voiceMode == "FULL") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_street_names),
+                    subtitle = stringResource(if (streetNames) R.string.settings_street_names_on else R.string.settings_street_names_off),
+                    checked = streetNames,
+                    onToggle = { viewModel.toggleStreetNames() },
+                )
+            }
         }
 
         Spacer(Modifier.height(Space.xl))

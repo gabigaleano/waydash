@@ -103,6 +103,15 @@ class SettingsViewModel @Inject constructor(
 
     private val speedAlertOptions = listOf(0, 60, 80, 100, 120)
 
+    private val _streetNames = MutableStateFlow(voiceManager.streetNames.value)
+    val streetNames = _streetNames.asStateFlow()
+
+    fun toggleStreetNames() {
+        val next = !_streetNames.value
+        voiceManager.setStreetNames(next)
+        _streetNames.value = next
+    }
+
     fun cycleVoiceMode() {
         val modes = VoiceMode.entries
         val current = voiceManager.mode.value

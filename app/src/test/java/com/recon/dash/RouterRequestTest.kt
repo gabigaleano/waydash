@@ -48,4 +48,10 @@ class RouterRequestTest {
         assertEquals(to.lat, l.getJSONObject(3).getDouble("lat"), 0.0)
         assertFalse(r.has("alternates"))
     }
+
+    @Test
+    fun `turn instructions come in the app language`() {
+        assertEquals("es-ES", JSONObject(Router.buildRequest(from, to, RouteOptions(), null, language = "es")).getString("language"))
+        assertEquals("en-US", JSONObject(Router.buildRequest(from, to, RouteOptions(), null, language = "en")).getString("language"))
+    }
 }

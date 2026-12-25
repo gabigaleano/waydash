@@ -18,6 +18,7 @@
     <string name="voice_sharp_right">sharp right</string>
     <string name="voice_uturn">make a U-turn</string>
     <string name="voice_roundabout">enter the roundabout</string>
+    <string name="voice_roundabout_leave">leave the roundabout</string>
     <string name="voice_roundabout_exit">at the roundabout, take the %1$s exit</string>
     <string-array name="voice_ordinals">
         <item>first</item><item>second</item><item>third</item><item>fourth</item>

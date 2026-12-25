@@ -3,7 +3,7 @@ package com.recon.dash.dash.nav
 import android.content.Context
 import com.recon.dash.util.DebugLog
 import com.valhalla.valhalla.ValhallaConfig
-import com.valhalla.valhalla.ValhallaKotlin
+import com.valhalla.valhalla.ValhallaActor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -108,6 +108,7 @@ class Router(private val context: Context) {
         /** Pure request builder (JVM-testable). */
         internal fun buildRequest(
             from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: List<GeoPoint> = emptyList(),
+            language: String = java.util.Locale.getDefault().language,
         ): String {
             val root = JSONObject()
             val locations = org.json.JSONArray()
@@ -137,15 +138,14 @@ class Router(private val context: Context) {
             root.put("costing_options", costingOptions)
 
             root.put("units", "kilometers")
-            // Turn instructions in the app language (Spanish or English).
-            root.put("language", if (java.util.Locale.getDefault().language == "es") "es-ES" else "en-US")
+            // Turn instructions (shown and spoken) in the app language, Spanish or English.
+            root.put("language", if (language == "es") "es-ES" else "en-US")
             if (options.alternativeRoutes && via.isEmpty()) root.put("alternates", 2)
             return root.toString()
         }
     }
 
-    private var engine: ValhallaKotlin? = null
-    private var configPath: String? = null
+    private var engine: ValhallaActor? = null
     private val mutex = Mutex()
     @Volatile var isReady = false
         private set
@@ -162,10 +162,10 @@ class Router(private val context: Context) {
 
     /**
      * Reload the graph after packs are added/removed and the extract has been rebuilt. A fresh
-     * ValhallaKotlin re-mmaps the new tar. Safe to call repeatedly.
+     * ValhallaActor re-mmaps the new tar. Safe to call repeatedly.
      */
     suspend fun reload(): Result<Unit> = withContext(Dispatchers.IO) {
-        mutex.withLock { isReady = false; engine = null; configPath = null }
+        mutex.withLock { isReady = false; engine?.close(); engine = null }
         load()
     }
 
@@ -180,8 +180,8 @@ class Router(private val context: Context) {
             }
 
             try {
-                configPath = ValhallaConfig.write(context, tileExtractFile.absolutePath)
-                engine = ValhallaKotlin()
+                val configPath = ValhallaConfig.write(context, tileExtractFile.absolutePath)
+                engine = ValhallaActor(configPath)
                 isReady = true
                 DebugLog.i(TAG) { "Valhalla loaded from extract ${tileExtractFile.absolutePath} (${tileExtractFile.length()/1024/1024}MB)" }
                 Result.success(Unit)
@@ -207,21 +207,22 @@ class Router(private val context: Context) {
         via: List<GeoPoint> = emptyList(),
     ): RouterResult = withContext(Dispatchers.IO) {
         val eng = engine
-        val cfg = configPath
-        if (eng == null || cfg == null || !isReady) {
+        if (eng == null || !isReady) {
             return@withContext RouterResult.Failure(
                 RouterError.GraphNotLoaded("Valhalla not loaded — call load() first")
             )
         }
 
         try {
-            val requestJson = buildRequest(from, to, options, fromHeading, via)
+            // The app's language, which the rider can set apart from the phone's: the voice speaks it.
+            val language = (context.resources.configuration.locales[0] ?: java.util.Locale.getDefault()).language
+            val requestJson = buildRequest(from, to, options, fromHeading, via, language)
             // The native route() call is blocking and cannot be interrupted. We run it in a child
             // coroutine and abandon it via withTimeoutOrNull: the caller is freed after the timeout
             // (no request pile-up), though the orphaned native thread runs to completion in the
             // background. ROUTE_TIMEOUT_MS is generous — on-device Valhalla is normally sub-second.
             val rawResponse = coroutineScope {
-                val deferred = async(Dispatchers.IO) { eng.route(requestJson, cfg) }
+                val deferred = async(Dispatchers.IO) { eng.route(requestJson) }
                 withTimeoutOrNull(ROUTE_TIMEOUT_MS) { deferred.await() }
             }
             if (rawResponse == null) {
@@ -254,8 +255,9 @@ class Router(private val context: Context) {
     }
 
     fun release() {
+        // Closing waits for a route still running on the native side, then frees the engine.
+        engine?.close()
         engine = null
-        configPath = null
         isReady = false
     }
 
@@ -326,7 +328,7 @@ internal object ValhallaTripParser {
         // the haversine cumulative[] array (built below) via the maneuver's shape index.
         data class RawManeuver(val type: ManeuverType, val instruction: String,
                                val beginIdx: Int, val exitCount: Int, val valhallaLengthM: Double,
-                               val streetName: String)
+                               val streetName: String, val verbalAlert: String, val verbalPre: String)
         val raw = ArrayList<RawManeuver>()
         var realisticSeconds = 0.0
         val maneuverStartSeconds = ArrayList<Double>() // realistic elapsed time at each maneuver
@@ -357,7 +359,9 @@ internal object ValhallaTripParser {
                     val streetName = m.optJSONArray("street_names")?.let { arr ->
                         if (arr.length() > 0) arr.optString(0, "") else ""
                     } ?: ""
-                    raw.add(RawManeuver(type, instruction, beginIdx, exitCount, lengthM, streetName))
+                    raw.add(RawManeuver(type, instruction, beginIdx, exitCount, lengthM, streetName,
+                        verbalAlert = m.optString("verbal_transition_alert_instruction", ""),
+                        verbalPre = m.optString("verbal_pre_transition_instruction", "")))
                     maneuverStartSeconds.add(realisticSeconds)
                     realisticSeconds += EtaModel.segmentSeconds(lengthM, m.optDouble("time", 0.0))
                 }
@@ -383,6 +387,8 @@ internal object ValhallaTripParser {
                 roundaboutExitCount = rm.exitCount,
                 valhallaLengthM = rm.valhallaLengthM,
                 streetName = rm.streetName,
+                verbalAlert = rm.verbalAlert,
+                verbalPre = rm.verbalPre,
             )
         }
 
