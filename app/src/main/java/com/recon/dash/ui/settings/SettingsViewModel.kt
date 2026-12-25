@@ -51,8 +51,6 @@ class SettingsViewModel @Inject constructor(
     val visibleSlots = _visibleSlots.asStateFlow()
 
 
-    private val _speedAlert = MutableStateFlow(config.speedAlertKmh)
-    val speedAlert = _speedAlert.asStateFlow()
 
 
     private val _autoConnect = MutableStateFlow(config.autoConnect)
@@ -101,8 +99,6 @@ class SettingsViewModel @Inject constructor(
         "com.amazon.mp3",
     )
 
-    private val speedAlertOptions = listOf(0, 60, 80, 100, 120)
-
     private val _streetNames = MutableStateFlow(voiceManager.streetNames.value)
     val streetNames = _streetNames.asStateFlow()
 
@@ -128,14 +124,6 @@ class SettingsViewModel @Inject constructor(
         _musicApp.value = next
     }
 
-
-    fun cycleSpeedAlert() {
-        val current = _speedAlert.value
-        val idx = speedAlertOptions.indexOf(current)
-        val next = speedAlertOptions[((if (idx < 0) 0 else idx) + 1) % speedAlertOptions.size]
-        config.speedAlertKmh = next
-        _speedAlert.value = next
-    }
 
     fun toggleSlotVisibility(slot: FavoriteSlot) {
         val current = _visibleSlots.value.toMutableSet()

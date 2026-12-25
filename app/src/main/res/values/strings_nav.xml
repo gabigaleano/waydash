@@ -2,7 +2,6 @@
 <resources>
     <string name="nav_battery_saver_warning">Battery Saver is ON — turn it OFF for reliable GPS with the screen locked.</string>
     <string name="nav_wifi_off_warning">WiFi is OFF — tap to turn it on and reach the dash.</string>
-    <string name="nav_slow_down">SLOW DOWN</string>
     <string name="nav_ended">Navigation Ended</string>
     <string name="nav_stat_distance">Distance</string>
     <string name="nav_stat_time">Time</string>

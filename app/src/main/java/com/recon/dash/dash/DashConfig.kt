@@ -49,10 +49,6 @@ class DashConfig private constructor(context: Context) {
         set(v) = prefs.edit().putStringSet(KEY_VISIBLE_SLOTS, v).apply()
 
 
-    var speedAlertKmh: Int
-        get() = prefs.getString(KEY_SPEED_ALERT, "0")?.toIntOrNull() ?: 0
-        set(v) = prefs.edit().putString(KEY_SPEED_ALERT, v.toString()).apply()
-
     /** Warn about red-light cameras on the route. */
     var redCameraAlerts: Boolean
         get() = prefs.getBoolean(KEY_RED_CAMERA_ALERTS, true)
@@ -158,7 +154,6 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_PASSWORD = "password"
         private const val KEY_MUSIC_APP = "music_app"
         private const val KEY_VISIBLE_SLOTS = "visible_custom_slots"
-        private const val KEY_SPEED_ALERT = "speed_alert_kmh"
         private const val KEY_RED_CAMERA_ALERTS = "red_camera_alerts"
         private const val KEY_SPEED_CAMERA_ALERTS = "speed_camera_alerts"
         private const val KEY_GOOGLE_PLACES = "google_places_key"

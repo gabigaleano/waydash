@@ -2,7 +2,6 @@
 <resources>
     <string name="nav_battery_saver_warning">El ahorro de batería está ACTIVADO: desactívelo para tener GPS confiable con la pantalla bloqueada.</string>
     <string name="nav_wifi_off_warning">El Wi-Fi está APAGADO: toque para encenderlo y conectar con el tablero.</string>
-    <string name="nav_slow_down">REDUZCA LA VELOCIDAD</string>
     <string name="nav_ended">Navegación finalizada</string>
     <string name="nav_stat_distance">Distancia</string>
     <string name="nav_stat_time">Tiempo</string>

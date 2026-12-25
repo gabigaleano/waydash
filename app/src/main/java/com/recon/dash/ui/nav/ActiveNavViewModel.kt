@@ -67,7 +67,6 @@ data class NavDisplayState(
     val offRoute: Boolean = false,
     /** Off-route confirmed and a new route is being computed — the card shows "Rerouting…". */
     val rerouting: Boolean = false,
-    val speedAlertActive: Boolean = false,
     /** Posted limit for the stretch the rider is on (offline OSM data), null when unknown. */
     val speedLimit: com.recon.dash.speed.SpeedLimit? = null,
     /** Current GPS speed in km/h, null while not moving / no fix. */
@@ -815,9 +814,7 @@ class ActiveNavViewModel @Inject constructor(
         }
         _traveledFraction.value = traveledFraction(progress)
 
-        val threshold = dashConfig.speedAlertKmh
         val speedKmh = speed * 3.6f
-        val alertActive = threshold > 0 && speedKmh > threshold
         // Posted limit by distance along the route (unknown while off it — the old route's limit
         // would be for a different street).
         val limit = route?.let { r ->
@@ -840,7 +837,6 @@ class ActiveNavViewModel @Inject constructor(
             arrived = progress.arrived,
             offRoute = progress.offRoute,
             rerouting = progress.offRoute || rerouteInFlight,
-            speedAlertActive = alertActive,
             batterySaverOn = isBatterySaverOn(),
             speedLimit = limit,
             currentSpeedKmh = if (speedKmh >= 3f) Math.round(speedKmh) else null,

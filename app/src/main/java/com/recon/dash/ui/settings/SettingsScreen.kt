@@ -54,7 +54,6 @@ fun SettingsScreen(
     val pendingPairing by dashViewModel.pendingPairingSsid.collectAsStateWithLifecycle()
     val voiceMode by viewModel.voiceMode.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
-    val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
     val streetNames by viewModel.streetNames.collectAsStateWithLifecycle()
     val redCameraAlerts by viewModel.redCameraAlerts.collectAsStateWithLifecycle()
@@ -266,11 +265,6 @@ fun SettingsScreen(
         SectionHeader(stringResource(R.string.settings_section_riding))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
-            SettingsRow(
-                title = stringResource(R.string.settings_speed_alert),
-                subtitle = if (speedAlert == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_speed_kmh, speedAlert),
-                onClick = { viewModel.cycleSpeedAlert() },
-            )
             SettingsToggleRow(
                 title = stringResource(R.string.settings_red_camera_alerts),
                 subtitle = stringResource(R.string.settings_camera_alerts_subtitle),

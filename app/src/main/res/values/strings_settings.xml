@@ -36,9 +36,6 @@
     <string name="settings_trip_weather_subtitle">In the preview and as dash warnings, needs internet</string>
     <string name="settings_trip_fuel_subtitle">Stops suggested from the range left</string>
     <string name="settings_section_riding">Riding</string>
-    <string name="settings_speed_alert">Speed alert</string>
-    <string name="settings_off">Off</string>
-    <string name="settings_speed_kmh">%1$d km/h</string>
     <string name="settings_street_names">Street names in directions</string>
     <string name="settings_street_names_on">“Turn left onto 9 de Julio Avenue”</string>
     <string name="settings_street_names_off">Just the turn: “Turn left”</string>
