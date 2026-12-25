@@ -6,6 +6,7 @@
     <string name="route_offline_map_download">Descargar</string>
     <string name="route_download_named">Descargar %1$s</string>
     <string name="route_avoid_tolls">Evitar peajes</string>
+    <string name="route_allow_gravel">Permitir ripio</string>
     <string name="route_directions">Indicaciones</string>
     <string name="route_more">+%1$d más</string>
     <string name="route_fuel_station">Estación de servicio</string>

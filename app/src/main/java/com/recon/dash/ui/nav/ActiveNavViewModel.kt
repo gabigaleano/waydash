@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Route summary shown on arrival (mirrors the RE app's "Navigation Ended" card). */
@@ -106,6 +107,8 @@ class ActiveNavViewModel @Inject constructor(
         private const val SPEED_LIMIT_TOLERANCE_KMH = NavSessionManager.SPEED_TOLERANCE_KMH
         private const val REROUTE_ACCURACY_GATE_M = 50f
         private const val MIN_HEADING_SPEED_MPS = 2f  // ~7 km/h; below this GPS bearing is noise
+        /** The preview's route is followed as it is only when started this close to where it was worked out. */
+        private const val PLANNED_START_M = 100.0
         // If a real GPS fix arrived within this window, ignore NETWORK-provider fixes entirely.
         private const val GPS_FRESH_MS = 10_000L
         // Cold-start freeze fix: FusedLocationProvider emits coarse ~90m network fixes ~6s apart
@@ -178,6 +181,12 @@ class ActiveNavViewModel @Inject constructor(
     private val destLat = savedStateHandle.get<String>("destLat")?.toDoubleOrNull() ?: 0.0
     private val destLng = savedStateHandle.get<String>("destLng")?.toDoubleOrNull() ?: 0.0
 
+    /** How the rider asked to ride there: every route of this trip is worked out with these. */
+    private val options = com.recon.dash.dash.nav.RouteOptions.decode(savedStateHandle.get<String>("options"))
+    private val planned = navSessionManager.takePlannedRoute()
+    /** The alternative the rider picked over the router's first choice; reroutes stay on it if they can. */
+    private val chosen: Route? = planned?.takeIf { it.alternative }?.route
+
     // The ride may have begun before this navigation; the arrival summary covers only its part.
     private var statsAtStart = com.recon.dash.data.RideStats()
     private var joinedRideAtMs: Long? = null
@@ -227,7 +236,7 @@ class ActiveNavViewModel @Inject constructor(
         // On disk while under way (stops still ahead included), so closing the app doesn't lose it.
         viewModelScope.launch {
             navSessionManager.stops.collect { stops ->
-                if (!_navState.value.arrived) tripStore.save(destName, GeoPoint(destLat, destLng), stops)
+                if (!_navState.value.arrived) tripStore.save(destName, GeoPoint(destLat, destLng), stops, options)
             }
         }
         // Keep GPS alive with the screen off for the WHOLE nav, independent of the dash. Previously
@@ -240,7 +249,9 @@ class ActiveNavViewModel @Inject constructor(
             com.recon.dash.util.NavLog.event("battery_saver", "on=true")
         }
         registerScreenStateLogging()
-        viewModelScope.launch {
+        // Posted, not run at once: this is called while the ViewModel is being built, and with a planned
+        // route and no offline map nothing below waits, so it would use fields not yet initialised.
+        viewModelScope.launch(Dispatchers.Main) {
             if (!router.graphExists()) {
                 DebugLog.w(TAG) { "No graph — nav will rely on pre-computed route if available" }
             } else {
@@ -248,7 +259,9 @@ class ActiveNavViewModel @Inject constructor(
             }
 
             val origin = getLastKnownLocation()
-            if (origin != null) {
+            if (planned != null && (origin == null || GeoPoint.distMeters(origin, planned.from) <= PLANNED_START_M)) {
+                computeRoute(planned.from, planned = planned)
+            } else if (origin != null) {
                 computeRoute(origin)
             } else {
                 DebugLog.w(TAG) { "No GPS fix yet" }
@@ -605,13 +618,17 @@ class ActiveNavViewModel @Inject constructor(
         }
     }
 
-    private suspend fun computeRoute(from: GeoPoint, isReroute: Boolean = false, heading: Float? = null) {
+    /** [planned]: follow this one instead of asking the router. */
+    private suspend fun computeRoute(
+        from: GeoPoint, isReroute: Boolean = false, heading: Float? = null, planned: NavSessionManager.PlannedRoute? = null,
+    ) {
         val to = GeoPoint(destLat, destLng)
         val stops = navSessionManager.stops.value.map { it.location }
         // Track which engine actually produced the route (was a static "valhalla/osrm" string that
         // told us nothing — so we could never tell from logs whether a ride was offline or online).
-        var actualSource = "valhalla"
-        var result = router.route(from, to, fromHeading = heading, via = stops)
+        var actualSource = if (planned?.online == true) "osrm" else "valhalla"
+        var result = if (planned != null) RouterResult.Success(planned.route)
+            else router.route(from, to, options, fromHeading = heading, via = stops)
         if (result is RouterResult.Failure) {
             val why = (result as RouterResult.Failure).error
             DebugLog.w(TAG) { "Offline (valhalla) route failed, trying OSRM online: $why" }
@@ -633,6 +650,10 @@ class ActiveNavViewModel @Inject constructor(
         }
         if (result is RouterResult.Failure && stops.isNotEmpty()) {
             android.widget.Toast.makeText(context, context.getString(R.string.nav_stops_failed), android.widget.Toast.LENGTH_LONG).show()
+        }
+        if (planned == null && chosen != null && result is RouterResult.Success) {
+            val found = listOf(result.route) + result.alternatives
+            result = RouterResult.Success(withContext(Dispatchers.Default) { com.recon.dash.dash.nav.ChosenRoute.pick(chosen, found) })
         }
         when (result) {
             is RouterResult.Success -> {
@@ -954,6 +975,7 @@ class ActiveNavViewModel @Inject constructor(
                 val p = navSessionManager.progress.value
                 if (here != null && route != null && p?.arrived != true &&
                     navSessionManager.stops.value.isEmpty() &&   // Google would time the route without them
+                    comparableToGoogle &&
                     com.recon.dash.search.OfflineSearch.hasInternet()
                 ) {
                     val offline = navSessionManager.offlineEtaSeconds
@@ -969,13 +991,16 @@ class ActiveNavViewModel @Inject constructor(
         }
     }
 
+    /** Google only knows its own quickest route: no use for a trip that is meant to be another one. */
+    private val comparableToGoogle get() = options.isPlain && chosen == null
+
     // ── Google divergence capture (debug-only tuning data) ──
     private var divergenceTickJob: Job? = null
 
     /** Fire a one-off divergence capture for [route] from [from]; swallows all failures. */
     private fun captureDivergence(route: Route, from: GeoPoint, ctx: String) {
         // Google would compare against a route without the stops.
-        if (!divergenceCapture.enabled || navSessionManager.stops.value.isNotEmpty()) return
+        if (!divergenceCapture.enabled || !comparableToGoogle || navSessionManager.stops.value.isNotEmpty()) return
         // MUST run off the main thread: the route comparison is CPU-heavy (grew to a multi-minute
         // main-thread ANR on a 1434km route — GeoPoint.projectOnSegment over ~72k×70k points). This
         // is the debug-only Google comparison; it must never touch the UI thread.
@@ -989,7 +1014,7 @@ class ActiveNavViewModel @Inject constructor(
     /** Periodic mid-ride divergence tick: compare the CURRENT Valhalla route from the rider's
      *  live position to Google every PERIODIC_INTERVAL_MS. Debug-only; started with navigation. */
     private fun startDivergenceTicker() {
-        if (!divergenceCapture.enabled) return
+        if (!divergenceCapture.enabled || !comparableToGoogle) return
         divergenceTickJob?.cancel()
         divergenceTickJob = viewModelScope.launch(Dispatchers.Default) {
             while (true) {

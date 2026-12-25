@@ -55,6 +55,8 @@ object Routes {
     const val PICK_ON_MAP_PATTERN = "$PICK_ON_MAP?saveSlot={saveSlot}&relocate={relocate}&stopIndex={stopIndex}"
     const val ROUTE_PREVIEW_PATTERN = "$ROUTE_PREVIEW/{destName}/{destLat}/{destLng}"
 
+    const val ACTIVE_NAV_PATTERN = "$ACTIVE_NAV/{destName}/{destLat}/{destLng}?options={options}"
+
     /** Not choosing a stop's place. */
     const val NO_STOP = -2
 }
@@ -80,6 +82,10 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         // Encode: place names can contain "/", "?" or "%" ("YPF Full / Shop"), which break the route.
         return "${Routes.ROUTE_PREVIEW}/${android.net.Uri.encode(name)}/$lat/$lng"
     }
+
+    /** [options] travel in the address, so they outlive the app being killed and restored. */
+    fun activeNavPath(name: String, lat: Any, lng: Any, options: com.recon.dash.dash.nav.RouteOptions): String =
+        "${Routes.ACTIVE_NAV}/${android.net.Uri.encode(name)}/$lat/$lng?options=${options.encode()}"
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -168,9 +174,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onGarageTap = { navController.navigate(Routes.GARAGE) },
                 onPlacesTap = { navController.navigate(Routes.SAVED_PLACES) },
                 onResumeTrip = { trip ->
-                    navController.navigate(
-                        "${Routes.ACTIVE_NAV}/${android.net.Uri.encode(trip.destName)}/${trip.destination.lat}/${trip.destination.lng}"
-                    )
+                    navController.navigate(activeNavPath(trip.destName, trip.destination.lat, trip.destination.lng, trip.options))
                 },
             )
         }
@@ -252,11 +256,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             RoutePreviewScreen(
                 stopPick = stopPick,
                 onStopPickHandled = { entry.savedStateHandle[com.recon.dash.ui.route.STOP_PICK_KEY] = null },
-                onStartNav = {
-                    navController.navigate(
-                        "${Routes.ACTIVE_NAV}/${android.net.Uri.encode(destName)}/$destLat/$destLng"
-                    )
-                },
+                onStartNav = { options -> navController.navigate(activeNavPath(destName, destLat, destLng, options)) },
                 onBack = { navController.popBackStack() },
                 onDownloadRegion = {
                     navController.navigate(Routes.REGION_DOWNLOAD)
@@ -268,11 +268,12 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(
-            route = "${Routes.ACTIVE_NAV}/{destName}/{destLat}/{destLng}",
+            route = Routes.ACTIVE_NAV_PATTERN,
             arguments = listOf(
                 navArgument("destName") { type = NavType.StringType },
                 navArgument("destLat") { type = NavType.StringType },
                 navArgument("destLng") { type = NavType.StringType },
+                navArgument("options") { type = NavType.StringType; defaultValue = "" },
             ),
         ) {
             ActiveNavScreen(
