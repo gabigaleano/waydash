@@ -7,7 +7,6 @@ import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.Radius
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,12 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,7 +88,6 @@ fun ActiveNavScreen(
     ) {
         NavMapLayer(viewModel)
         NavOverlays(viewModel, wifiOff, onTurnWifiOn, onStop)
-        SpeedAlertBorder(viewModel)
     }
 }
 
@@ -124,30 +116,6 @@ private fun NavMapLayer(viewModel: ActiveNavViewModel) {
         cameras = cameraPins,
         riderLocation = riderPosition,
         riderBearing = riderBearing,
-    )
-}
-
-/**
- * Pulsing red frame while over the speed alert. The colour is read in the draw phase, so the pulse
- * redraws this frame only (it used to recompose the whole screen every animation frame).
- */
-@Composable
-private fun SpeedAlertBorder(viewModel: ActiveNavViewModel) {
-    val active by remember(viewModel) {
-        viewModel.navState.map { it.speedAlertActive }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = false)
-    if (!active) return
-    val pulse = rememberInfiniteTransition(label = "speedAlert")
-    val alpha = pulse.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
-        label = "speedAlertAlpha",
-    )
-    val width = with(LocalDensity.current) { 3.dp.toPx() }
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            drawRect(Error.copy(alpha = alpha.value), style = Stroke(width * 2))
-        }
     )
 }
 
@@ -223,11 +191,6 @@ private fun BoxScope.NavOverlays(
                         color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
                     )
                 }
-                Spacer(Modifier.height(Space.s))
-            }
-
-            if (navState.speedAlertActive) {
-                Text(stringResource(R.string.nav_slow_down), color = Error, fontSize = TextSize.body, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(Space.s))
             }
 

@@ -32,10 +32,13 @@
     <string name="settings_voice_silent">Silent</string>
     <string name="settings_voice_chime">Beep before turns</string>
     <string name="settings_voice_full">Spoken directions</string>
+    <string name="settings_section_trip">Before leaving</string>
+    <string name="settings_trip_weather_subtitle">In the preview and as dash warnings, needs internet</string>
+    <string name="settings_trip_fuel_subtitle">Stops suggested from the range left</string>
     <string name="settings_section_riding">Riding</string>
-    <string name="settings_speed_alert">Speed alert</string>
-    <string name="settings_off">Off</string>
-    <string name="settings_speed_kmh">%1$d km/h</string>
+    <string name="settings_street_names">Street names in directions</string>
+    <string name="settings_street_names_on">“Turn left onto 9 de Julio Avenue”</string>
+    <string name="settings_street_names_off">Just the turn: “Turn left”</string>
     <string name="settings_red_camera_alerts">Red-light camera alerts</string>
     <string name="settings_speed_camera_alerts">Speed camera alerts</string>
     <string name="settings_camera_alerts_subtitle">From OpenStreetMap: some may be missing</string>

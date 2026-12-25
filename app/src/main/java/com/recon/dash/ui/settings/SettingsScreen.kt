@@ -39,6 +39,7 @@ import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
 import com.recon.dash.ui.theme.OnSurfaceDim
+import com.recon.dash.update.UpdateState
 
 @Composable
 fun SettingsScreen(
@@ -47,6 +48,7 @@ fun SettingsScreen(
     onRegionTap: () -> Unit = {},
     onManagePlacesTap: () -> Unit = {},
     dashViewModel: com.recon.dash.ui.DashViewModel,
+    updates: com.recon.dash.ui.update.AppUpdateViewModel,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val ssid by dashViewModel.pairedSsid.collectAsStateWithLifecycle()
@@ -54,10 +56,12 @@ fun SettingsScreen(
     val pendingPairing by dashViewModel.pendingPairingSsid.collectAsStateWithLifecycle()
     val voiceMode by viewModel.voiceMode.collectAsStateWithLifecycle()
     val musicApp by viewModel.musicApp.collectAsStateWithLifecycle()
-    val speedAlert by viewModel.speedAlert.collectAsStateWithLifecycle()
     val autoConnect by viewModel.autoConnect.collectAsStateWithLifecycle()
+    val streetNames by viewModel.streetNames.collectAsStateWithLifecycle()
     val redCameraAlerts by viewModel.redCameraAlerts.collectAsStateWithLifecycle()
     val speedCameraAlerts by viewModel.speedCameraAlerts.collectAsStateWithLifecycle()
+    val tripWeather by viewModel.tripWeather.collectAsStateWithLifecycle()
+    val tripFuel by viewModel.tripFuel.collectAsStateWithLifecycle()
     val bike by viewModel.bike.collectAsStateWithLifecycle()
     val bikeChosen by viewModel.bikeChosen.collectAsStateWithLifecycle()
 
@@ -226,6 +230,35 @@ fun SettingsScreen(
                 },
                 onClick = { viewModel.cycleVoiceMode() },
             )
+            // Only the spoken directions use it (Voz completa).
+            if (voiceMode == "FULL") {
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_street_names),
+                    subtitle = stringResource(if (streetNames) R.string.settings_street_names_on else R.string.settings_street_names_off),
+                    checked = streetNames,
+                    onToggle = { viewModel.toggleStreetNames() },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(Space.xl))
+
+        // -- Route preview --
+        SectionHeader(stringResource(R.string.settings_section_trip))
+        Spacer(Modifier.height(Space.s))
+        SettingsCard {
+            SettingsToggleRow(
+                title = stringResource(R.string.weather_title),
+                subtitle = stringResource(R.string.settings_trip_weather_subtitle),
+                checked = tripWeather,
+                onToggle = { viewModel.toggleTripWeather() },
+            )
+            SettingsToggleRow(
+                title = stringResource(R.string.route_fuel_title),
+                subtitle = stringResource(R.string.settings_trip_fuel_subtitle),
+                checked = tripFuel,
+                onToggle = { viewModel.toggleTripFuel() },
+            )
         }
 
         Spacer(Modifier.height(Space.xl))
@@ -234,11 +267,6 @@ fun SettingsScreen(
         SectionHeader(stringResource(R.string.settings_section_riding))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
-            SettingsRow(
-                title = stringResource(R.string.settings_speed_alert),
-                subtitle = if (speedAlert == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_speed_kmh, speedAlert),
-                onClick = { viewModel.cycleSpeedAlert() },
-            )
             SettingsToggleRow(
                 title = stringResource(R.string.settings_red_camera_alerts),
                 subtitle = stringResource(R.string.settings_camera_alerts_subtitle),
@@ -281,10 +309,13 @@ fun SettingsScreen(
         SectionHeader(stringResource(R.string.settings_section_about))
         Spacer(Modifier.height(Space.s))
         val aboutLinks = androidx.compose.ui.platform.LocalUriHandler.current
+        val update by updates.state.collectAsStateWithLifecycle()
         SettingsCard {
+            VersionRow(update, onTap = updates::onVersionTap, onUpdate = updates::updateNow)
             SettingsRow(
-                title = stringResource(R.string.settings_about_version, stringResource(R.string.app_name), com.recon.dash.BuildConfig.VERSION_NAME),
+                title = stringResource(R.string.update_source_code),
                 subtitle = stringResource(R.string.settings_about_independent),
+                onClick = { runCatching { aboutLinks.openUri("https://github.com/gabigaleano/rutalink") } },
             )
             SettingsRow(
                 title = stringResource(R.string.settings_about_based_on),
@@ -304,6 +335,37 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(Space.xxxl))
+    }
+}
+
+/** The installed version; with a newer one, a button to update as for the maps. The row itself shows what it brings. */
+@Composable
+internal fun VersionRow(update: UpdateState, onTap: () -> Unit, onUpdate: () -> Unit) {
+    val found = update as? UpdateState.Found
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onTap).padding(end = if (found != null) Space.s else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(horizontal = Space.l, vertical = Space.ml)) {
+            Text(
+                stringResource(R.string.settings_about_version, stringResource(R.string.app_name), com.recon.dash.BuildConfig.VERSION_NAME),
+                color = OnSurface, fontSize = TextSize.bodyLarge,
+            )
+            Text(
+                text = when (update) {
+                    UpdateState.Idle -> stringResource(R.string.update_row_look)
+                    UpdateState.Checking -> stringResource(R.string.update_row_checking)
+                    UpdateState.UpToDate -> stringResource(R.string.update_row_none)
+                    UpdateState.CheckFailed -> stringResource(R.string.update_row_failed)
+                    is UpdateState.Found -> stringResource(R.string.update_row_available, update.release.version)
+                },
+                color = if (found != null) GoldAccent else OnSurface.copy(alpha = 0.45f),
+                fontSize = TextSize.small,
+            )
+        }
+        if (found != null) TextButton(onClick = onUpdate) {
+            Text(stringResource(R.string.update_install), color = GoldAccent, fontSize = TextSize.small)
+        }
     }
 }
 

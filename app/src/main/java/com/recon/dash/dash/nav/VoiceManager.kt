@@ -40,6 +40,15 @@ class VoiceManager private constructor(context: Context) {
         else if (m == VoiceMode.FULL) ensureTts()  // warm up so the first turn isn't silent
     }
 
+    private val _streetNames = MutableStateFlow(prefs.getBoolean(KEY_STREET_NAMES, true))
+    /** Say the road, signs and the turn right after ("…hacia Avenida 9 de Julio"); off = the maneuver only. */
+    val streetNames = _streetNames.asStateFlow()
+
+    fun setStreetNames(on: Boolean) {
+        prefs.edit().putBoolean(KEY_STREET_NAMES, on).apply()
+        _streetNames.value = on
+    }
+
     // ── TTS engine (lazy; created only when FULL is actually used) ──────────────
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
@@ -76,6 +85,8 @@ class VoiceManager private constructor(context: Context) {
     }
 
     private fun str(id: Int, vararg args: Any): String = app.getString(id, *args)
+
+    private fun spanish(): Boolean = appLocale().language == "es"
 
     private fun chime() {
         runCatching {
@@ -121,11 +132,16 @@ class VoiceManager private constructor(context: Context) {
         when {
             distanceM in 0.0..NEAR_M && !nearDone -> {
                 nearDone = true; farDone = true
-                if (_mode.value == VoiceMode.FULL) speak(str(R.string.voice_now, turnPhrase(maneuver))) else chime()
+                if (_mode.value == VoiceMode.FULL) {
+                    val cue = if (_streetNames.value) nearCue(maneuver, spanish()) else null
+                    // "Su destino está a la derecha" stands alone; "Ahora, …" is for turns.
+                    speak(if (cue != null && maneuver.type == ManeuverType.ARRIVE) cue
+                          else str(R.string.voice_now, cue ?: turnPhrase(maneuver)))
+                } else chime()
             }
             distanceM in NEAR_M..FAR_M && !farDone -> {
                 farDone = true
-                if (_mode.value == VoiceMode.FULL) speak(str(R.string.voice_in, roundDist(distanceM), turnPhrase(maneuver))) else chime()
+                if (_mode.value == VoiceMode.FULL) speak(str(R.string.voice_in, roundDist(distanceM), (if (_streetNames.value) farCue(maneuver, spanish()) else null) ?: turnPhrase(maneuver))) else chime()
             }
         }
     }
@@ -145,6 +161,11 @@ class VoiceManager private constructor(context: Context) {
     /** A traffic camera [meters] ahead; [phrase] builds the sentence around the spoken distance. */
     fun announceCamera(meters: Int, phrase: (String) -> String) =
         announceQueued(phrase(str(R.string.voice_m, meters)), ToneGenerator.TONE_PROP_PROMPT)
+
+    /** Weather ahead: spoken, never a beep, which on its own would say nothing. */
+    fun announceWeather(text: String) {
+        if (_mode.value == VoiceMode.FULL) announceQueued(text, ToneGenerator.TONE_PROP_BEEP2)
+    }
 
     private fun announceQueued(text: String, beep: Int) {
         when (_mode.value) {
@@ -183,7 +204,7 @@ class VoiceManager private constructor(context: Context) {
         ManeuverType.SHARP_LEFT   -> str(R.string.voice_sharp_left)
         ManeuverType.SHARP_RIGHT  -> str(R.string.voice_sharp_right)
         ManeuverType.UTURN        -> str(R.string.voice_uturn)
-        ManeuverType.ROUNDABOUT   -> roundaboutPhrase(m.roundaboutExitCount)
+        ManeuverType.ROUNDABOUT   -> if (isRoundaboutExit(m)) str(R.string.voice_roundabout_leave) else roundaboutPhrase(m.roundaboutExitCount)
         ManeuverType.ARRIVE       -> str(R.string.voice_arrive_short)
         else                      -> str(R.string.voice_continue)
     }
@@ -205,9 +226,69 @@ class VoiceManager private constructor(context: Context) {
 
     companion object {
         private const val TAG = "VoiceManager"
+
+        /**
+         * Valhalla's own sentence for the approach, with the road name and the exit's signs
+         * ("gire a la izquierda hacia Avenida 9 de Julio"), or null for a route without one (OSRM).
+         * Leaving a roundabout has no approach sentence, so it uses the turn's.
+         */
+        internal fun farCue(m: Maneuver, spanish: Boolean): String? =
+            clause(speakable(m.verbalAlert.ifBlank { m.verbalPre }, spanish))
+
+        /** Valhalla's sentence for the turn, which also names the next one when it comes right after. */
+        internal fun nearCue(m: Maneuver, spanish: Boolean): String? =
+            clause(speakable(m.verbalPre.ifBlank { m.verbalAlert }, spanish))
+
+        private val ORDINALS_ES = listOf("primera", "segunda", "tercera", "cuarta", "quinta",
+            "sexta", "séptima", "octava", "novena", "décima")
+        private val EXIT_ES = Regex("""salida (\d{1,2})\.[ºª°]""")
+        private val NATIONAL = Regex("""\bRN ?(\d+)\b""")
+        private val PROVINCIAL = Regex("""\bRP ?(\d+)\b""")
+        private val MOTORWAY = Regex("""\bAU ?(\d+)\b""")
+        // Only right after a preposition or at the start: "Ruta Provincial 34 - Jorge Raúl Recalde" keeps its number.
+        private val NUMBERED_NAME = Regex("""(?:^|(?<=\b(?:a|hacia|en|por|de|y) ))\d+ - (?=\p{Lu})""")
+        private val ABBREVIATIONS = listOf(
+            Regex("""\bAv(?:da)?\. ?""") to "Avenida ", Regex("""\bGral\. ?""") to "General ",
+            Regex("""\bPte\. ?""") to "Presidente ", Regex("""\bDr\. ?""") to "Doctor ",
+            Regex("""\bPje\. ?""") to "Pasaje ", Regex("""\bCnel\. ?""") to "Coronel ",
+        )
+        private val THEN_ES = Regex("""Después (\p{Lu})""")
+        private val REPEATED = Regex("""\b([^,.]+), \1(?=[,.\s]|$)""")
+
+        /**
+         * Valhalla's Spanish text as it should be heard: "RN5" → "Ruta Nacional 5" (the voice would
+         * spell the letters), "salida 3.º" → "tercera salida", no "1000 - " numbering before a street
+         * name, "Av." → "Avenida", a pause after "Después", and a road said once when its number and
+         * name coincide.
+         */
+        internal fun speakable(s: String, spanish: Boolean): String {
+            if (!spanish || s.isBlank()) return s
+            var t = EXIT_ES.replace(s) { m ->
+                val n = m.groupValues[1].toInt()
+                ORDINALS_ES.getOrNull(n - 1)?.let { "$it salida" } ?: "salida $n"
+            }
+            t = NATIONAL.replace(t, "Ruta Nacional $1")
+            t = PROVINCIAL.replace(t, "Ruta Provincial $1")
+            t = MOTORWAY.replace(t, "Autopista $1")
+            t = NUMBERED_NAME.replace(t, "")
+            for ((abbr, word) in ABBREVIATIONS) t = abbr.replace(t, word)
+            t = THEN_ES.replace(t) { m -> "Después, " + m.groupValues[1].lowercase() }
+            t = REPEATED.replace(t, "$1")
+            return t
+        }
+
+        /** Fits after "En 200 metros, " / "Ahora, ": no final period. (Case doesn't matter to the voice.) */
+        private fun clause(s: String): String? = s.trim().removeSuffix(".").trim().ifEmpty { null }
         private const val FAR_M = 450.0
         private const val NEAR_M = 60.0
         private const val KEY_MODE = "mode"
+        private const val KEY_STREET_NAMES = "street_names"
+
+        /** Valhalla's "leave the roundabout" step: no exit number and no approach sentence of its own
+         *  (OSRM routes have neither cue, and their roundabout step is the way in). */
+        internal fun isRoundaboutExit(m: Maneuver): Boolean =
+            m.type == ManeuverType.ROUNDABOUT && m.roundaboutExitCount == 0 &&
+                m.verbalAlert.isBlank() && m.verbalPre.isNotBlank()
 
         @Volatile private var instance: VoiceManager? = null
         fun get(context: Context): VoiceManager =

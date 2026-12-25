@@ -152,7 +152,12 @@ class RoutePreviewViewModel @Inject constructor(
     private val navSessionManager: com.recon.dash.dash.NavSessionManager,
     private val bikes: com.recon.dash.data.BikeArtStore,
     private val rides: com.recon.dash.data.RideRecordDao,
+    plan: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
+
+    /** Chosen in the settings. When off, nothing is looked up. */
+    val showWeather = plan.weather.value
+    val showFuel = plan.fuelStops.value
 
     private val _state = MutableStateFlow<RoutePreviewState>(RoutePreviewState.Loading)
     val state = _state.asStateFlow()
@@ -289,6 +294,7 @@ class RoutePreviewViewModel @Inject constructor(
 
     /** The forecast along [route]: the one fetched less than half an hour ago, or a new one. */
     private fun loadWeather(route: Route) {
+        if (!showWeather) return
         // Already on its way (the ready state is rebuilt more than once).
         if (route.routeId == weatherRouteId && weatherJob?.isActive == true) return
         weatherJob?.cancel()
@@ -449,6 +455,7 @@ class RoutePreviewViewModel @Inject constructor(
      * bike when it never did, and the stations on the way.
      */
     private fun loadFuel(route: Route) {
+        if (!showFuel) return
         fuelJob?.cancel()
         fuelJob = viewModelScope.launch {
             val kml = rides.observeAll().first().kmPerLitre()

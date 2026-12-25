@@ -32,10 +32,13 @@
     <string name="settings_voice_silent">Silencio</string>
     <string name="settings_voice_chime">Pitido antes de giros</string>
     <string name="settings_voice_full">Indicaciones habladas</string>
+    <string name="settings_section_trip">Antes de salir</string>
+    <string name="settings_trip_weather_subtitle">En la vista previa y avisos en el tablero, con internet</string>
+    <string name="settings_trip_fuel_subtitle">Paradas sugeridas según la autonomía</string>
     <string name="settings_section_riding">Manejo</string>
-    <string name="settings_speed_alert">Alerta de velocidad</string>
-    <string name="settings_off">Desactivada</string>
-    <string name="settings_speed_kmh">%1$d km/h</string>
+    <string name="settings_street_names">Nombres de calle en las indicaciones</string>
+    <string name="settings_street_names_on">«Gire a la izquierda hacia Avenida 9 de Julio»</string>
+    <string name="settings_street_names_off">Solo la maniobra: «Gire a la izquierda»</string>
     <string name="settings_red_camera_alerts">Avisos de cámaras de semáforo</string>
     <string name="settings_speed_camera_alerts">Avisos de radares</string>
     <string name="settings_camera_alerts_subtitle">Datos de OpenStreetMap: puede faltar alguno</string>

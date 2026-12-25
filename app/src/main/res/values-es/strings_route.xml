@@ -36,6 +36,8 @@
     <string name="route_stop_remove">Quitar parada</string>
     <string name="route_stop_fuel">Parada de nafta</string>
     <string name="route_error_no_route_stops">No hay una ruta que pase por todas las paradas</string>
+    <string name="weather_possible_storm">Posible tormenta</string>
+    <string name="weather_possible_rain">Posible lluvia</string>
     <string name="weather_now">Ahora</string>
     <string name="weather_loading">Consultando el pronóstico…</string>
     <string name="weather_failed">Pronóstico no disponible</string>

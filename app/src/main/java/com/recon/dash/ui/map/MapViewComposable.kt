@@ -23,7 +23,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.recon.dash.dash.nav.GeoPoint
-import com.recon.dash.ui.theme.color
+import com.recon.dash.ui.theme.DarkSurface
+import com.recon.dash.ui.theme.GoldAccent
+import com.recon.dash.ui.theme.OnSurface
+import com.recon.dash.ui.theme.shade
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -33,6 +36,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -79,6 +83,9 @@ private const val STOP_LAYER = "stop-layer"
 private const val STOP_ICON = "trip-stop"
 private const val WEATHER_SOURCE = "weather-source"
 private const val WEATHER_LAYER = "weather-layer"
+private const val TRACK_SOURCE = "track-source"
+private const val TRACK_LAYER = "track-layer"
+private const val TRACK_EDGE_LAYER = "track-edge-layer"
 
 /**
  * MapLibre map wrapper. The MapView + style are created ONCE and reused; the
@@ -124,6 +131,10 @@ fun MapViewComposable(
     // True when the map is full-bleed and its top sits under the status bar; false when the
     // caller already placed it below the status bar (e.g. via statusBarsPadding()).
     underStatusBar: Boolean = true,
+    /** A finished ride: drawn in gold with its ends marked, and kept whole in view when the map is resized. */
+    rideTrack: List<GeoPoint> = emptyList(),
+    /** False for a still picture of the map: it can't be panned or zoomed. */
+    interactive: Boolean = true,
 ) {
     val context = LocalContext.current
     // Texture mode: the default SurfaceView is a separate window layer that ignores fades, clips and
@@ -142,6 +153,8 @@ fun MapViewComposable(
     val tripStops = rememberUpdatedState(stops)
     val routeCameras = rememberUpdatedState(cameras)
     val weather = rememberUpdatedState(weatherStretches)
+    val track = rememberUpdatedState(rideTrack)
+    val gestures = rememberUpdatedState(interactive)
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
     // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
     // map actually reaches under it (a caller that already pads for the status bar would get
@@ -152,9 +165,12 @@ fun MapViewComposable(
     // The status bar height can still be 0 on the first composition, so it is read when the map is
     // ready and applied again whenever it changes.
     val compassTopPx = rememberUpdatedState(statusBarPx + with(density) { compassTop.roundToPx() })
+    val statusBar = rememberUpdatedState(statusBarPx)
     LaunchedEffect(compassTopPx.value) {
         mapRef[0]?.uiSettings?.setCompassMargins(0, compassTopPx.value, compassMarginPx, 0)
     }
+
+    LaunchedEffect(interactive) { mapRef[0]?.uiSettings?.setAllGesturesEnabled(interactive) }
 
     DisposableEffect(mapView, lifecycle) {
         mapView.onCreate(null)
@@ -200,6 +216,14 @@ fun MapViewComposable(
                 setStopPins(style, tripStops.value)
                 setCameraPins(style, routeCameras.value)
                 setWeatherLines(style, weather.value)
+                map.uiSettings.setAllGesturesEnabled(gestures.value)
+                if (track.value.isNotEmpty()) {
+                    setRideTrack(style, track.value)
+                    fitTrack(map, track.value, density.density, statusBar.value)
+                    mapView.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+                        if (r - l != oldR - oldL || b - t != oldB - oldT) fitTrack(map, track.value, density.density, statusBar.value)
+                    }
+                }
                 map.addOnMapLongClickListener { ll ->
                     val cb = longPress.value ?: return@addOnMapLongClickListener false
                     cb(GeoPoint(ll.latitude, ll.longitude)); true
@@ -713,13 +737,55 @@ private fun setLine(
     }
 }
 
+/** A ridden track in gold over a dark edge, with the ride list's own marks: a ring where it began, a dot where it ended. */
+private fun setRideTrack(style: Style, points: List<GeoPoint>) {
+    if (points.size < 2) return
+    style.addSource(GeoJsonSource(TRACK_SOURCE, LineString.fromLngLats(points.map { Point.fromLngLat(it.lng, it.lat) })))
+    for ((id, color, width) in listOf(Triple(TRACK_EDGE_LAYER, Color.BLACK, 7.5f), Triple(TRACK_LAYER, GoldAccent.toArgb(), 4.5f))) {
+        style.addLayer(
+            LineLayer(id, TRACK_SOURCE).withProperties(
+                PropertyFactory.lineColor(color),
+                PropertyFactory.lineWidth(width),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+            )
+        )
+    }
+    // Circles rather than pictures: nothing to load. The dark edge keeps both apart from the line.
+    val edge = Color.BLACK
+    val marks = listOf(
+        Triple("track-start", points.first(), arrayOf(
+            PropertyFactory.circleColor(DarkSurface.toArgb()), PropertyFactory.circleRadius(4.5f),
+            PropertyFactory.circleStrokeColor(OnSurface.toArgb()), PropertyFactory.circleStrokeWidth(3f))),
+        Triple("track-end", points.last(), arrayOf(
+            PropertyFactory.circleColor(GoldAccent.toArgb()), PropertyFactory.circleRadius(7f))),
+    )
+    for ((id, p, look) in marks) {
+        style.addSource(GeoJsonSource(id, Point.fromLngLat(p.lng, p.lat)))
+        style.addLayer(CircleLayer("$id-edge", id).withProperties(PropertyFactory.circleColor(edge), PropertyFactory.circleRadius(10f)))
+        style.addLayer(CircleLayer(id, id).withProperties(*look))
+    }
+}
+
+/** The whole track in view, north up, clear of the status bar and the buttons over the map's top. */
+private fun fitTrack(map: MapLibreMap, points: List<GeoPoint>, density: Float, statusBarPx: Int) {
+    if (points.size < 2) return
+    val b = LatLngBounds.Builder()
+    points.forEach { b.include(LatLng(it.lat, it.lng)) }
+    val side = (28 * density).toInt()
+    runCatching {
+        map.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 0.0, 0.0, side, statusBarPx + (48 * density).toInt(), side, side))
+        if (map.cameraPosition.zoom > 16.0) map.moveCamera(CameraUpdateFactory.zoomTo(16.0))
+    }
+}
+
 /** The weather over the route line and under the pins: one source, the colour on each feature. */
 private fun setWeatherLines(style: Style, stretches: List<com.recon.dash.weather.WeatherStretch>) {
     val geo = FeatureCollection.fromFeatures(
         stretches.map { s ->
             val line = LineString.fromLngLats(s.geometry.map { Point.fromLngLat(it.lng, it.lat) })
             Feature.fromGeometry(line).also {
-                it.addStringProperty("color", "#%06X".format(s.hazard.color.toArgb() and 0xFFFFFF))
+                it.addStringProperty("color", "#%06X".format(s.hazard.shade(s.likely).toArgb() and 0xFFFFFF))
             }
         },
     )

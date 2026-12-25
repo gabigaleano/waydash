@@ -28,7 +28,14 @@ class SettingsViewModel @Inject constructor(
     private val favoriteRepo: FavoriteRepository,
     private val router: Router,
     bikeArt: com.recon.dash.data.BikeArtStore,
+    private val plan: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
+
+    val tripWeather = plan.weather
+    val tripFuel = plan.fuelStops
+
+    fun toggleTripWeather() = plan.setWeather(!plan.weather.value)
+    fun toggleTripFuel() = plan.setFuelStops(!plan.fuelStops.value)
 
     val bike = bikeArt.look
     val bikeChosen = bikeArt.chosen
@@ -44,8 +51,6 @@ class SettingsViewModel @Inject constructor(
     val visibleSlots = _visibleSlots.asStateFlow()
 
 
-    private val _speedAlert = MutableStateFlow(config.speedAlertKmh)
-    val speedAlert = _speedAlert.asStateFlow()
 
 
     private val _autoConnect = MutableStateFlow(config.autoConnect)
@@ -94,7 +99,14 @@ class SettingsViewModel @Inject constructor(
         "com.amazon.mp3",
     )
 
-    private val speedAlertOptions = listOf(0, 60, 80, 100, 120)
+    private val _streetNames = MutableStateFlow(voiceManager.streetNames.value)
+    val streetNames = _streetNames.asStateFlow()
+
+    fun toggleStreetNames() {
+        val next = !_streetNames.value
+        voiceManager.setStreetNames(next)
+        _streetNames.value = next
+    }
 
     fun cycleVoiceMode() {
         val modes = VoiceMode.entries
@@ -112,14 +124,6 @@ class SettingsViewModel @Inject constructor(
         _musicApp.value = next
     }
 
-
-    fun cycleSpeedAlert() {
-        val current = _speedAlert.value
-        val idx = speedAlertOptions.indexOf(current)
-        val next = speedAlertOptions[((if (idx < 0) 0 else idx) + 1) % speedAlertOptions.size]
-        config.speedAlertKmh = next
-        _speedAlert.value = next
-    }
 
     fun toggleSlotVisibility(slot: FavoriteSlot) {
         val current = _visibleSlots.value.toMutableSet()

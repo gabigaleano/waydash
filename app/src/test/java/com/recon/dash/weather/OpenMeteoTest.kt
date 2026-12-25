@@ -28,6 +28,15 @@ class OpenMeteoTest {
         assertEquals(2, OpenMeteo.parse("[$place,$place]", 2)!!.size)
     }
 
+    @Test fun `counts the models that agree`() {
+        val body = """{"hourly":{"time":[3600,7200],
+            "precipitation_gfs_seamless":[0.5,null],"precipitation_ecmwf_ifs025":[0.2,1],"precipitation_icon_seamless":[0,0],
+            "precipitation_gem_seamless":[0,null],"precipitation_meteofrance_seamless":[0,null],
+            "weather_code_gfs_seamless":[95,null],"weather_code_icon_seamless":[3,3]}}"""
+        assertEquals(mapOf(3600L to Agreement(2.0, 1), 7200L to null), OpenMeteo.parseModels(body, 1)!!.single())
+        assertNull(OpenMeteo.parseModels(body, 2))
+    }
+
     @Test fun `rejects what was not asked for`() {
         assertNull(OpenMeteo.parse("[$place,$place]", 3))
         assertNull(OpenMeteo.parse("""{"error":true,"reason":"x"}""", 1))

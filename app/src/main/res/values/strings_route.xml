@@ -36,6 +36,8 @@
     <string name="route_stop_remove">Remove stop</string>
     <string name="route_stop_fuel">Fuel stop</string>
     <string name="route_error_no_route_stops">No route goes through all the stops</string>
+    <string name="weather_possible_storm">Possible thunderstorm</string>
+    <string name="weather_possible_rain">Possible rain</string>
     <string name="weather_now">Now</string>
     <string name="weather_loading">Checking the forecast…</string>
     <string name="weather_failed">No forecast right now</string>

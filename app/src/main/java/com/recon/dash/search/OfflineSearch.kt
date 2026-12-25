@@ -410,12 +410,34 @@ object OfflineSearch {
             ((lon - dLon) * E6).toLong(), ((lon + dLon) * E6).toLong()).map { it.toString() }.toTypedArray()
     }
 
+    /** Neighbourhood, town and province of a point [reverse] found in [address]; null without an index. */
+    suspend fun areaLine(address: String, lat: Double, lon: Double): String? = withContext(Dispatchers.IO) {
+        val d = open() ?: return@withContext null
+        // "Locality, Partido, Provincia", as [reverse] writes it.
+        val admin = address.split(", ").takeLast(2).joinToString(", ")
+        val locality = address.removeSuffix(admin).removeSuffix(", ").ifEmpty { null }
+        runCatching { Settlements.area(locality, admin.ifEmpty { null }, settlementsNear(d, lat, lon)).line() }.getOrNull()
+    }
+
+    private fun settlementsNear(d: SQLiteDatabase, lat: Double, lon: Double): List<Settlement> =
+        d.rawQuery("SELECT p.name, p.cat, l.text, p.lat, p.lon FROM place p LEFT JOIN label l ON l.id = p.admin_id " +
+            "WHERE p.kind='l' AND p.lat BETWEEN ? AND ? AND p.lon BETWEEN ? AND ?", boxArgs(lat, lon, 0.12)).use { c ->
+            buildList {
+                while (c.moveToNext()) add(Settlement(c.getString(0), c.getString(1), c.getString(2)?.ifEmpty { null },
+                    haversineKm(lat, lon, c.getLong(3) / E6, c.getLong(4) / E6)))
+            }
+        }
+
     private fun reverseIn(d: SQLiteDatabase, lat: Double, lon: Double): SearchResult? {
         fun label(id: Long): String? = if (id <= 0) null else
             d.rawQuery("SELECT text FROM label WHERE id=?", arrayOf(id.toString())).use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
             }?.ifEmpty { null }
-        fun area(locId: Long, adminId: Long) = listOfNotNull(label(locId), label(adminId)).joinToString(", ")
+        fun area(locId: Long, adminId: Long): String {
+            val locality = label(locId)
+            val a = Settlements.area(locality, label(adminId), settlementsNear(d, lat, lon))
+            return listOfNotNull(locality, a.admin).joinToString(", ")
+        }
         val here = GeoPoint(lat, lon)
 
         // 1. A named place right under the pin.

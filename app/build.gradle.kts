@@ -18,8 +18,9 @@ android {
         applicationId = "io.github.gabigaleano.rutalink"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        // The one number to raise for a release. Android compares the code: 0.1.0 is 100, 1.2.3 is 10203.
         versionName = "0.1.0"
+        versionCode = versionName!!.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -36,12 +37,30 @@ android {
             ?: "https://github.com/gabigaleano/rutalink-maps/releases/latest/download/manifest.json"
         buildConfigField("String", "REGION_MANIFEST_URL", "\"$manifestUrl\"")
 
+        // Where newer versions of the app are announced; UPDATE_URL in local.properties for a test server.
+        val updateUrl = localProp("UPDATE_URL") ?: "https://api.github.com/repos/gabigaleano/rutalink/releases/latest"
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
+
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
         }
         // 64-bit ARM only: every current phone, and it keeps the APK ~1/3 the size (the Valhalla
         // .so is ~130 MB per ABI). Add "armeabi-v7a" / "x86_64" back for old phones / emulators.
         ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // Optional: DEBUG_KEYSTORE=<path> in local.properties signs debug builds with a shared debug key,
+    // so builds from different PCs can update the same install. Default: ~/.android/debug.keystore.
+    val debugKeystore = rootProject.file("local.properties").takeIf { it.exists() }
+        ?.readLines()?.firstOrNull { it.startsWith("DEBUG_KEYSTORE=") }
+        ?.substringAfter("=")?.trim()?.takeIf { it.isNotEmpty() }
+    if (debugKeystore != null) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(debugKeystore)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

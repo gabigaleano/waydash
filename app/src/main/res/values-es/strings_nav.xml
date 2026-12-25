@@ -2,7 +2,6 @@
 <resources>
     <string name="nav_battery_saver_warning">El ahorro de batería está ACTIVADO: desactívelo para tener GPS confiable con la pantalla bloqueada.</string>
     <string name="nav_wifi_off_warning">El Wi-Fi está APAGADO: toque para encenderlo y conectar con el tablero.</string>
-    <string name="nav_slow_down">REDUZCA LA VELOCIDAD</string>
     <string name="nav_ended">Navegación finalizada</string>
     <string name="nav_stat_distance">Distancia</string>
     <string name="nav_stat_time">Tiempo</string>
@@ -51,4 +50,8 @@
     <string name="nav_camera_both">Cámara de semáforo y radar a %1$s</string>
     <string name="nav_camera_max">, máx. %1$d</string>
     <string name="nav_say_camera_max">. Máxima %1$d</string>
+    <string name="nav_weather_ahead">%1$d km</string>
+    <string name="nav_weather_left">%1$d km más</string>
+    <string name="nav_say_weather_ahead">%1$s en %2$s</string>
+    <string name="nav_say_weather_inside">%1$s durante %2$s</string>
 </resources>

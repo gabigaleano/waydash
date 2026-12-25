@@ -17,6 +17,7 @@
     <string name="voice_sharp_right">gire cerrado a la derecha</string>
     <string name="voice_uturn">dé la vuelta en U</string>
     <string name="voice_roundabout">entre a la rotonda</string>
+    <string name="voice_roundabout_leave">salga de la rotonda</string>
     <string name="voice_roundabout_exit">en la rotonda, tome la %1$s salida</string>
     <string-array name="voice_ordinals">
         <item>primera</item><item>segunda</item><item>tercera</item><item>cuarta</item>

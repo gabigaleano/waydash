@@ -641,6 +641,7 @@ class DashViewModel @Inject constructor(
                         // the real GPS position once off it (same as the phone); bearing is
                         // travel-up; the route is split into traveled (grey) + ahead (blue).
                         val marker = progress.markerPosition
+                        val eta = if (progress.arrived) null else dashEta(context, progress.etaSeconds)
                         renderer.draw(canvas, MapRenderer.Frame(
                             centerLat = marker.lat,
                             centerLng = marker.lng,
@@ -654,11 +655,14 @@ class DashViewModel @Inject constructor(
                             destName = destName.ifBlank { null },
                             route = progress.aheadGeometry,
                             travelledRoute = progress.traveledGeometry,
+                            etaPrimary = eta?.first,
+                            etaSecondary = eta?.second,
                             rerouting = progress.offRoute,
                             fuelPill = navSessionManager.fuelPill.value,
                             speedSign = navSessionManager.speedSign.value,
                             cameras = navSessionManager.cameraPins.value,
                             cameraAlert = navSessionManager.cameraAlert.value,
+                            weather = navSessionManager.weatherBadge.value,
                         ))
                     } else {
                         renderer.draw(canvas, MapRenderer.Frame(

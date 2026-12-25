@@ -32,6 +32,8 @@ class RouteWeatherTest {
         val code: Int? = 0,
         val gusts: Double? = 10.0,
         val visibility: Double? = 20_000.0,
+        val rainModels: Int? = null,
+        val stormModels: Int = 0,
     )
 
     /** Hourly values from 14:00 to 22:00; hours not listed are a clear day. */
@@ -46,6 +48,7 @@ class RouteWeatherTest {
             code = rows.map { it.code },
             gusts = rows.map { it.gusts },
             visibility = rows.map { it.visibility },
+            agreement = rows.map { at -> at.rainModels?.let { Agreement(it.toDouble(), at.stormModels) } },
         )
     }
 
@@ -123,6 +126,11 @@ class RouteWeatherTest {
         assertEquals(3_000_000.0, points.last().meters, 1e-9)
     }
 
+    @Test fun `short routes are looked at more closely`() {
+        assertEquals(listOf(0.0, 10_000.0, 20_000.0, 30_000.0), RouteWeather.sample(straight(30_000.0)).map { it.meters })
+        assertEquals(5, RouteWeather.sample(straight(60_000.0)).size)
+    }
+
     @Test fun `short and degenerate routes`() {
         assertEquals(2, RouteWeather.sample(straight(300.0)).size)
         assertEquals(1, RouteWeather.sample(straight(0.0)).size)
@@ -171,22 +179,62 @@ class RouteWeatherTest {
     }
 
     @Test fun `only the most severe of what falls, wind and fog on their own`() {
-        val f = forecast(14 to At(code = 96, precipitation = 8.0, probability = 90, snowfall = 0.5, gusts = 70.0, visibility = 500.0))
+        val f = forecast(14 to At(code = 96, precipitation = 8.0, probability = 90, snowfall = 0.5, gusts = 70.0, visibility = 500.0, rainModels = 4, stormModels = 2))
         val report = evaluate(f, hour(14))
         assertEquals(listOf(Hazard.STORM, Hazard.WIND, Hazard.FOG), report.segments.map { it.hazard })
         assertTrue(report.segments.first().possibleHail)
     }
 
     @Test fun `rain thresholds`() {
-        fun rain(mm: Double, probability: Int?, code: Int = 3) =
-            Hazard.RAIN in hazards(forecast(14 to At(precipitation = mm, probability = probability, code = code)), hour(14))
-        assertTrue(rain(0.2, 30))
-        assertTrue(rain(0.2, null))
-        assertTrue(rain(0.0, 50))
-        assertTrue(rain(0.2, 10, code = 80))
-        assertFalse(rain(0.2, 29))
-        assertFalse(rain(0.1, null))
-        assertFalse(rain(0.0, 49, code = 61))
+        /** Null is no mention, false possible, true likely. */
+        fun rain(probability: Int?, models: Int?, mm: Double = 1.0) = evaluate(
+            forecast(14 to At(precipitation = mm, probability = probability, code = 61, rainModels = models)), hour(14),
+        ).segments.singleOrNull()?.also { assertEquals(Hazard.RAIN, it.hazard) }?.likely
+        assertEquals(null, rain(52, 1))
+        assertEquals(false, rain(52, 4))
+        assertEquals(true, rain(60, 5))
+        assertEquals(true, rain(90, 3))
+        assertEquals(null, rain(10, 3))
+        // Without the other models.
+        assertEquals(null, rain(50, null))
+        assertEquals(null, rain(60, null))
+        assertEquals(false, rain(75, null))
+        assertEquals(true, rain(90, null))
+        assertEquals(false, rain(null, null))
+        assertEquals(null, rain(null, null, mm = 0.1))
+    }
+
+    @Test fun `unsure rain is mentioned only with enough of it`() {
+        fun rain(probability: Int, models: Int, mm: Double) = evaluate(
+            forecast(14 to At(precipitation = mm, probability = probability, code = 61, rainModels = models)), hour(14),
+        ).segments.isNotEmpty()
+        // 51 %
+        assertTrue(rain(52, 4, 0.3))
+        assertFalse(rain(52, 4, 0.2))
+        // 31 %, however much is expected; and 85 %, however little.
+        assertFalse(rain(52, 2, 9.0))
+        assertTrue(rain(90, 5, 0.0))
+        assertTrue(evaluate(forecast(14 to At(precipitation = 0.6, probability = 52, code = 61, rainModels = 2)), hour(14)).allClear)
+    }
+
+    /** Buenos Aires, 23 December 2026: "storm, 52 %" under a clear sky. */
+    @Test fun `a storm needs a second model to be called one`() {
+        fun report(rainModels: Int, stormModels: Int, probability: Int = 52) = evaluate(
+            forecast(14 to At(precipitation = 1.0, probability = probability, code = 95, rainModels = rainModels, stormModels = stormModels)), hour(14),
+        ).segments.map { Triple(it.hazard, it.likely, it.maxProbability) }
+        assertEquals(emptyList<Any>(), report(1, 0))
+        assertEquals(emptyList<Any>(), report(1, 1))
+        // Leaving that storm out must not take the possible rain with it.
+        assertEquals(listOf(Triple(Hazard.RAIN, false, 51)), report(4, 1))
+        assertEquals(listOf(Triple(Hazard.STORM, true, 41)), report(3, 2))
+        // Rain that will come is told beside a storm that may not.
+        assertEquals(listOf(Hazard.STORM to false, Hazard.RAIN to true), report(5, 1, 90).map { it.first to it.second })
+    }
+
+    @Test fun `agreement counts the models that answered`() {
+        assertEquals(Agreement(2.0, 1), Agreement.of(listOf(0.2, 0.1, 3.0, 0.0, 0.0), listOf(53, 0, 95, 0, 0)))
+        assertEquals(Agreement(5.0, 0), Agreement.of(listOf(0.2, 0.3, 3.0), listOf(53, 53, 61)))
+        assertEquals(null, Agreement.of(listOf(1.0, 1.0), listOf(95, 95)))
     }
 
     // Just past the last stamp the hour that covers the pass is missing.
@@ -210,9 +258,9 @@ class RouteWeatherTest {
     @Test fun `consecutive points group into segments, two hazards at once`() {
         val points = RouteWeather.sample(straight(100_000.0, seconds = 3_600.0))
         val dry = forecast()
-        val wet = forecast(15 to At(precipitation = 1.0, probability = 60, gusts = 65.0))
-        val wetter = forecast(15 to At(precipitation = 3.0, probability = 90))
-        val later = forecast(16 to At(precipitation = 1.0, probability = 60, gusts = 65.0))
+        val wet = forecast(15 to At(precipitation = 1.0, probability = 60, gusts = 65.0, rainModels = 5))
+        val wetter = forecast(15 to At(precipitation = 3.0, probability = 90, rainModels = 5))
+        val later = forecast(16 to At(precipitation = 1.0, probability = 60, gusts = 65.0, rainModels = 5))
         val report = RouteWeather.evaluate(points, listOf(dry, wet, wetter, null, later), (hour(14) + 60) * 1000)
 
         assertEquals(
@@ -224,7 +272,7 @@ class RouteWeatherTest {
         assertEquals(62_500.0, first.toMeters, 1e-9)
         assertEquals((hour(14) + 60 + 450) * 1000, first.fromTime)
         assertEquals((hour(14) + 60 + 2_250) * 1000, first.toTime)
-        assertEquals(90, first.maxProbability)
+        assertEquals(85, first.maxProbability)
         assertEquals(3.0, first.maxPrecipitation!!, 1e-9)
         assertEquals(65.0, first.maxGust!!, 1e-9)
         assertEquals(listOf(Stretch(62_500.0, 87_500.0)), report.noForecast)

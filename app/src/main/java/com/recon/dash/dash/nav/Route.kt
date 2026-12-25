@@ -67,6 +67,12 @@ data class Maneuver(
     val valhallaLengthM: Double = 0.0,
     /** Name of the road this maneuver travels along (Valhalla street_names); empty if unnamed. */
     val streetName: String = "",
+    /** Valhalla's spoken cue for the approach ("Gire a la derecha en Avenida Corrientes."), with the
+     *  road name and exit signs; empty when the route came from elsewhere (OSRM). */
+    val verbalAlert: String = "",
+    /** Valhalla's spoken cue for the turn itself. When the next turn follows right after, it already
+     *  says both ("Gire a la derecha. Luego, gire a la izquierda."). Empty when not from Valhalla. */
+    val verbalPre: String = "",
 ) {
     /**
      * Dash maneuver glyph byte for the big arrow (05 02), per the rider's calibration table below.

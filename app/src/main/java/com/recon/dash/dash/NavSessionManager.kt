@@ -8,6 +8,7 @@ import com.recon.dash.dash.nav.Route
 import com.recon.dash.fuel.FuelStation
 import com.recon.dash.trip.TripStop
 import com.recon.dash.util.NavLog
+import com.recon.dash.weather.Hazard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
@@ -152,6 +153,18 @@ class NavSessionManager @Inject constructor() {
         _speedSign.value = signShown(roadSign, alert, speedKmh)
     }
 
+    /** Weather ahead, for the dash map: [text] is how far it is, or how much of it is left. */
+    data class WeatherBadge(val hazard: Hazard, val text: String)
+
+    private val _weatherBadge = MutableStateFlow<WeatherBadge?>(null)
+    val weatherBadge = _weatherBadge.asStateFlow()
+
+    fun setWeatherBadge(badge: WeatherBadge?) { _weatherBadge.value = badge }
+
+    private class Fix(val pos: GeoPoint, val speedMps: Float, val accuracyM: Float, val bearingDeg: Float?)
+
+    private var lastFix: Fix? = null
+
     private var engine: NavEngine? = null
 
     // Live-traffic correction on the offline ETA (1.0 = no traffic data). Kept across reroutes —
@@ -184,6 +197,7 @@ class NavSessionManager @Inject constructor() {
         _destinationName.value = destination
         _isNavigating.value = true
         engine = NavEngine(route)          // fresh progress cursor for the new route
+        lastFix = null
         _progress.value = null
         trafficFactor = 1.0
         lastOfflineEtaS = 0.0
@@ -193,10 +207,13 @@ class NavSessionManager @Inject constructor() {
 
     /** Reroute: swap in the new route AND reset the progress cursor to match it. */
     fun updateRoute(route: Route) {
-        _activeRoute.value = route
-        engine = NavEngine(route)
-        _progress.value = null
+        val eng = NavEngine(route)
+        engine = eng
         offRouteSuppressedUntilMs = System.currentTimeMillis() + graceMs
+        _activeRoute.value = route
+        // Placed on the new route right away with the last fix. Waiting for the next one left the
+        // dash on its blank "waiting for GPS" frame for up to a second at every reroute.
+        _progress.value = lastFix?.let { snapshot(eng, it).second }
         NavLog.event("route_swapped", "m=${route.totalMeters.toInt()} man=${route.maneuvers.size}")
     }
 
@@ -207,21 +224,39 @@ class NavSessionManager @Inject constructor() {
     fun onLocationUpdate(lat: Double, lng: Double, speedMps: Float, accuracyM: Float, bearingDeg: Float? = null): NavProgress? {
         _latestPosition.value = NavUpdate(lat, lng, speedMps, System.currentTimeMillis())
         val eng = engine ?: return null
-        val p = eng.update(GeoPoint(lat, lng), speedMps, accuracyM, bearingDeg)
+        val fix = Fix(GeoPoint(lat, lng), speedMps, accuracyM, bearingDeg)
+        lastFix = fix
+        val (p, snapshot) = snapshot(eng, fix)
+        _progress.value = snapshot
+        NavLog.fix(
+            lat = lat, lng = lng, accM = accuracyM, snapM = p.snapDistanceM,
+            cumM = p.traveledMeters, remM = p.remainingMeters, dManM = p.distanceToManeuverM,
+            maneuver = p.nextManeuver?.instruction, offRoute = snapshot.offRoute,
+            arrived = p.arrived, speedMps = speedMps,
+            // Glyph ground-truth: the exact byte + type the dash was sent this fix.
+            maneuverType = p.nextManeuver?.type?.name,
+            glyphCode = p.nextManeuver?.dashCode,
+            exitCount = p.nextManeuver?.roundaboutExitCount,
+        )
+        return snapshot
+    }
+
+    private fun snapshot(eng: NavEngine, fix: Fix): Pair<NavEngine.Progress, NavProgress> {
+        val p = eng.update(fix.pos, fix.speedMps, fix.accuracyM, fix.bearingDeg)
         lastOfflineEtaS = p.etaSeconds
         val (traveled, ahead) = eng.split(p)
         // Honor the post-reroute grace window: don't surface off-route while the new route settles.
         val offRoute = p.offRoute && System.currentTimeMillis() >= offRouteSuppressedUntilMs
         val markerBearing = when {
             p.puckOnRoute -> p.routeBearing
-            bearingDeg != null && speedMps > 2f -> bearingDeg.toDouble()
+            fix.bearingDeg != null && fix.speedMps > 2f -> fix.bearingDeg.toDouble()
             else -> lastMarkerBearing
         }
         lastMarkerBearing = markerBearing
-        val snapshot = NavProgress(
+        return p to NavProgress(
             snapped = p.snapped,
             bearing = p.routeBearing,
-            markerPosition = if (p.puckOnRoute) p.snapped else GeoPoint(lat, lng),
+            markerPosition = if (p.puckOnRoute) p.snapped else fix.pos,
             markerBearing = markerBearing,
             traveledGeometry = traveled,
             aheadGeometry = ahead,
@@ -238,18 +273,6 @@ class NavSessionManager @Inject constructor() {
             snapDistanceM = p.snapDistanceM,
             currentStreet = p.currentStreet,
         )
-        _progress.value = snapshot
-        NavLog.fix(
-            lat = lat, lng = lng, accM = accuracyM, snapM = p.snapDistanceM,
-            cumM = p.traveledMeters, remM = p.remainingMeters, dManM = p.distanceToManeuverM,
-            maneuver = p.nextManeuver?.instruction, offRoute = offRoute,
-            arrived = p.arrived, speedMps = speedMps,
-            // Glyph ground-truth: the exact byte + type the dash was sent this fix.
-            maneuverType = p.nextManeuver?.type?.name,
-            glyphCode = p.nextManeuver?.dashCode,
-            exitCount = p.nextManeuver?.roundaboutExitCount,
-        )
-        return snapshot
     }
 
     /** [reason] only goes to the log, to tell a tap on "End Navigation" from the screen going away. */
@@ -268,6 +291,8 @@ class NavSessionManager @Inject constructor() {
         _speedSign.value = null
         _cameraPins.value = emptyList()
         _cameraAlert.value = null
+        _weatherBadge.value = null
+        lastFix = null
         engine = null
         trafficFactor = 1.0
         lastOfflineEtaS = 0.0

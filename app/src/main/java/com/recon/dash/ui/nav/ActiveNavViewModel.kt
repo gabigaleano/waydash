@@ -29,7 +29,12 @@ import com.recon.dash.fuel.FuelStations
 import com.recon.dash.fuel.OnlineFuelStations
 import com.recon.dash.fuel.RideFuel
 import com.recon.dash.fuel.RouteStation
+import com.recon.dash.ui.route.label
 import com.recon.dash.util.DebugLog
+import com.recon.dash.weather.OpenMeteo
+import com.recon.dash.weather.RideForecast
+import com.recon.dash.weather.RouteWeather
+import com.recon.dash.weather.WeatherPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +67,6 @@ data class NavDisplayState(
     val offRoute: Boolean = false,
     /** Off-route confirmed and a new route is being computed — the card shows "Rerouting…". */
     val rerouting: Boolean = false,
-    val speedAlertActive: Boolean = false,
     /** Posted limit for the stretch the rider is on (offline OSM data), null when unknown. */
     val speedLimit: com.recon.dash.speed.SpeedLimit? = null,
     /** Current GPS speed in km/h, null while not moving / no fix. */
@@ -92,6 +96,7 @@ class ActiveNavViewModel @Inject constructor(
     private val trafficEta: com.recon.dash.dash.nav.TrafficEta,
     private val router: Router,
     private val tripStore: com.recon.dash.trip.TripStore,
+    private val tripPlanPrefs: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
 
     companion object {
@@ -117,6 +122,10 @@ class ActiveNavViewModel @Inject constructor(
         private const val FUEL_NEAR_M = 2_000.0
         private const val PILL_WITHIN_M = 15_000.0
         private const val STOP_REACHED_M = 80.0
+        private const val WEATHER_CHECK_MS = 60_000L
+        private const val WEATHER_SAY_M = 10_000.0
+        /** The same hazard is spoken again only after not being close for this long. */
+        private const val WEATHER_REPEAT_MS = 15 * 60_000L
         private const val STOP_NEAR_M = 1_000.0
         private const val STOP_SKIPPED_M = 3_000.0    // a divided road may need km to turn back
         /** A stop of the rider's counts as reached this close, or once the route's point for it is behind. */
@@ -482,6 +491,53 @@ class ActiveNavViewModel @Inject constructor(
         voiceManager?.announceFuel(words)
     }
 
+    // ── Weather ahead: a badge on the dash and one spoken warning ──
+
+    private val forecast = RideForecast()
+    /** Where the forecast is needed along the route with this id. */
+    private var weatherPoints: Pair<Long, List<WeatherPoint>>? = null
+    private var weatherJob: Job? = null
+    private var weatherCheckedAtMs = 0L
+    /** When each hazard was last close, so a reroute or a passing gap does not repeat the warning. */
+    private val weatherSeenMs = HashMap<com.recon.dash.weather.Hazard, Long>()
+
+    private fun updateWeather(progress: NavProgress) {
+        val r = route ?: return
+        if (!tripPlanPrefs.weather.value || progress.arrived) return navSessionManager.setWeatherBadge(null)
+        if (progress.offRoute || progress.offRouteSuspect) return
+        val now = System.currentTimeMillis()
+        val traveled = r.totalMeters - progress.remainingMeters
+        val points = weatherPoints?.takeIf { it.first == r.routeId }?.second
+            ?: RouteWeather.sample(r).also { weatherPoints = r.routeId to it }
+
+        if (weatherJob?.isActive != true && now - weatherCheckedAtMs >= WEATHER_CHECK_MS) {
+            weatherCheckedAtMs = now
+            val stale = forecast.stale(points, traveled, now)
+            // Without internet the last forecast stays in use until it is too old.
+            if (stale.isNotEmpty()) weatherJob = viewModelScope.launch(Dispatchers.IO) {
+                if (!com.recon.dash.search.OfflineSearch.hasInternet()) return@launch
+                val got = OpenMeteo.forecast(stale.map { it.location })
+                com.recon.dash.util.NavLog.event("weather", "asked=${stale.size} ok=${got != null}")
+                if (got != null) forecast.add(stale, got, System.currentTimeMillis())
+            }
+        }
+
+        val ahead = forecast.ahead(r, points, traveled, now) ?: return navSessionManager.setWeatherBadge(null)
+        navSessionManager.setWeatherBadge(NavSessionManager.WeatherBadge(
+            ahead.hazard,
+            context.getString(if (ahead.inside) R.string.nav_weather_left else R.string.nav_weather_ahead, ahead.km),
+        ))
+        if (!ahead.inside && ahead.meters > WEATHER_SAY_M) return
+        val seen = weatherSeenMs.put(ahead.hazard, now)
+        if (seen != null && now - seen < WEATHER_REPEAT_MS) return
+        val words = context.getString(
+            if (ahead.inside) R.string.nav_say_weather_inside else R.string.nav_say_weather_ahead,
+            context.getString(ahead.hazard.label), spokenKm(ahead.km * 1000.0),
+        )
+        com.recon.dash.util.NavLog.event("weather_ahead", words)
+        voiceManager?.announceWeather(words)
+    }
+
     private fun stopName(s: FuelStation?) = s?.name?.ifBlank { null } ?: context.getString(R.string.nav_fuel_station)
     private fun spokenKm(m: Double): String =
         Math.round(m / 1000).coerceAtLeast(1).toInt().let { context.resources.getQuantityString(R.plurals.nav_spoken_km, it, it) }
@@ -590,11 +646,8 @@ class ActiveNavViewModel @Inject constructor(
                 // "nav started" event; only the initial route starts navigation.
                 if (isReroute) {
                     navSessionManager.updateRoute(result.route)
-                    // updateRoute() nulls the progress snapshot and the new engine won't emit
-                    // traveled/ahead geometry until the NEXT GPS fix (~1s away). The nav map draws
-                    // those two flows, so without this the whole route line vanishes for that gap —
-                    // the "map goes black during a detour" bug. Seed the map immediately: the entire
-                    // new route is "ahead" (cursor reset to 0), nothing traveled yet.
+                    // This fraction is only recomputed at the NEXT GPS fix (~1s away): until then
+                    // the whole new route is "ahead", nothing traveled yet.
                     _traveledFraction.value = 0f
                 } else navSessionManager.startNavigation(result.route, destName)
                 val r = result.route
@@ -761,9 +814,7 @@ class ActiveNavViewModel @Inject constructor(
         }
         _traveledFraction.value = traveledFraction(progress)
 
-        val threshold = dashConfig.speedAlertKmh
         val speedKmh = speed * 3.6f
-        val alertActive = threshold > 0 && speedKmh > threshold
         // Posted limit by distance along the route (unknown while off it — the old route's limit
         // would be for a different street).
         val limit = route?.let { r ->
@@ -786,7 +837,6 @@ class ActiveNavViewModel @Inject constructor(
             arrived = progress.arrived,
             offRoute = progress.offRoute,
             rerouting = progress.offRoute || rerouteInFlight,
-            speedAlertActive = alertActive,
             batterySaverOn = isBatterySaverOn(),
             speedLimit = limit,
             currentSpeedKmh = if (speedKmh >= 3f) Math.round(speedKmh) else null,
@@ -807,6 +857,7 @@ class ActiveNavViewModel @Inject constructor(
         updateUserStop(progress, rawPos)
         updateCamera(progress)
         updateFuel(progress, rawPos, speed)
+        updateWeather(progress)
 
         if (progress.arrived && !arrivedHandled) {
             // Reached the destination — end navigation once, save the ride, and let the screen

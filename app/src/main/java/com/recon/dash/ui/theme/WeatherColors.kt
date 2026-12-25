@@ -1,6 +1,7 @@
 package com.recon.dash.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.recon.dash.weather.Hazard
 
 /**
@@ -17,6 +18,9 @@ val Hazard?.color: Color
         Hazard.FOG -> TileBrown
         null -> TileGray
     }
+
+/** Dimmed when it may well not happen. */
+fun Hazard?.shade(likely: Boolean): Color = if (likely) color else lerp(color, DarkSurface, 0.5f)
 
 /** The route line on the phone map; the ribbon of the preview copies it. */
 val RouteBlue = Color(0xFF4285F4)

@@ -28,4 +28,6 @@
     <string name="history_fuel_cost">Costo nafta</string>
     <string name="history_navigate_again">Navegar de nuevo</string>
     <string name="history_delete">Eliminar viaje</string>
+    <string name="history_map_expand">Ver el mapa en pantalla completa</string>
+    <string name="history_map_shrink">Achicar el mapa</string>
 </resources>
