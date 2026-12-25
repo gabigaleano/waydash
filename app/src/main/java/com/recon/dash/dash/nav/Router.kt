@@ -55,33 +55,57 @@ sealed class RouterResult {
 /**
  * Ride mode — a preset of Valhalla motorcycle-costing values. Valhalla has no named "modes"; it's
  * one `motorcycle` costing shaped by 0..1 preference knobs. These presets pick sensible bundles:
- *   use_highways    0=avoid .. 1=prefer   (default 0.5 = neutral)
- *   use_trails      willingness to use rough/unpaved tracks (motorcycle-specific)
- *   avoidBadSurfaces 0=allow rough .. 1=strongly avoid unpaved
- *   shortest        true = minimize distance, ignore time
+ *   use_highways    0=avoid .. 1=prefer   (0.5 = neutral)
+ *   use_distance    0=only time counts .. 1=only distance. Not Valhalla's `shortest`, nor 1: both
+ *                   drop the toll penalty, and `shortest` also takes any dirt road that saves metres.
+ *   use_curvature   0.5=neutral .. 1=prefer winding roads
+ * Unpaved roads are the rider's own choice in every mode: [RouteOptions.allowGravel].
  * In every mode the `motorcycle` costing still honors OSM access tags, so it won't route onto a
  * road tagged motorcycle=no (e.g. a bike-banned expressway) regardless of preset.
  */
 enum class RideMode(
     val label: String,
     val useHighways: Double,
-    val useTrails: Double,
-    val avoidBadSurfaces: Double,
-    val shortest: Boolean,
+    val useDistance: Double = 0.0,
+    val useCurvature: Double = 0.5,
 ) {
-    FASTEST("Fastest", useHighways = 0.9, useTrails = 0.0, avoidBadSurfaces = 0.75, shortest = false),
-    BALANCED("Balanced", useHighways = 0.5, useTrails = 0.0, avoidBadSurfaces = 0.5, shortest = false),
-    AVOID_HIGHWAYS("Avoid highways", useHighways = 0.1, useTrails = 0.0, avoidBadSurfaces = 0.5, shortest = false),
-    EXPLORE("Explore", useHighways = 0.3, useTrails = 0.6, avoidBadSurfaces = 0.1, shortest = false),
-    SHORTEST("Shortest", useHighways = 0.5, useTrails = 0.2, avoidBadSurfaces = 0.25, shortest = true),
+    FASTEST("Fastest", useHighways = 0.9),
+    BALANCED("Balanced", useHighways = 0.5),
+    AVOID_HIGHWAYS("Avoid highways", useHighways = 0.1),
+    EXPLORE("Explore", useHighways = 0.5, useCurvature = 0.9),
+    SHORTEST("Shortest", useHighways = 0.5, useDistance = 0.9),
 }
 
 data class RouteOptions(
     val mode: RideMode = RideMode.BALANCED,
     val avoidTolls: Boolean = false,
+    /** Unpaved roads count like any other. Off, they are taken only when there is hardly another way. */
+    val allowGravel: Boolean = false,
     val avoidFerries: Boolean = false,
     val alternativeRoutes: Boolean = true,
-)
+) {
+    /** The rider asked for nothing that takes the route away from the quickest one. */
+    val isPlain: Boolean get() = (mode == RideMode.FASTEST || mode == RideMode.BALANCED) && !avoidTolls && !allowGravel
+
+    /** What the rider chose, as "EXPLORE-notolls-gravel": for the saved trip and the navigation's address. */
+    fun encode(): String =
+        listOfNotNull(mode.name, NO_TOLLS.takeIf { avoidTolls }, GRAVEL.takeIf { allowGravel }).joinToString("-")
+
+    companion object {
+        private const val NO_TOLLS = "notolls"
+        private const val GRAVEL = "gravel"
+
+        /** Anything missing or unknown is left at its default. */
+        fun decode(s: String?): RouteOptions {
+            val parts = s.orEmpty().split('-')
+            return RouteOptions(
+                mode = RideMode.entries.firstOrNull { it.name in parts } ?: RideMode.BALANCED,
+                avoidTolls = NO_TOLLS in parts,
+                allowGravel = GRAVEL in parts,
+            )
+        }
+    }
+}
 
 /**
  * On-device routing via Valhalla. Fully offline once the tile extract is loaded.
@@ -104,6 +128,11 @@ class Router(private val context: Context) {
         // tile_dir path crashes the mobile .so; a proper tar works.
         private const val TILE_EXTRACT_NAME = "valhalla_tiles.tar"
         private const val ROUTE_TIMEOUT_MS = 8_000L
+        // Seconds a toll booth "costs" when avoiding tolls. use_tolls = 0 alone still went through
+        // one in 8 of 11 trips; 3600 did too with curves on. SHORTEST counts only a tenth of it.
+        private const val AVOID_TOLL_BOOTH_PENALTY_S = 36_000
+        // Above this, curves win over asphalt: long dirt detours when gravel is allowed.
+        private const val MAX_CURVATURE_WITH_GRAVEL = 0.8
 
         /** Pure request builder (JVM-testable). */
         internal fun buildRequest(
@@ -129,10 +158,14 @@ class Router(private val context: Context) {
             val moto = JSONObject()
             val mode = options.mode
             moto.put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
+            if (options.avoidTolls) moto.put("toll_booth_penalty", AVOID_TOLL_BOOTH_PENALTY_S)
             moto.put("use_highways", mode.useHighways)
-            moto.put("use_trails", mode.useTrails)
-            moto.put("avoid_bad_surfaces", mode.avoidBadSurfaces)
-            if (mode.shortest) moto.put("shortest", true)
+            // 0 avoids unpaved roads strongly, 0.5 is indifferent to them.
+            moto.put("use_trails", if (options.allowGravel) 0.5 else 0.0)
+            if (mode.useDistance > 0.0) moto.put("use_distance", mode.useDistance)
+            if (mode.useCurvature != 0.5) {
+                moto.put("use_curvature", if (options.allowGravel) minOf(mode.useCurvature, MAX_CURVATURE_WITH_GRAVEL) else mode.useCurvature)
+            }
             moto.put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
             costingOptions.put("motorcycle", moto)
             root.put("costing_options", costingOptions)

@@ -2,6 +2,7 @@ package com.recon.dash.trip
 
 import android.content.Context
 import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.fuel.FuelStation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,12 +12,13 @@ import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** A trip under way: where to, the stops still ahead, and when it was last saved. */
+/** A trip under way: where to, the stops still ahead, how to ride there, and when it was last saved. */
 data class SavedTrip(
     val destName: String,
     val destination: GeoPoint,
     val stops: List<TripStop>,
     val savedAtMs: Long,
+    val options: RouteOptions = RouteOptions(),
 )
 
 /**
@@ -38,6 +40,7 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
             .put("lat", t.destination.lat)
             .put("lng", t.destination.lng)
             .put("at", t.savedAtMs)
+            .put("options", t.options.encode())
             .put("stops", JSONArray().apply {
                 t.stops.forEach { s ->
                     put(JSONObject().put("name", s.name).put("lat", s.location.lat).put("lng", s.location.lng)
@@ -55,7 +58,8 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
                 val name = s.optString("name")
                 if (s.optBoolean("fuel")) TripStop.fuel(FuelStation(name, at)) else TripStop(name, at)
             }
-            SavedTrip(o.getString("name"), GeoPoint(o.getDouble("lat"), o.getDouble("lng")), stops, o.getLong("at"))
+            SavedTrip(o.getString("name"), GeoPoint(o.getDouble("lat"), o.getDouble("lng")), stops, o.getLong("at"),
+                RouteOptions.decode(o.optString("options")))
         }.getOrNull()
 
         /** [t] if it is still worth offering at [nowMs]. */
@@ -69,8 +73,8 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
     /** The trip that can be continued, null when there is none. */
     val trip = _trip.asStateFlow()
 
-    fun save(destName: String, destination: GeoPoint, stops: List<TripStop>) {
-        val t = SavedTrip(destName, destination, stops, System.currentTimeMillis())
+    fun save(destName: String, destination: GeoPoint, stops: List<TripStop>, options: RouteOptions) {
+        val t = SavedTrip(destName, destination, stops, System.currentTimeMillis(), options)
         prefs.edit().putString(KEY, encode(t)).apply()
         _trip.value = t
     }

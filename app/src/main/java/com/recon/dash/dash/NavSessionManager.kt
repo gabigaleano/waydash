@@ -100,6 +100,20 @@ class NavSessionManager @Inject constructor() {
         if (i >= 0) setStops(_stops.value.filterIndexed { j, _ -> j != i })
     }
 
+    /**
+     * The route picked in the preview, worked out [from] there. [online]: it came from the internet.
+     * [alternative]: the rider preferred it to the router's first choice.
+     */
+    class PlannedRoute(val route: Route, val from: GeoPoint, val online: Boolean, val alternative: Boolean)
+
+    private var plannedRoute: PlannedRoute? = null
+
+    /** For the navigation about to open; see [takePlannedRoute]. */
+    fun planRoute(planned: PlannedRoute?) { plannedRoute = planned }
+
+    /** Hands the planned route over, once. */
+    fun takePlannedRoute(): PlannedRoute? = plannedRoute.also { plannedRoute = null }
+
     /** Short fuel advice for the dash map, null when there is none. */
     private val _fuelPill = MutableStateFlow<String?>(null)
     val fuelPill = _fuelPill.asStateFlow()

@@ -55,7 +55,7 @@ import com.recon.dash.ui.theme.TileBlue
 
 @Composable
 fun RoutePreviewScreen(
-    onStartNav: () -> Unit,
+    onStartNav: (com.recon.dash.dash.nav.RouteOptions) -> Unit,
     onBack: () -> Unit,
     onDownloadRegion: () -> Unit = {},
     /** Choose the place of a stop: -1 adds one, otherwise replaces the stop at that index. */
@@ -78,7 +78,7 @@ fun RoutePreviewScreen(
     }
 
     PreviewPage(
-        onStart = { viewModel.commitStops(); onStartNav() }.takeIf { state is RoutePreviewState.Ready },
+        onStart = { onStartNav(viewModel.commitTrip()) }.takeIf { state is RoutePreviewState.Ready },
         map = {
             MapViewComposable(
                 modifier = Modifier.fillMaxSize(),
@@ -121,6 +121,7 @@ fun RoutePreviewScreen(
                 onToggleFuelStop = { viewModel.toggleFuelStop() },
                 onSelectAlternative = { viewModel.selectAlternative(it) },
                 onToggleAvoidTolls = { viewModel.toggleAvoidTolls() },
+                onToggleAllowGravel = { viewModel.toggleAllowGravel() },
                 onSetMode = { viewModel.setMode(it) },
                 onDownloadRegion = onDownloadRegion,
                 onAddStop = { onChooseStop(-1) }.takeIf { viewModel.canAddStop },
@@ -338,6 +339,7 @@ internal fun ReadyContent(
     onSelectAlternative: (Int) -> Unit,
     onToggleAvoidTolls: () -> Unit,
     onSetMode: (com.recon.dash.dash.nav.RideMode) -> Unit,
+    onToggleAllowGravel: () -> Unit = {},
     onDownloadRegion: () -> Unit = {},
     /** Null when no more stops fit. */
     onAddStop: (() -> Unit)? = null,
@@ -431,9 +433,10 @@ internal fun ReadyContent(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(Space.s),
         ) {
-            // Independent of the mode, so outside its selector.
+            // Tolls and gravel are independent of the mode, so outside its selector.
             Segments(com.recon.dash.dash.nav.RideMode.entries, { it == state.mode }, { it.displayName() }, onSetMode)
             Segments(listOf(Unit), { state.avoidTolls }, { stringResource(R.string.route_avoid_tolls) }) { onToggleAvoidTolls() }
+            Segments(listOf(Unit), { state.allowGravel }, { stringResource(R.string.route_allow_gravel) }) { onToggleAllowGravel() }
         }
 
         if (state.maneuvers.isNotEmpty()) {

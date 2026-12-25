@@ -77,6 +77,7 @@ sealed class RoutePreviewState {
         /** One for each stop of the trip, in the same order. */
         val stopPlaces: List<StopPlace> = emptyList(),
         val avoidTolls: Boolean = false,
+        val allowGravel: Boolean = false,
         val mode: com.recon.dash.dash.nav.RideMode = com.recon.dash.dash.nav.RideMode.BALANCED,
         val isOnlineRoute: Boolean = false,
         /** The bundle to offer for offline download for this route's origin, if any + not installed. */
@@ -182,6 +183,7 @@ class RoutePreviewViewModel @Inject constructor(
     private var allRoutes: List<Route> = emptyList()
     private var selectedIndex = 0
     private var avoidTolls = false
+    private var allowGravel = false
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
     private var usedOnlineRouting = false
     private var fuelJob: Job? = null
@@ -274,6 +276,11 @@ class RoutePreviewViewModel @Inject constructor(
         calculateRoute()
     }
 
+    fun toggleAllowGravel() {
+        allowGravel = !allowGravel
+        calculateRoute()
+    }
+
     fun setMode(newMode: com.recon.dash.dash.nav.RideMode) {
         if (newMode == mode) return
         mode = newMode
@@ -345,7 +352,7 @@ class RoutePreviewViewModel @Inject constructor(
                 usedOnlineRouting = false
                 result = router.route(
                     from, to,
-                    RouteOptions(mode = mode, avoidTolls = avoidTolls, alternativeRoutes = true),
+                    options(),
                     via = via,
                 )
             }
@@ -434,6 +441,7 @@ class RoutePreviewViewModel @Inject constructor(
                 StopPlace((it.alongMeters / 1000).toInt(), formatEta(seconds))
             },
             avoidTolls = avoidTolls,
+            allowGravel = allowGravel,
             mode = mode,
             isOnlineRoute = usedOnlineRouting,
             // Offer the offline download when routing isn't installed but this route is inside the
@@ -524,10 +532,19 @@ class RoutePreviewViewModel @Inject constructor(
         calculateRoute()
     }
 
-    /** Hands the stop list, as the rider left it, to the navigation about to start. */
-    fun commitStops() {
+    /** Hands the stop list, as the rider left it, and the route picked to the navigation about to start. Returns how to ride there. */
+    fun commitTrip(): RouteOptions {
         navSessionManager.setStops(_stops.value)
+        val route = getSelectedRoute()
+        val from = origin
+        navSessionManager.planRoute(
+            if (route == null || from == null) null
+            else com.recon.dash.dash.NavSessionManager.PlannedRoute(route, from, usedOnlineRouting, alternative = selectedIndex > 0)
+        )
+        return options()
     }
+
+    private fun options() = RouteOptions(mode = mode, avoidTolls = avoidTolls, allowGravel = allowGravel)
 
     // Router is a process-lifetime singleton now; do NOT release it on VM teardown.
 

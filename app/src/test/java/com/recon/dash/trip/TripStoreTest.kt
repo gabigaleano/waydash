@@ -1,6 +1,8 @@
 package com.recon.dash.trip
 
 import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.dash.nav.RideMode
+import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.fuel.FuelStation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,12 +19,18 @@ class TripStoreTest {
             TripStop.fuel(FuelStation("YPF Ruta 2", GeoPoint(-34.85, -58.1))),
         ),
         savedAtMs = 1_000_000L,
+        options = RouteOptions(RideMode.EXPLORE, avoidTolls = true, allowGravel = true),
     )
 
     @Test fun `round trip keeps destination, stops in order and which are fuel`() {
         val back = TripStore.decode(TripStore.encode(trip))!!
         assertEquals(trip, back)
         assertEquals(listOf(false, true), back.stops.map { it.isFuel })
+    }
+
+    @Test fun `a trip saved by an older version comes back with the usual options`() {
+        val old = org.json.JSONObject(TripStore.encode(trip)).apply { remove("options") }.toString()
+        assertEquals(trip.copy(options = RouteOptions()), TripStore.decode(old))
     }
 
     @Test fun `a trip from yesterday is not offered`() {

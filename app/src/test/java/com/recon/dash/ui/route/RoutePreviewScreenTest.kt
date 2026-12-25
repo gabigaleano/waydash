@@ -279,6 +279,23 @@ class RoutePreviewScreenTest {
         compose.onNodeWithText("Indicaciones").assertExists()
     }
 
+    @Test fun `gravel and tolls are each switched on their own`() {
+        var gravel = 0
+        var tolls = 0
+        compose.setContent {
+            ReconDashTheme {
+                PreviewPage(onStart = {}, map = { MapPicture() }) {
+                    ReadyContent(trip.copy(allowGravel = true), {}, {}, { tolls++ }, {}, onToggleAllowGravel = { gravel++ }, weather = null)
+                }
+            }
+        }
+        compose.onNodeWithText("Evitar peajes").performScrollTo().performClick()
+        assertEquals(1 to 0, tolls to gravel)
+        compose.onNodeWithText("Permitir ripio").performScrollTo().performClick()
+        assertEquals(1 to 1, tolls to gravel)
+        save("ripio")
+    }
+
     @Test fun `a region not downloaded is one more line`() {
         show(ready(emptyList(), clear = true), trip.copy(downloadableRegionName = "Argentina"), unfold = null)
         compose.onNodeWithText("Mapa sin conexión").performScrollTo().performClick()

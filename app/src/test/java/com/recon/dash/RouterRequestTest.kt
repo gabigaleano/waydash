@@ -1,6 +1,7 @@
 package com.recon.dash
 
 import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.dash.nav.RideMode
 import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.dash.nav.Router
 import org.json.JSONObject
@@ -47,6 +48,52 @@ class RouterRequestTest {
         assertEquals(17.40, l.getJSONObject(2).getDouble("lat"), 0.0)
         assertEquals(to.lat, l.getJSONObject(3).getDouble("lat"), 0.0)
         assertFalse(r.has("alternates"))
+    }
+
+    private fun moto(options: RouteOptions): JSONObject =
+        JSONObject(Router.buildRequest(from, to, options, null)).getJSONObject("costing_options").getJSONObject("motorcycle")
+
+    @Test
+    fun `the default route asks for nothing special`() {
+        val m = moto(RouteOptions())
+        assertEquals(setOf("use_tolls", "use_highways", "use_trails", "use_ferry"), m.keys().asSequence().toSet())
+        assertEquals(0.5, m.getDouble("use_tolls"), 0.0)
+        assertEquals(0.5, m.getDouble("use_highways"), 0.0)
+        assertEquals(0.0, m.getDouble("use_trails"), 0.0)
+    }
+
+    @Test
+    fun `avoiding tolls and allowing gravel work in every mode`() {
+        for (mode in RideMode.entries) {
+            val off = moto(RouteOptions(mode))
+            assertFalse(off.has("toll_booth_penalty"))
+            assertEquals(0.0, off.getDouble("use_trails"), 0.0)
+            val on = moto(RouteOptions(mode, avoidTolls = true, allowGravel = true))
+            assertEquals(0.0, on.getDouble("use_tolls"), 0.0)
+            assertEquals(36_000, on.getInt("toll_booth_penalty"))
+            assertEquals(0.5, on.getDouble("use_trails"), 0.0)
+            // Valhalla drops every penalty with these.
+            assertFalse(on.has("shortest"))
+            assertTrue(on.optDouble("use_distance", 0.0) < 1.0)
+        }
+    }
+
+    @Test
+    fun `only exploring looks for curves, less so on gravel`() {
+        assertEquals(0.9, moto(RouteOptions(RideMode.EXPLORE)).getDouble("use_curvature"), 0.0)
+        assertEquals(0.8, moto(RouteOptions(RideMode.EXPLORE, allowGravel = true)).getDouble("use_curvature"), 0.0)
+        (RideMode.entries - RideMode.EXPLORE).forEach { assertFalse(moto(RouteOptions(it)).has("use_curvature")) }
+    }
+
+    @Test
+    fun `what the rider chose survives being written down`() {
+        for (mode in RideMode.entries) for (tolls in listOf(false, true)) for (gravel in listOf(false, true)) {
+            val o = RouteOptions(mode, avoidTolls = tolls, allowGravel = gravel)
+            assertEquals(o, RouteOptions.decode(o.encode()))
+        }
+        assertEquals(RouteOptions(), RouteOptions.decode(null))
+        assertEquals(RouteOptions(), RouteOptions.decode(""))
+        assertEquals(RouteOptions(avoidTolls = true), RouteOptions.decode("SCENIC-notolls"))
     }
 
     @Test
