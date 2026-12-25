@@ -30,4 +30,8 @@
     <string name="history_delete">Eliminar viaje</string>
     <string name="history_map_expand">Ver el mapa en pantalla completa</string>
     <string name="history_map_shrink">Achicar el mapa</string>
+    <string name="history_delete_title">¿Eliminar este viaje?</string>
+    <string name="history_delete_body">Se borrarán el recorrido y sus datos. No se puede deshacer.</string>
+    <string name="history_delete_confirm">Eliminar</string>
+    <string name="history_delete_cancel">Cancelar</string>
 </resources>

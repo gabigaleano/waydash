@@ -275,6 +275,14 @@ private fun RideFigures(r: RideRecord, ends: RideEnds?) {
 
 @Composable
 private fun RideActions(ends: RideEnds?, onNavigateAgain: (Double, Double, String) -> Unit, onDelete: () -> Unit) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.history_delete_title)) },
+        text = { Text(stringResource(R.string.history_delete_body)) },
+        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text(stringResource(R.string.history_delete_confirm), color = Error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.history_delete_cancel)) } },
+    )
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(Space.m))
         // Navigate again button
@@ -299,7 +307,7 @@ private fun RideActions(ends: RideEnds?, onNavigateAgain: (Double, Double, Strin
         }
 
         TextButton(
-            onClick = onDelete,
+            onClick = { confirm = true },
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
             Text(stringResource(R.string.history_delete), color = Error, fontSize = TextSize.small)
