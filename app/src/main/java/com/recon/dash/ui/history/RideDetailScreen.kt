@@ -3,23 +3,37 @@ package com.recon.dash.ui.history
 import com.recon.dash.R
 import androidx.compose.ui.res.stringResource
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CloseFullscreen
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.data.RideRecord
 import com.recon.dash.data.formatLitres
 import com.recon.dash.data.kmPerLitre
+import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -33,47 +47,138 @@ fun RideDetailScreen(
     val ride by viewModel.ride.collectAsStateWithLifecycle()
     val ends by viewModel.ends.collectAsStateWithLifecycle()
 
+    val r = ride
+    RideDetailPage(
+        ride = r,
+        ends = ends,
+        onBack = onBack,
+        onNavigateAgain = onNavigateAgain,
+        onDelete = { viewModel.delete(); onBack() },
+        map = if (r == null || viewModel.track.isEmpty()) null else { expanded ->
+            MapViewComposable(
+                modifier = Modifier.fillMaxSize(),
+                centerLat = r.startLat,
+                centerLng = r.startLng,
+                zoom = 12.0,
+                rideTrack = viewModel.track,
+                interactive = expanded,
+                compassTop = 64.dp, // below the full-screen button
+            )
+        },
+    )
+}
+
+/** The ride's data under its [map], which can take the whole screen; without one, under a plain title. */
+@Composable
+internal fun RideDetailPage(
+    ride: RideRecord?,
+    ends: RideEnds?,
+    onBack: () -> Unit,
+    onNavigateAgain: (Double, Double, String) -> Unit,
+    onDelete: () -> Unit,
+    map: (@Composable (expanded: Boolean) -> Unit)?,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = expanded) { expanded = false }
+    BoxWithConstraints(Modifier.fillMaxSize().background(DarkBackground)) {
+        val mapHeight = (maxHeight / 3).coerceAtLeast(200.dp)
+        Column(Modifier.fillMaxSize()) {
+            if (map != null) {
+                // The same map in both sizes, so opening it doesn't load everything again.
+                Box(if (expanded) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(mapHeight)) {
+                    map(expanded)
+                    Text(
+                        "© OpenStreetMap",
+                        color = OnSurfaceDim, fontSize = TextSize.micro,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .then(if (expanded) Modifier.navigationBarsPadding() else Modifier)
+                            .padding(horizontal = Space.s, vertical = Space.xxs),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.m, vertical = Space.s),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        MapButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.history_back)) {
+                            if (expanded) expanded = false else onBack()
+                        }
+                        MapButton(
+                            if (expanded) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                            stringResource(if (expanded) R.string.history_map_shrink else R.string.history_map_expand),
+                        ) { expanded = !expanded }
+                    }
+                }
+            }
+            if (!expanded) RideData(ride, ends, titled = map == null, onBack, onNavigateAgain, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun MapButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).padding(Space.xxs).clip(CircleShape).background(DarkSurface)) {
+        Icon(icon, contentDescription = label, tint = GoldAccent, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun RideData(
+    ride: RideRecord?,
+    ends: RideEnds?,
+    titled: Boolean,
+    onBack: () -> Unit,
+    onNavigateAgain: (Double, Double, String) -> Unit,
+    onDelete: () -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize().then(if (titled) Modifier.statusBarsPadding() else Modifier).navigationBarsPadding()) {
     Column(
+        // As tall as the screen allows, so the buttons sit at the bottom; taller data scrolls.
         modifier = Modifier
-            .fillMaxSize()
-            .background(DarkBackground)
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .heightIn(min = maxHeight)
             .padding(horizontal = Space.xl),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Spacer(Modifier.height(Space.l))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.history_back),
-                color = GoldAccent,
-                fontSize = TextSize.body,
-                modifier = Modifier
-                    .clickable(onClick = onBack)
-                    .padding(end = Space.l, top = Space.s, bottom = Space.s),
-            )
-            Text(
-                text = stringResource(R.string.history_detail_title),
-                color = OnSurface,
-                fontSize = TextSize.title,
-                fontWeight = FontWeight.Bold,
-            )
+        Column {
+            if (titled) {
+                Spacer(Modifier.height(Space.l))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.history_back),
+                        color = GoldAccent,
+                        fontSize = TextSize.body,
+                        modifier = Modifier
+                            .clickable(onClick = onBack)
+                            .padding(end = Space.l, top = Space.s, bottom = Space.s),
+                    )
+                    Text(
+                        text = stringResource(R.string.history_detail_title),
+                        color = OnSurface,
+                        fontSize = TextSize.title,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.height(Space.s))
+            }
+            if (ride == null) {
+                Spacer(Modifier.height(Space.huge))
+                Text(
+                    text = stringResource(R.string.history_loading),
+                    color = OnSurfaceDim,
+                    fontSize = TextSize.body,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            } else {
+                Spacer(Modifier.height(Space.l))
+                RideFigures(ride, ends)
+            }
         }
+        if (ride != null) RideActions(ends, onNavigateAgain, onDelete)
+    }
+}
 
-        val r = ride
-        if (r == null) {
-            Spacer(Modifier.height(Space.huge))
-            Text(
-                text = stringResource(R.string.history_loading),
-                color = OnSurfaceDim,
-                fontSize = TextSize.body,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            return
-        }
-
-        Spacer(Modifier.height(Space.xxl))
-
+@Composable
+private fun RideFigures(r: RideRecord, ends: RideEnds?) {
+    Column {
         // Date, then where from → where to
         val dateFormat = SimpleDateFormat("EEEE dd MMM yyyy · HH:mm", Locale.getDefault())
         Text(
@@ -81,7 +186,7 @@ fun RideDetailScreen(
             color = OnSurfaceDim,
             fontSize = TextSize.small,
         )
-        Spacer(Modifier.height(Space.m))
+        Spacer(Modifier.height(Space.s))
         RouteEnds(
             from = ends?.start?.name, fromDetail = ends?.start?.full,
             to = ends?.end?.name ?: r.destinationName.ifBlank { null }, toDetail = ends?.end?.full,
@@ -89,7 +194,7 @@ fun RideDetailScreen(
             fontSize = 17,
         )
 
-        Spacer(Modifier.height(Space.xxl))
+        Spacer(Modifier.height(Space.m))
 
         // Stats grid
         Row(
@@ -97,7 +202,7 @@ fun RideDetailScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Radius.l))
                 .background(DarkSurface)
-                .padding(Space.xl),
+                .padding(horizontal = Space.ml, vertical = Space.sm),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             StatBlock(
@@ -117,14 +222,14 @@ fun RideDetailScreen(
             )
         }
 
-        Spacer(Modifier.height(Space.m))
+        Spacer(Modifier.height(Space.s))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Radius.l))
                 .background(DarkSurface)
-                .padding(Space.xl),
+                .padding(horizontal = Space.ml, vertical = Space.sm),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             StatBlock(
@@ -145,13 +250,13 @@ fun RideDetailScreen(
         }
 
         r.fuelLitres?.let { litres ->
-            Spacer(Modifier.height(Space.m))
+            Spacer(Modifier.height(Space.s))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Radius.l))
                     .background(DarkSurface)
-                    .padding(Space.xl),
+                    .padding(horizontal = Space.ml, vertical = Space.sm),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 val kml = listOf(r).kmPerLitre()
@@ -165,15 +270,20 @@ fun RideDetailScreen(
             }
         }
 
-        Spacer(Modifier.weight(1f))
+    }
+}
 
+@Composable
+private fun RideActions(ends: RideEnds?, onNavigateAgain: (Double, Double, String) -> Unit, onDelete: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(Space.m))
         // Navigate again button
         ends?.takeIf { it.again.lat != 0.0 && it.again.lng != 0.0 }?.let { e ->
             Button(
                 onClick = { onNavigateAgain(e.again.lat, e.again.lng, e.againName) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(Radius.m),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = GoldAccent,
@@ -186,17 +296,15 @@ fun RideDetailScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            Spacer(Modifier.height(Space.m))
         }
 
         TextButton(
-            onClick = { viewModel.delete(); onBack() },
+            onClick = onDelete,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         ) {
             Text(stringResource(R.string.history_delete), color = Error, fontSize = TextSize.small)
         }
 
-        Spacer(Modifier.height(Space.xl))
     }
 }
 
@@ -208,6 +316,7 @@ private fun StatBlock(value: String, unit: String, label: String) {
                 text = value,
                 color = OnSurface,
                 fontSize = TextSize.headline,
+                lineHeight = 24.sp,
                 fontWeight = FontWeight.Bold,
             )
             if (unit.isNotBlank()) {
@@ -224,6 +333,7 @@ private fun StatBlock(value: String, unit: String, label: String) {
             text = label,
             color = OnSurfaceDim,
             fontSize = TextSize.micro,
+            lineHeight = 14.sp,
         )
     }
 }

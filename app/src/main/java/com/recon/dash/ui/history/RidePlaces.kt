@@ -9,7 +9,7 @@ import com.recon.dash.search.AreaFormat
 import com.recon.dash.search.OfflineSearch
 import java.util.concurrent.ConcurrentHashMap
 
-/** A ride end point: the street / place [name], its partido ([short]) and the full area line. */
+/** A ride end point: the street / place [name], its partido ([short]) and "Barrio · Localidad, Provincia" ([full]). */
 data class RidePlace(val name: String?, val short: String?, val full: String?) {
     /** "Gobernador Ugarte 3476, Lanús" for the history card. */
     fun cardLine(): String? = when {
@@ -43,7 +43,8 @@ object RidePlaces {
         val key = "%.5f,%.5f".format(java.util.Locale.ROOT, lat, lng)
         cache[key]?.let { return it.takeIf { p -> p !== NONE } }
         val r = OfflineSearch.reverse(lat, lng)
-        val place = r?.let { RidePlace(it.name, AreaFormat.short(it.address), AreaFormat.full(it.address).ifBlank { null }) }
+        val place = r?.let { RidePlace(it.name, AreaFormat.short(it.address),
+            OfflineSearch.areaLine(it.address, lat, lng) ?: AreaFormat.full(it.address).ifBlank { null }) }
         cache[key] = place ?: NONE
         return place
     }

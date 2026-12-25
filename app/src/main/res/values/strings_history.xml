@@ -28,4 +28,6 @@
     <string name="history_fuel_cost">Fuel cost</string>
     <string name="history_navigate_again">Navigate Again</string>
     <string name="history_delete">Delete Ride</string>
+    <string name="history_map_expand">See the map full screen</string>
+    <string name="history_map_shrink">Shrink the map</string>
 </resources>

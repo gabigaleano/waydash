@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -183,18 +184,18 @@ private fun RideCard(ride: RideRecord, ends: RideEnds?, onClick: () -> Unit) {
 internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
                        fromDetail: String? = null, toDetail: String? = null,
                        missedDestination: String? = null) {
-    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-        Column(
-            modifier = Modifier.width(14.dp).fillMaxHeight().padding(vertical = Space.xxs),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, OnSurface.copy(alpha = 0.6f), CircleShape))
-            Box(Modifier.weight(1f).width(2.dp).padding(vertical = Space.xxs).background(OnSurface.copy(alpha = 0.2f)))
-            Box(Modifier.size(9.dp).clip(CircleShape).background(GoldAccent))
-        }
-        Spacer(Modifier.width(Space.sm))
-        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            Column {
+    // Each mark is centred on its own address line, whatever goes under it.
+    val lineHeight = with(LocalDensity.current) { (fontSize + 4).sp.toDp() }
+    Column {
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Column(Modifier.width(14.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.height(lineHeight), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, OnSurface.copy(alpha = 0.6f), CircleShape))
+                }
+                Box(Modifier.weight(1f).width(2.dp).background(OnSurface.copy(alpha = 0.2f)))
+            }
+            Spacer(Modifier.width(Space.sm))
+            Column(Modifier.padding(bottom = Space.s)) {
                 Text(
                     text = from ?: stringResource(R.string.history_start_unknown),
                     color = OnSurface.copy(alpha = if (from != null) 0.75f else 0.35f),
@@ -205,6 +206,12 @@ internal fun RouteEnds(from: String?, to: String?, fontSize: Int = 14,
                 )
                 fromDetail?.let { Text(it, color = OnSurface.copy(alpha = 0.4f), fontSize = (fontSize - 3).sp) }
             }
+        }
+        Row {
+            Box(Modifier.width(14.dp).height(lineHeight), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(GoldAccent))
+            }
+            Spacer(Modifier.width(Space.sm))
             Column {
                 Text(
                     text = to ?: stringResource(R.string.history_free_ride),
