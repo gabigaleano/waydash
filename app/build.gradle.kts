@@ -18,8 +18,9 @@ android {
         applicationId = "io.github.gabigaleano.rutalink"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        // The one number to raise for a release. Android compares the code: 0.1.0 is 100, 1.2.3 is 10203.
         versionName = "0.1.0"
+        versionCode = versionName!!.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -35,6 +36,10 @@ android {
         val manifestUrl = localProp("REGION_MANIFEST_URL")
             ?: "https://github.com/gabigaleano/rutalink-maps/releases/latest/download/manifest.json"
         buildConfigField("String", "REGION_MANIFEST_URL", "\"$manifestUrl\"")
+
+        // Where newer versions of the app are announced; UPDATE_URL in local.properties for a test server.
+        val updateUrl = localProp("UPDATE_URL") ?: "https://api.github.com/repos/gabigaleano/rutalink/releases/latest"
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
 
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }

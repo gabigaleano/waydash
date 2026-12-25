@@ -69,6 +69,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
     // screen no longer tears down the session and drops the bike connection.
     val dashViewModel: DashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 
+    val updates: com.recon.dash.ui.update.AppUpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+
     val wifiOff by dashViewModel.wifiOff.collectAsState()
     val turnWifiOn: () -> Unit = {
         runCatching { context.startActivity(com.recon.dash.dash.WifiRadio.settingsIntent()) }
@@ -84,7 +86,10 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 // Not ON_RESUME: Android's own WiFi dialog pauses and resumes the app.
-                Lifecycle.Event.ON_START -> dashViewModel.onAppOpened()
+                Lifecycle.Event.ON_START -> {
+                    dashViewModel.onAppOpened()
+                    updates.onAppOpened()
+                }
                 Lifecycle.Event.ON_RESUME -> dashViewModel.onAppOnScreen()
                 Lifecycle.Event.ON_PAUSE -> dashViewModel.onAppLeaving()
                 else -> {}
@@ -121,6 +126,12 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.recon.dash.R.string.share_opening)) },
             text = { androidx.compose.material3.LinearProgressIndicator() },
         )
+    }
+
+    val updateShown by updates.showDialog.collectAsState()
+    val update by updates.state.collectAsState()
+    (update as? com.recon.dash.update.UpdateState.Found)?.takeIf { updateShown }?.let {
+        com.recon.dash.ui.update.AppUpdateDialog(it, onInstall = updates::install, onCancel = updates::cancel, onLater = updates::later)
     }
 
     NavHost(
@@ -281,6 +292,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onRegionTap = { navController.navigate(Routes.REGION_DOWNLOAD) },
                 onManagePlacesTap = { navController.navigate(Routes.MANAGE_PLACES) },
                 dashViewModel = dashViewModel,
+                updates = updates,
             )
         }
         composable(Routes.MANAGE_PLACES) {

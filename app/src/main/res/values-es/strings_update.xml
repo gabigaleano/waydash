@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Hay una versión nueva</string>
+    <string name="update_version">%1$s %2$s · %3$d MB</string>
+    <string name="update_install">Actualizar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_cancel">Cancelar</string>
+    <string name="update_downloading">Descargando… %1$d %%</string>
+    <string name="update_installing">Confirme la instalación en el cartel de Android. La app se va a cerrar para actualizarse.</string>
+    <string name="update_failed_download">La descarga falló. Revise la conexión e intente de nuevo.</string>
+    <string name="update_failed_install">No se pudo instalar la versión nueva.</string>
+    <string name="update_row_look">Toque para buscar actualizaciones</string>
+    <string name="update_row_checking">Buscando actualizaciones…</string>
+    <string name="update_row_none">No hay una versión más nueva</string>
+    <string name="update_row_failed">No se pudo buscar. Toque para reintentar</string>
+    <string name="update_row_available">Versión %1$s disponible</string>
+    <string name="update_source_code">Código fuente en GitHub</string>
+</resources>
