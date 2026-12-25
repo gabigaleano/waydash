@@ -245,8 +245,19 @@ class VoiceManager private constructor(context: Context) {
         private val NATIONAL = Regex("""\bRN ?(\d+)\b""")
         private val PROVINCIAL = Regex("""\bRP ?(\d+)\b""")
         private val MOTORWAY = Regex("""\bAU ?(\d+)\b""")
-        // Only right after a preposition or at the start: "Ruta Provincial 34 - Jorge Raúl Recalde" keeps its number.
-        private val NUMBERED_NAME = Regex("""(?:^|(?<=\b(?:a|hacia|en|por|de|y) ))\d+ - (?=\p{Lu})""")
+        // Only right after a preposition, a comma or at the start: "Ruta Provincial 34 - Jorge Raúl Recalde" keeps its number.
+        private val NUMBERED_NAME = Regex("""(?:^|(?<=\b(?:a|hacia|en|por|de|y|tomar) )|(?<=, ))\d+ ?- ?(?=[\p{Lu}\d])""")
+        // "Diagonal 55 - J. V. González": one name is enough.
+        private val NUMBER_AND_NAME = Regex("""\b(Calle|Avenida|Diagonal|Pasaje|Boulevard) \d+ - (?:(?:Calle|Avenida|Diagonal) )?(?=[\p{Lu}\d])""")
+        /**
+         * Buenos Aires province's own road codes ("Avenida Hipólito Yrigoyen, 004-10"): on no sign, and
+         * heard they pass for a house number. With the words that lead to one when it is all there is.
+         */
+        private const val CODE = """\d{3}-\d{2,3}\b"""
+        private val CODE_THEN_NAME = Regex("""(?<= )$CODE, """)
+        private val CODE_AFTER_NAME = Regex(""", $CODE""")
+        private val CODE_ALONE = Regex(
+            """(?: (?:para (?:tomar|permanecer en)|en dirección a|hacia|por|en|a|to (?:take|stay on)|onto|toward|on))? $CODE""")
         private val ABBREVIATIONS = listOf(
             Regex("""\bAv(?:da)?\. ?""") to "Avenida ", Regex("""\bGral\. ?""") to "General ",
             Regex("""\bPte\. ?""") to "Presidente ", Regex("""\bDr\. ?""") to "Doctor ",
@@ -257,13 +268,14 @@ class VoiceManager private constructor(context: Context) {
 
         /**
          * Valhalla's Spanish text as it should be heard: "RN5" → "Ruta Nacional 5" (the voice would
-         * spell the letters), "salida 3.º" → "tercera salida", no "1000 - " numbering before a street
-         * name, "Av." → "Avenida", a pause after "Después", and a road said once when its number and
+         * spell the letters), "salida 3.º" → "tercera salida", no road codes nor "1000 - " numbering
+         * next to a street name, "Av." → "Avenida", a pause after "Después", and a road said once when its number and
          * name coincide.
          */
         internal fun speakable(s: String, spanish: Boolean): String {
-            if (!spanish || s.isBlank()) return s
-            var t = EXIT_ES.replace(s) { m ->
+            val plain = CODE_ALONE.replace(CODE_AFTER_NAME.replace(CODE_THEN_NAME.replace(s, ""), ""), "")
+            if (!spanish || plain.isBlank()) return plain
+            var t = EXIT_ES.replace(plain) { m ->
                 val n = m.groupValues[1].toInt()
                 ORDINALS_ES.getOrNull(n - 1)?.let { "$it salida" } ?: "salida $n"
             }
@@ -272,6 +284,7 @@ class VoiceManager private constructor(context: Context) {
             t = MOTORWAY.replace(t, "Autopista $1")
             t = NUMBERED_NAME.replace(t, "")
             for ((abbr, word) in ABBREVIATIONS) t = abbr.replace(t, word)
+            t = NUMBER_AND_NAME.replace(t, "$1 ")
             t = THEN_ES.replace(t) { m -> "Después, " + m.groupValues[1].lowercase() }
             t = REPEATED.replace(t, "$1")
             return t

@@ -80,6 +80,23 @@ class VoiceCueTest {
     }
 
     @Test
+    fun `nothing that sounds like a house number is said`() {
+        fun said(s: String) = VoiceManager.speakable(s, true)
+        assertEquals("Gire a la derecha hacia Avenida Hipólito Yrigoyen.", said("Gire a la derecha hacia Avenida Hipólito Yrigoyen, 004-10."))
+        assertEquals("Gire a la izquierda hacia Avenida 32.", said("Gire a la izquierda hacia 055-10, Avenida 32."))
+        assertEquals("Manténgase a la izquierda.", said("Manténgase a la izquierda para tomar 025-04."))
+        assertEquals("Gire a la derecha hacia Comandante Luis Piedrabuena.", said("Gire a la derecha hacia 805- Comandante Luis Piedrabuena."))
+        assertEquals("Gire a la izquierda hacia 9 de Julio.", said("Gire a la izquierda hacia 101 - 9 de Julio."))
+        assertEquals("Gire a la derecha hacia Diagonal J. V. González.", said("Gire a la derecha hacia Diagonal 55 - J. V. González."))
+        assertEquals("Gire hacia Avenida Eva Perón.", said("Gire hacia Av. 892 - Eva Perón."))
+        assertEquals("Gire hacia Pasaje Cuyo.", said("Gire hacia Pasaje 104 - Cuyo."))
+        assertEquals("Turn right onto Avenida Calihue.", VoiceManager.speakable("Turn right onto Avenida Calihue, 103-08.", false))
+        // Numbers that are the street's or the road's name stay.
+        for (s in listOf("Gire a la derecha hacia Calle 143.", "Gire a la derecha hacia 12 de Octubre.", "Gire hacia Ruta Provincial 36."))
+            assertEquals(s, said(s))
+    }
+
+    @Test
     fun `street numbering before a name is dropped`() {
         assertEquals("Siga por la derecha en dirección a Avenida Constitución.",
             VoiceManager.speakable("Siga por la derecha en dirección a 1000 - Avenida Constitución.", true))
