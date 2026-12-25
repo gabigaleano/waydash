@@ -55,6 +55,7 @@ class RideDetailPageTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(register).around(compose)
 
     private var backs = 0
+    private var deletes = 0
 
     private fun show(withMap: Boolean) {
         val ride = RideRecord(
@@ -67,7 +68,7 @@ class RideDetailPageTest {
         )
         compose.setContent {
             ReconDashTheme {
-                RideDetailPage(ride, ends, { backs++ }, { _, _, _ -> }, {},
+                RideDetailPage(ride, ends, { backs++ }, { _, _, _ -> }, { deletes++ },
                     map = if (withMap) { _ -> Box(Modifier.fillMaxSize().background(Color(0xFF25303A)).testTag("map")) } else null)
             }
         }
@@ -104,6 +105,19 @@ class RideDetailPageTest {
         show(withMap = true)
         save("viaje-justo")
         assertTrue(compose.onNodeWithText("Eliminar viaje").getUnclippedBoundsInRoot().bottom.value <= 708f)
+    }
+
+    @Test fun `deleting asks first`() {
+        show(withMap = true)
+        compose.onNodeWithText("Eliminar viaje").performClick()
+        compose.onNodeWithText("¿Eliminar este viaje?").assertIsDisplayed()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.onNodeWithText("¿Eliminar este viaje?").assertDoesNotExist()
+        assertEquals(0, deletes)
+
+        compose.onNodeWithText("Eliminar viaje").performClick()
+        compose.onNodeWithText("Eliminar").performClick()
+        assertEquals(1, deletes)
     }
 
     @Test fun `a ride without its track keeps the plain title`() {

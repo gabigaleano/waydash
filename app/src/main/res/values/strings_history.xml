@@ -30,4 +30,8 @@
     <string name="history_delete">Delete Ride</string>
     <string name="history_map_expand">See the map full screen</string>
     <string name="history_map_shrink">Shrink the map</string>
+    <string name="history_delete_title">Delete this ride?</string>
+    <string name="history_delete_body">Its route and data will be erased. This can\'t be undone.</string>
+    <string name="history_delete_confirm">Delete</string>
+    <string name="history_delete_cancel">Cancel</string>
 </resources>
