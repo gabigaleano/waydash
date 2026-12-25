@@ -91,8 +91,8 @@ class MapRenderer(private val tiles: TileProvider) {
     // ETA pill (drawn in screen space, bottom-centre, inside the round safe zone)
     private val etaBgPaint     = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(232, 20, 22, 26) }
     private val etaBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 255, 255, 255); style = Paint.Style.STROKE; strokeWidth = 1.5f }
-    private val etaBigPaint    = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(126, 217, 87); textSize = 20f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }   // Google-nav green
-    private val etaSmallPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(196, 201, 208); textSize = 15f; textAlign = Paint.Align.CENTER }
+    private val etaBigPaint    = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(126, 217, 87); textSize = 17f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }   // Google-nav green
+    private val etaSmallPaint  = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(196, 201, 208); textSize = 14f; textAlign = Paint.Align.CENTER }
     private val gpsPillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 13f
         isFakeBoldText = true
@@ -279,7 +279,7 @@ class MapRenderer(private val tiles: TileProvider) {
         // arrival clock) — distance lives on the dash's own widget.
         f.etaPrimary?.let { primary ->
             val secondary = f.etaSecondary
-            val padH = 18f; val padV = 8f; val gap = 1f
+            val padH = 16f; val padV = 5f; val gap = 0f
             val bigFm = etaBigPaint.fontMetrics
             val smallFm = etaSmallPaint.fontMetrics
             val bigH = bigFm.descent - bigFm.ascent
@@ -288,7 +288,7 @@ class MapRenderer(private val tiles: TileProvider) {
             val pillW = (contentW + padH * 2).coerceAtMost(w * 0.6f)
             val pillH = padV * 2 + bigH + (if (secondary != null) gap + smallH else 0f)
             val cxp = w / 2f
-            val bottom = h - 26f
+            val bottom = h - 16f
             val top = bottom - pillH
             pillRect.set(cxp - pillW / 2f, top, cxp + pillW / 2f, bottom)
             val r = pillH / 2f
@@ -371,7 +371,7 @@ class MapRenderer(private val tiles: TileProvider) {
      * phone; over the limit a red halo surrounds the sign.
      */
     private fun drawSpeedSign(canvas: Canvas, sign: NavSessionManager.SpeedSign, w: Int, h: Int) {
-        val r = 30f
+        val r = SIGN_R
         val cx = w - SIGN_EDGE - r
         val cy = h * 0.42f
         if (sign.over) canvas.drawCircle(cx, cy, r + 7f, signHaloPaint)
@@ -387,9 +387,9 @@ class MapRenderer(private val tiles: TileProvider) {
 
     private fun weatherBox(badge: NavSessionManager.WeatherBadge, w: Int): RectF {
         val width = maxOf(56f, weatherText.measureText(badge.text) + 16f)
-        // Centred under the speed sign, but no further right than it.
-        val right = minOf(w - SIGN_EDGE - 30f + width / 2f, w - SIGN_EDGE + 2f)
-        return RectF(right - width, WEATHER_TOP, right, WEATHER_TOP + 50f)
+        // Centred under the speed sign: at this height the round screen is wider than up there.
+        val cx = w - SIGN_EDGE - SIGN_R
+        return RectF(cx - width / 2f, WEATHER_TOP, cx + width / 2f, WEATHER_TOP + 50f)
     }
 
     private fun drawWeather(canvas: Canvas, badge: NavSessionManager.WeatherBadge, w: Int) {
@@ -513,7 +513,7 @@ class MapRenderer(private val tiles: TileProvider) {
         obstacles.add(RectF(cxs - 22f, pivotY - 22f, cxs + 22f, pivotY + 22f))
         obstacles.add(RectF(w - SIGN_EDGE - 68f, h * 0.42f - 38f, w - SIGN_EDGE + 8f, h * 0.42f + 38f))
         obstacles.add(RectF(w * 0.25f, 0f, w * 0.75f, 52f))
-        if (f.etaPrimary != null) obstacles.add(RectF(cxs - 70f, h - 90f, cxs + 70f, h - 24f))
+        if (f.etaPrimary != null) obstacles.add(RectF(cxs - 60f, h - 70f, cxs + 60f, h - 14f))
         f.weather?.let { obstacles.add(weatherBox(it, w)) }
         for (cam in f.cameras) {
             val x = scrX(lngToFrac(cam.location.lng), latToFrac(cam.location.lat))
@@ -605,6 +605,7 @@ class MapRenderer(private val tiles: TileProvider) {
 
 /** Gap (px) between the speed sign and the right edge, clear of the round bezel. */
 private const val SIGN_EDGE = 58f
+private const val SIGN_R = 30f
 
 /** Top (px) of the weather badge, just below the speed sign and its halo. */
 private const val WEATHER_TOP = 170f

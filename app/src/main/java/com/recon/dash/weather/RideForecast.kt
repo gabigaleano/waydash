@@ -6,9 +6,12 @@ import kotlin.math.roundToInt
 
 /** The hazard to warn about while riding. [meters]: until it starts or, when [inside], what is left of it. */
 data class WeatherAhead(val hazard: Hazard, val inside: Boolean, val meters: Double) {
-    /** For display: nearest 5 km when over 10 km, else nearest 1 km, never below 1. */
+    /**
+     * For display: in steps of 5 km when over 10 km, else nearest 1 km, never below 1. What is left
+     * rounds down, or it could be more than the route still has.
+     */
     val km: Int
-        get() = if (meters > 10_000) (meters / 5_000).roundToInt() * 5
+        get() = if (meters > 10_000) (meters / 5_000).let { if (inside) it.toInt() else it.roundToInt() } * 5
         else (meters / 1_000).roundToInt().coerceAtLeast(1)
 }
 

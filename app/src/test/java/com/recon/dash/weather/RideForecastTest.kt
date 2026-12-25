@@ -145,6 +145,8 @@ class RideForecastTest {
         assertEquals(15, km(13_000.0))
         assertEquals(8, km(7_600.0))
         assertEquals(1, km(300.0))
+        // Inside, never more than what is left.
+        assertEquals(20, WeatherAhead(Hazard.RAIN, true, 22_500.0).km)
     }
 
     private companion object {

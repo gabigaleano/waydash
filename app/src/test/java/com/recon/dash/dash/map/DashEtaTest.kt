@@ -41,10 +41,12 @@ class DashEtaTest {
         Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
         val eta = dashEta(context, 2 * 3600.0 + 15 * 60, now)
         val with = draw(eta)
-        assertTrue(dark(with, 263, 220))
-        assertFalse(dark(draw(null), 263, 220))
+        assertTrue(dark(with, 263, 241))
+        assertFalse(dark(draw(null), 263, 241))
+        // Below the rider's arrow, clear of the dash's own bar.
+        assertFalse(dark(with, 263, 232))
         // Narrow: nothing reaches the sides, and the rider stays in view.
-        assertFalse(dark(with, 170, 245) || dark(with, 356, 245) || dark(with, 263, 280))
+        assertFalse(dark(with, 170, 260) || dark(with, 356, 260) || dark(with, 263, 288))
         File("build/screens/tablero-llegada.png").apply { parentFile!!.mkdirs() }.outputStream()
             .use { with.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

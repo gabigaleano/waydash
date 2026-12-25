@@ -43,8 +43,11 @@ class DashWeatherTest {
             assertTrue(changed(none, f, 415..460, 172..216))
             // Nothing outside its place: not the sign, the arrival pill nor the bezel.
             assertFalse(changed(none, f, 0..525, 0..167))
-            assertFalse(changed(none, f, 0..370, 0..299))
-            assertFalse(changed(none, f, 472..525, 0..299))
+            assertFalse(changed(none, f, 0..380, 0..299))
+            assertFalse(changed(none, f, 496..525, 0..299))
+            // Centred on the sign, whose middle is at 438.
+            val xs = (0..525).filter { changed(none, f, it..it, 172..216) }
+            assertEquals(438.0, (xs.first() + xs.last()) / 2.0, 1.5)
             assertFalse(changed(none, f, 0..525, 223..299))
         }
     }
