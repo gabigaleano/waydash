@@ -6,6 +6,7 @@
     <string name="route_offline_map_download">Download</string>
     <string name="route_download_named">Download %1$s</string>
     <string name="route_avoid_tolls">Avoid tolls</string>
+    <string name="route_toll_warning">This route may have tolls</string>
     <string name="route_allow_gravel">Allow gravel</string>
     <string name="route_directions">Directions</string>
     <string name="route_more">+%1$d more</string>

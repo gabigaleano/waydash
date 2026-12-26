@@ -86,7 +86,9 @@ class HomeViewModel @Inject constructor(
                     out[slot] = 0; continue
                 }
                 val r = router.route(origin, dest)
-                val secs = (r as? com.recon.dash.dash.nav.RouterResult.Success)?.route?.totalSeconds ?: continue
+                val found = (r as? com.recon.dash.dash.nav.RouterResult.Success)?.let { listOf(it.route) + it.alternatives } ?: continue
+                // The one the preview will open with, so both show the same time.
+                val secs = found[com.recon.dash.dash.nav.ChosenRoute.suggested(found, com.recon.dash.dash.nav.RouteOptions())].totalSeconds
                 out[slot] = kotlin.math.max(1, kotlin.math.round(secs / 60.0).toInt())
             }
             _etaMinutes.value = out

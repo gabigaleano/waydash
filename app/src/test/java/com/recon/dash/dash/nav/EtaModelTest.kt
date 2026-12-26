@@ -30,6 +30,42 @@ class EtaModelTest {
     }
 
     @Test
+    fun `a long avenue is as slow as a short one`() {
+        // Juan B. Justo, 10.1 km without a turn at 52 km/h: 26 km/h, not 47.
+        val t = EtaModel.segmentSeconds(10_100.0, 10.1 / 52.0 * 3600, maybeAvenue = true)
+        assertEquals(26.0, kmh(10_100.0, t), 0.5)
+    }
+
+    @Test
+    fun `motorways, gravel and country roads are not avenues`() {
+        // The same stretch on a motorway or on gravel.
+        assertEquals(46.8, kmh(10_100.0, EtaModel.segmentSeconds(10_100.0, 10.1 / 52.0 * 3600)), 0.5)
+        // Paved country roads: 11 km of Ruta 40 at 60 km/h, 107 km of the Calchaquí valleys at 52.
+        assertEquals(54.0, kmh(11_000.0, EtaModel.segmentSeconds(11_000.0, 11.0 / 60.0 * 3600, maybeAvenue = true)), 0.5)
+        assertEquals(46.8, kmh(107_000.0, EtaModel.segmentSeconds(107_000.0, 107.0 / 52.0 * 3600, maybeAvenue = true)), 0.5)
+    }
+
+    @Test
+    fun `the flags in Valhalla's answer reach the times`() {
+        // 10 km at 50 km/h (720 s): 1440 s as an avenue, 800 s as a motorway or gravel.
+        fun seconds(flag: String) = ValhallaTripParser.parseTrip(org.json.JSONObject(
+            """{"legs":[{"shape":"_p~iF~ps|U_ulLnnqC","maneuvers":[{"type":1,"length":10.0,"time":720.0,"begin_shape_index":0$flag}]}]}""",
+        ))!!.totalSeconds
+        assertEquals(1440.0, seconds(""), 0.1)
+        assertEquals(800.0, seconds(""","highway":true"""), 0.1)
+        assertEquals(800.0, seconds(""","rough":true"""), 0.1)
+    }
+
+    @Test
+    fun `times that are already realistic are left as they come`() {
+        val trip = org.json.JSONObject(
+            """{"legs":[{"shape":"_p~iF~ps|U_ulLnnqC","maneuvers":[{"type":1,"length":5.0,"time":720.0,"begin_shape_index":0}]}]}""",
+        )
+        assertEquals(720.0, ValhallaTripParser.parseTrip(trip, freeFlow = false)!!.totalSeconds, 0.1)
+        assertEquals(1440.0, ValhallaTripParser.parseTrip(trip)!!.totalSeconds, 0.1)
+    }
+
+    @Test
     fun `never faster than Valhalla and tolerates missing time`() {
         val v = 100.0
         assertTrue(EtaModel.segmentSeconds(200.0, v) >= v)

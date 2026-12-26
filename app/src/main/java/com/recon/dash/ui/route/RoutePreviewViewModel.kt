@@ -8,7 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.dash.nav.ManeuverType
-import com.recon.dash.dash.nav.OsrmClient
+import com.recon.dash.dash.nav.OnlineRouter
 import com.recon.dash.dash.nav.Route
 import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.dash.nav.Router
@@ -77,6 +77,8 @@ sealed class RoutePreviewState {
         /** One for each stop of the trip, in the same order. */
         val stopPlaces: List<StopPlace> = emptyList(),
         val avoidTolls: Boolean = false,
+        /** Tolls are to be avoided, but this route has one or may have. */
+        val tollWarning: Boolean = false,
         val allowGravel: Boolean = false,
         val mode: com.recon.dash.dash.nav.RideMode = com.recon.dash.dash.nav.RideMode.BALANCED,
         val isOnlineRoute: Boolean = false,
@@ -182,6 +184,7 @@ class RoutePreviewViewModel @Inject constructor(
 
     private var allRoutes: List<Route> = emptyList()
     private var selectedIndex = 0
+    private var suggestedIndex = 0
     private var avoidTolls = false
     private var allowGravel = false
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
@@ -372,7 +375,9 @@ class RoutePreviewViewModel @Inject constructor(
             when (result) {
                 is RouterResult.Success -> {
                     allRoutes = listOf(result.route) + result.alternatives
-                    selectedIndex = 0
+                    // Online times still take a long avenue for open road: no ground to change the order.
+                    suggestedIndex = if (usedOnlineRouting) 0 else com.recon.dash.dash.nav.ChosenRoute.suggested(allRoutes, options())
+                    selectedIndex = suggestedIndex
                     updateReadyState()
                 }
                 is RouterResult.Failure -> {
@@ -408,7 +413,7 @@ class RoutePreviewViewModel @Inject constructor(
     }
 
     private suspend fun routeOnline(from: GeoPoint, to: GeoPoint, via: List<GeoPoint>): RouterResult {
-        return OsrmClient.route(from, to, via = via)
+        return OnlineRouter.route(context, from, to, options(), via = via)
     }
 
     private fun updateReadyState() {
@@ -441,6 +446,7 @@ class RoutePreviewViewModel @Inject constructor(
                 StopPlace((it.alongMeters / 1000).toInt(), formatEta(seconds))
             },
             avoidTolls = avoidTolls,
+            tollWarning = com.recon.dash.dash.nav.ChosenRoute.mayHaveUnwantedToll(route, options()),
             allowGravel = allowGravel,
             mode = mode,
             isOnlineRoute = usedOnlineRouting,
@@ -539,7 +545,11 @@ class RoutePreviewViewModel @Inject constructor(
         val from = origin
         navSessionManager.planRoute(
             if (route == null || from == null) null
-            else com.recon.dash.dash.NavSessionManager.PlannedRoute(route, from, usedOnlineRouting, alternative = selectedIndex > 0)
+            else com.recon.dash.dash.NavSessionManager.PlannedRoute(
+                route, from, usedOnlineRouting,
+                alternative = selectedIndex > 0,
+                byRider = selectedIndex != suggestedIndex,
+            )
         )
         return options()
     }

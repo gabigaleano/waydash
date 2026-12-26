@@ -1,11 +1,35 @@
 package com.recon.dash.dash.nav
 
-/** Keeps a reroute on the alternative the rider picked, when the router still offers it. Pure, JVM-testable. */
+/** Which of the router's routes to start with, and staying on it in a reroute. Pure, JVM-testable. */
 object ChosenRoute {
     /** Below this, no candidate is the chosen route any more. */
     private const val MIN_SHARE = 0.5
     /** The router's first choice stays unless another follows the chosen route clearly better. */
     private const val MARGIN = 0.05
+    /** An alternative replaces the router's first choice only when it saves this much; less is noise. */
+    private const val MIN_SAVING_S = 120.0
+    private const val MIN_SAVING_SHARE = 0.05
+
+    /**
+     * Index of the route to offer first, of [routes] (the router's best first). The router orders
+     * them by its cost: free-flow time plus penalties and preferences, not the times shown to the
+     * rider ([EtaModel]). By those another can be clearly quicker. Only when the rider asked for nothing but a quick
+     * route: with any other choice the quickest alternative is the one that follows it least.
+     */
+    fun suggested(routes: List<Route>, options: RouteOptions): Int {
+        if (!options.isPlain || routes.size < 2) return 0
+        val quickest = routes.indices.minBy { routes[it].totalSeconds }
+        val first = routes[0].totalSeconds
+        val saving = first - routes[quickest].totalSeconds
+        return if (saving >= maxOf(MIN_SAVING_S, first * MIN_SAVING_SHARE)) quickest else 0
+    }
+
+    /** [routes] without the ones through a toll, when the rider avoids them and any other is left. */
+    fun withoutTolls(routes: List<Route>, options: RouteOptions): List<Route> =
+        if (!options.avoidTolls) routes else routes.filter { it.hasToll == false }.ifEmpty { routes }
+
+    /** The rider avoids tolls, but [route] has one or nobody knows. */
+    fun mayHaveUnwantedToll(route: Route, options: RouteOptions): Boolean = options.avoidTolls && route.hasToll != false
 
     /** The one of [candidates] (the router's best first) that runs along [chosen], else the first. */
     fun pick(chosen: Route, candidates: List<Route>): Route {

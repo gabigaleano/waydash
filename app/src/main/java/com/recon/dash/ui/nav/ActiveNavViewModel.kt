@@ -184,8 +184,11 @@ class ActiveNavViewModel @Inject constructor(
     /** How the rider asked to ride there: every route of this trip is worked out with these. */
     private val options = com.recon.dash.dash.nav.RouteOptions.decode(savedStateHandle.get<String>("options"))
     private val planned = navSessionManager.takePlannedRoute()
-    /** The alternative the rider picked over the router's first choice; reroutes stay on it if they can. */
+    /** The alternative this trip started with instead of the router's first choice; reroutes stay on it if they can. */
     private val chosen: Route? = planned?.takeIf { it.alternative }?.route
+
+    /** The route being followed may have a toll the rider asked to avoid, and they were told. */
+    private var tollTold = false
 
     // The ride may have begun before this navigation; the arrival summary covers only its part.
     private var statsAtStart = com.recon.dash.data.RideStats()
@@ -631,10 +634,10 @@ class ActiveNavViewModel @Inject constructor(
             else router.route(from, to, options, fromHeading = heading, via = stops)
         if (result is RouterResult.Failure) {
             val why = (result as RouterResult.Failure).error
-            DebugLog.w(TAG) { "Offline (valhalla) route failed, trying OSRM online: $why" }
+            DebugLog.w(TAG) { "Offline (valhalla) route failed, trying online: $why" }
             com.recon.dash.util.NavLog.route("valhalla_fail", 0.0, 0, reroute = isReroute)
             actualSource = "osrm"
-            result = com.recon.dash.dash.nav.OsrmClient.route(from, to, heading, stops)
+            result = com.recon.dash.dash.nav.OnlineRouter.route(context, from, to, options, heading, stops)
             // Outside the offline region with no network: the offline route to the border beats nothing.
             if (result is RouterResult.Failure && why is com.recon.dash.dash.nav.RouterError.OffGraph && why.usableOffline) {
                 actualSource = "valhalla_offgraph"
@@ -659,6 +662,12 @@ class ActiveNavViewModel @Inject constructor(
             is RouterResult.Success -> {
                 route = result.route
                 _routeGeometry.value = result.route.geometry
+                val mayHaveToll = com.recon.dash.dash.nav.ChosenRoute.mayHaveUnwantedToll(result.route, options)
+                // The preview already said it of the planned route.
+                if (mayHaveToll && !tollTold && planned == null) {
+                    android.widget.Toast.makeText(context, context.getString(R.string.route_toll_warning), android.widget.Toast.LENGTH_LONG).show()
+                }
+                tollTold = mayHaveToll
                 loadSpeedLimits(result.route, online = actualSource == "osrm")
                 loadStations(result.route, online = actualSource == "osrm")
                 voiceManager = VoiceManager.get(context)
@@ -992,7 +1001,7 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     /** Google only knows its own quickest route: no use for a trip that is meant to be another one. */
-    private val comparableToGoogle get() = options.isPlain && chosen == null
+    private val comparableToGoogle get() = options.isPlain && planned?.byRider != true
 
     // ── Google divergence capture (debug-only tuning data) ──
     private var divergenceTickJob: Job? = null

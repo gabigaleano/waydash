@@ -28,7 +28,7 @@ RutaLink (based on Recon Dash; the code keeps the `com.recon.dash` namespace, th
 - **DI:** Hilt
 - **Maps (phone):** MapLibre GL (vector tiles, offline via PMTiles) — NOT YET IMPLEMENTED
 - **Maps (dash stream):** Custom Canvas renderer → H.264 (in `dash/map/`)
-- **Routing:** Valhalla on-device (via `:valhalla` module, JNI) / OSRM online fallback (in `dash/nav/Router.kt`)
+- **Routing:** Valhalla on-device (via `:valhalla` module, JNI) / online fallback in `dash/nav/OnlineRouter.kt`: OSRM, or the public Valhalla when avoiding tolls
 - **Search:** Photon API autocomplete — NOT YET IMPLEMENTED
 - **DB:** Room
 - **Dash protocol:** K1G packets over UDP, WiFi network binding, H.264/RTP streaming

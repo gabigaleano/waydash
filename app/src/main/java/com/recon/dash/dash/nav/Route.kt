@@ -132,6 +132,8 @@ class Route(
      * scaling [totalSeconds] by distance.
      */
     val maneuverStartSeconds: DoubleArray = DoubleArray(0),
+    /** Goes through a toll the map knows of; null when the router doesn't say (online). */
+    val hasToll: Boolean? = null,
 ) {
     val destination: GeoPoint? get() = geometry.lastOrNull()
 

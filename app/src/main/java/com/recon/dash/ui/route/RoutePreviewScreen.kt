@@ -52,6 +52,7 @@ import com.recon.dash.ui.theme.Separator
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.TileBlue
+import com.recon.dash.ui.theme.Warning
 
 @Composable
 fun RoutePreviewScreen(
@@ -382,6 +383,9 @@ internal fun ReadyContent(
             Row {
                 Text(state.distanceText, color = OnSurfaceDim, fontSize = TextSize.small, modifier = Modifier.weight(1f))
                 Arrival(state.totalSeconds, departure)
+            }
+            if (state.tollWarning) {
+                Text(stringResource(R.string.route_toll_warning), color = Warning, fontSize = TextSize.small, modifier = Modifier.padding(top = Space.xs))
             }
             if (onAddStop != null) {
                 Row(

@@ -296,6 +296,17 @@ class RoutePreviewScreenTest {
         save("ripio")
     }
 
+    @Test fun `a toll that may not be avoided is said next to the time`() {
+        show(ready(emptyList(), clear = true), trip.copy(avoidTolls = true, tollWarning = true), unfold = null)
+        compose.onNodeWithText("Esta ruta puede tener peajes").assertIsDisplayed()
+        save("peajes")
+    }
+
+    @Test fun `without tolls to warn of, nothing is said`() {
+        show(ready(emptyList(), clear = true), trip.copy(avoidTolls = true), unfold = null)
+        compose.onNodeWithText("Esta ruta puede tener peajes").assertDoesNotExist()
+    }
+
     @Test fun `a region not downloaded is one more line`() {
         show(ready(emptyList(), clear = true), trip.copy(downloadableRegionName = "Argentina"), unfold = null)
         compose.onNodeWithText("Mapa sin conexión").performScrollTo().performClick()

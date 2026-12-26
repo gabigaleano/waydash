@@ -134,6 +134,10 @@ class Router(private val context: Context) {
         // Above this, curves win over asphalt: long dirt detours when gravel is allowed.
         private const val MAX_CURVATURE_WITH_GRAVEL = 0.8
 
+        /** The app's language, which the rider can set apart from the phone's: the voice speaks it. */
+        internal fun appLanguage(context: Context): String =
+            (context.resources.configuration.locales[0] ?: java.util.Locale.getDefault()).language
+
         /** Pure request builder (JVM-testable). */
         internal fun buildRequest(
             from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: List<GeoPoint> = emptyList(),
@@ -247,9 +251,7 @@ class Router(private val context: Context) {
         }
 
         try {
-            // The app's language, which the rider can set apart from the phone's: the voice speaks it.
-            val language = (context.resources.configuration.locales[0] ?: java.util.Locale.getDefault()).language
-            val requestJson = buildRequest(from, to, options, fromHeading, via, language)
+            val requestJson = buildRequest(from, to, options, fromHeading, via, appLanguage(context))
             // The native route() call is blocking and cannot be interrupted. We run it in a child
             // coroutine and abandon it via withTimeoutOrNull: the caller is freed after the timeout
             // (no request pile-up), though the orphaned native thread runs to completion in the
@@ -264,7 +266,7 @@ class Router(private val context: Context) {
                     RouterError.RoutingFailed(RuntimeException("route timeout"))
                 )
             }
-            val routes = parseResponse(rawResponse)
+            val routes = ChosenRoute.withoutTolls(parseResponse(rawResponse), options)
             if (routes.isEmpty()) {
                 DebugLog.w(TAG) { "No route in response: ${rawResponse.take(200)}" }
                 return@withContext RouterResult.Failure(RouterError.NoRouteFound(from, to))
@@ -311,19 +313,26 @@ class Router(private val context: Context) {
  *  - Urban segment (short maneuver, or slow road): about half the free-flow speed.
  *  - Open road (long maneuver, ≥ 8 km): free-flow capped at a sane bike cruise, ×0.9 for
  *    overtaking, towns and fuel/traffic slow-downs.
+ *  - A long avenue is still city: 8 to 20 km without a turn below 58 km/h, unless it is a motorway
+ *    or unpaved (mountain gravel is that slow too). Yrigoyen or Juan B. Justo end to end came out
+ *    10 min short. Against Google on 132 routes this changed 6: 9 min off before, 4 after.
  */
 internal object EtaModel {
     private const val OPEN_ROAD_MIN_LENGTH_M = 8_000.0
     private const val URBAN_MAX_KMH = 75.0
+    private const val AVENUE_MAX_LENGTH_M = 20_000.0
+    private const val AVENUE_MAX_KMH = 58.0
     private const val URBAN_FACTOR = 0.5
     private const val CRUISE_CAP_KMH = 110.0
     private const val OPEN_ROAD_FACTOR = 0.9
     private const val MIN_KMH = 8.0
 
-    fun segmentSeconds(lengthM: Double, valhallaSeconds: Double): Double {
+    /** @param maybeAvenue known to be neither a motorway nor unpaved; false when the router doesn't say. */
+    fun segmentSeconds(lengthM: Double, valhallaSeconds: Double, maybeAvenue: Boolean = false): Double {
         if (lengthM <= 0.0 || valhallaSeconds <= 0.0) return valhallaSeconds.coerceAtLeast(0.0)
         val freeFlowKmh = (lengthM / 1000.0) / (valhallaSeconds / 3600.0)
-        val openRoad = lengthM >= OPEN_ROAD_MIN_LENGTH_M || freeFlowKmh > URBAN_MAX_KMH
+        val avenue = maybeAvenue && lengthM < AVENUE_MAX_LENGTH_M && freeFlowKmh < AVENUE_MAX_KMH
+        val openRoad = (lengthM >= OPEN_ROAD_MIN_LENGTH_M && !avenue) || freeFlowKmh > URBAN_MAX_KMH
         val kmh = if (openRoad) {
             freeFlowKmh.coerceAtMost(CRUISE_CAP_KMH) * OPEN_ROAD_FACTOR
         } else {
@@ -336,19 +345,20 @@ internal object EtaModel {
 
 internal object ValhallaTripParser {
 
-    fun parse(json: String): List<Route> {
+    /** @param freeFlow the times are the offline engine's, without lights or traffic: [EtaModel] corrects them. */
+    fun parse(json: String, freeFlow: Boolean = true): List<Route> {
         val root = JSONObject(json)
         val routes = ArrayList<Route>()
-        root.optJSONObject("trip")?.let { parseTrip(it)?.let { r -> routes.add(r) } }
+        root.optJSONObject("trip")?.let { parseTrip(it, freeFlow)?.let { r -> routes.add(r) } }
         root.optJSONArray("alternates")?.let { alts ->
             for (i in 0 until alts.length()) {
-                alts.getJSONObject(i).optJSONObject("trip")?.let { parseTrip(it)?.let { r -> routes.add(r) } }
+                alts.getJSONObject(i).optJSONObject("trip")?.let { parseTrip(it, freeFlow)?.let { r -> routes.add(r) } }
             }
         }
         return routes
     }
 
-    fun parseTrip(trip: JSONObject): Route? {
+    fun parseTrip(trip: JSONObject, freeFlow: Boolean = true): Route? {
         val legs = trip.optJSONArray("legs") ?: return null
         if (legs.length() == 0) return null
 
@@ -396,7 +406,11 @@ internal object ValhallaTripParser {
                         verbalAlert = m.optString("verbal_transition_alert_instruction", ""),
                         verbalPre = m.optString("verbal_pre_transition_instruction", "")))
                     maneuverStartSeconds.add(realisticSeconds)
-                    realisticSeconds += EtaModel.segmentSeconds(lengthM, m.optDouble("time", 0.0))
+                    val time = m.optDouble("time", 0.0)
+                    realisticSeconds += if (!freeFlow) time else EtaModel.segmentSeconds(
+                        lengthM, time,
+                        maybeAvenue = !m.optBoolean("highway") && !m.optBoolean("rough"),
+                    )
                 }
             }
         }
@@ -442,6 +456,7 @@ internal object ValhallaTripParser {
             cumulative = cumulative,
             // Only meaningful when totalSeconds IS the per-maneuver sum (not Valhalla's fallback).
             maneuverStartSeconds = if (realisticSeconds > 0) maneuverStartSeconds.toDoubleArray() else DoubleArray(0),
+            hasToll = summary?.takeIf { it.has("has_toll") }?.optBoolean("has_toll"),
         )
     }
 

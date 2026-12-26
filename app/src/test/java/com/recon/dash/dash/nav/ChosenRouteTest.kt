@@ -1,8 +1,11 @@
 package com.recon.dash.dash.nav
 
 import com.recon.dash.dash.NavSessionManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChosenRouteTest {
@@ -35,10 +38,53 @@ class ChosenRouteTest {
         assertSame(back, ChosenRoute.pick(chosen, listOf(back, chosen)))
     }
 
+    private fun lasting(minutes: Int) = Route(chosen.geometry, emptyList(), chosen.totalMeters, minutes * 60.0, chosen.cumulative)
+
+    @Test fun `starts with the clearly quickest route`() {
+        val routes = listOf(lasting(58), lasting(47), lasting(52))
+        assertEquals(1, ChosenRoute.suggested(routes, RouteOptions()))
+        assertEquals(1, ChosenRoute.suggested(routes, RouteOptions(mode = RideMode.FASTEST)))
+    }
+
+    @Test fun `the router's first choice stays unless the saving is worth it`() {
+        assertEquals(0, ChosenRoute.suggested(listOf(lasting(47), lasting(58)), RouteOptions()))
+        assertEquals(0, ChosenRoute.suggested(listOf(lasting(10), lasting(9)), RouteOptions()))
+        assertEquals(0, ChosenRoute.suggested(listOf(lasting(600), lasting(590)), RouteOptions()))
+        assertEquals(0, ChosenRoute.suggested(listOf(lasting(47)), RouteOptions()))
+    }
+
+    @Test fun `what the rider asked for comes before a quicker route`() {
+        val routes = listOf(lasting(58), lasting(47))
+        for (mode in listOf(RideMode.AVOID_HIGHWAYS, RideMode.EXPLORE, RideMode.SHORTEST)) {
+            assertEquals(0, ChosenRoute.suggested(routes, RouteOptions(mode = mode)))
+        }
+        assertEquals(0, ChosenRoute.suggested(routes, RouteOptions(avoidTolls = true)))
+        assertEquals(0, ChosenRoute.suggested(routes, RouteOptions(allowGravel = true)))
+    }
+
+    private fun tolled(toll: Boolean?) = Route(chosen.geometry, emptyList(), chosen.totalMeters, 60.0, chosen.cumulative, hasToll = toll)
+
+    @Test fun `routes with a toll are dropped while another is left`() {
+        val noTolls = RouteOptions(avoidTolls = true)
+        val toll = tolled(true)
+        val free = tolled(false)
+        assertEquals(listOf(free), ChosenRoute.withoutTolls(listOf(toll, free, toll), noTolls))
+        assertEquals(listOf(toll, toll), ChosenRoute.withoutTolls(listOf(toll, toll), noTolls))
+        assertEquals(listOf(toll, free), ChosenRoute.withoutTolls(listOf(toll, free), RouteOptions()))
+    }
+
+    @Test fun `a toll is warned of only when the rider avoids them`() {
+        val noTolls = RouteOptions(avoidTolls = true)
+        assertTrue(ChosenRoute.mayHaveUnwantedToll(tolled(true), noTolls))
+        assertTrue("online, nobody knows", ChosenRoute.mayHaveUnwantedToll(tolled(null), noTolls))
+        assertFalse(ChosenRoute.mayHaveUnwantedToll(tolled(false), noTolls))
+        assertFalse(ChosenRoute.mayHaveUnwantedToll(tolled(true), RouteOptions()))
+    }
+
     @Test fun `the planned route is handed over once`() {
         val nav = NavSessionManager()
         assertNull(nav.takePlannedRoute())
-        val planned = NavSessionManager.PlannedRoute(chosen, here, online = false, alternative = true)
+        val planned = NavSessionManager.PlannedRoute(chosen, here, online = false, alternative = true, byRider = true)
         nav.planRoute(planned)
         assertSame(planned, nav.takePlannedRoute())
         assertNull(nav.takePlannedRoute())

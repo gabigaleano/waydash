@@ -54,6 +54,14 @@ class RouterParseTripTest {
     }
 
     @Test
+    fun `tolls come from the summary, unknown when it says nothing`() {
+        fun toll(summary: String) = ValhallaTripParser.parse(trip().replace("\"time\": 30.0", summary)).first().hasToll
+        assertEquals(true, toll("\"has_toll\": true"))
+        assertEquals(false, toll("\"has_toll\": false"))
+        assertNull(toll("\"time\": 30.0"))
+    }
+
+    @Test
     fun `totalMeters uses the haversine axis not Valhalla summary length`() {
         val route = ValhallaTripParser.parse(trip()).first()
         assertEquals(route.cumulative.last(), route.totalMeters, 0.001)
