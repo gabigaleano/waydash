@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the offline data for one region (default: Argentina) for Recon Dash:
-#   - valhalla_tiles.tar : Valhalla routing graph (tile_extract), built with Valhalla 3.5.1 —
-#                          the SAME version the original India extract was built with, which is
-#                          proven to load in the app's valhalla-mobile 0.5.1 .so.
+#   - valhalla_tiles.tar : Valhalla routing graph (tile_extract), built with Valhalla 3.9.2, the
+#                          version inside the app's valhalla-mobile 0.6.6 .so (see valhalla/README.md).
+#                          Roads through toll booths are marked as toll first (mark_toll_booths.py),
+#                          with the stations that opened or closed since (data/peajes.csv).
 #   - <region>.pmtiles   : vector map in the OpenMapTiles schema (what VectorTileRasterizer and
 #                          style_dark.json expect), built with Planetiler.
 #   - <region>-search.sqlite(.gz) : offline address / place search index (build_search_index.py)
@@ -23,13 +24,19 @@ REGION_NAME="${3:-Argentina}"
 SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 PYVENV="${PYVENV:-/opt/osmvenv}"
 WORK="${WORK:-$HOME/recon-data/$REGION}"
-VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.5.1"
+VALHALLA_IMAGE="ghcr.io/valhalla/valhalla:3.9.2"
 PLANETILER_IMAGE="ghcr.io/onthegomap/planetiler:latest"
 JAVA_XMX="${JAVA_XMX:-8g}"
 
 mkdir -p "$WORK"/{valhalla,planetiler,out}
 cd "$WORK"
 log() { echo "[$(date +%H:%M:%S)] $*"; }
+need_venv() {
+  if [ ! -x "$PYVENV/bin/python" ]; then
+    log "Creating Python venv $PYVENV (osmium, shapely)…"
+    python3 -m venv "$PYVENV" && "$PYVENV/bin/pip" install -q osmium shapely
+  fi
+}
 
 # ── 1. OSM extract ───────────────────────────────────────────────────────────
 PBF="$WORK/$REGION-latest.osm.pbf"
@@ -45,8 +52,12 @@ log "Data version: $VERSION"
 
 # ── 2. Valhalla routing graph ────────────────────────────────────────────────
 if [ ! -s "$WORK/out/valhalla_tiles.tar" ]; then
+  need_venv
+  log "Marking the roads through toll booths…"
+  tr -d '\r' < "$SCRIPT_DIR/mark_toll_booths.py" > "$WORK/mark_toll_booths.py"
+  TOLL_FIXES=(); [ "$REGION" != "argentina" ] || TOLL_FIXES=("$SCRIPT_DIR/data/peajes.csv")
+  "$PYVENV/bin/python" "$WORK/mark_toll_booths.py" "$PBF" "$WORK/valhalla/input.osm.pbf" ${TOLL_FIXES[@]+"${TOLL_FIXES[@]}"}
   log "Building Valhalla graph with $VALHALLA_IMAGE…"
-  cp -f "$PBF" "$WORK/valhalla/input.osm.pbf"
   docker run --rm -v "$WORK/valhalla:/data" "$VALHALLA_IMAGE" bash -euc '
     cd /data
     rm -rf tiles && mkdir -p tiles
@@ -86,10 +97,7 @@ log "Map pmtiles: $(du -h "$WORK/out/$REGION.pmtiles" | cut -f1)"
 
 # ── 4. Offline search index ──────────────────────────────────────────────────
 if [ ! -s "$WORK/out/$REGION-search.sqlite.gz" ]; then
-  if [ ! -x "$PYVENV/bin/python" ]; then
-    log "Creating Python venv $PYVENV (osmium, shapely)…"
-    python3 -m venv "$PYVENV" && "$PYVENV/bin/pip" install -q osmium shapely
-  fi
+  need_venv
   log "Building search index…"
   osmium tags-filter -O -o "$WORK/admin.osm.pbf" "$PBF" r/boundary=administrative
   tr -d '\r' < "$SCRIPT_DIR/build_search_index.py" > "$WORK/build_search_index.py"

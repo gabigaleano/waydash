@@ -1,0 +1,5 @@
+estado,nombre,ruta,lat,lon,desde,fuente,nota
+abierto,San Vicente (AUBASA),RP6,-35.02255,-58.32640,2026-10-01,https://aubasa.com.ar/la-autovia-provincial-6-incorpora-un-nuevo-sistema-de-peaje-sin-barreras/,"Km 51, sin barreras. Punto corrido unos 480 m al este del que da el IGN (-35.02341, -58.33154), para que no se esquive por las calles laterales de la vieja plaza de peaje."
+abierto,General Las Heras (AUBASA),RP6,-34.95050,-58.82720,2026-10-01,https://aubasa.com.ar/la-autovia-provincial-6-incorpora-un-nuevo-sistema-de-peaje-sin-barreras/,Km 105 según https://semaforovial.com.ar/ruta-6-ya-cobran-peaje-en-san-vicente-y-general-las-heras-y-el-sistema-exige-telepase/ . Punto aproximado: medido sobre la ruta desde el cartel del km 118.
+cerrado,Devoto,RN19,-31.41087,-62.20537,2026-10-06,https://www.lavozdesanjusto.com.ar/el-ultimo-dia-del-peaje-de-devoto-nos-vamos-con-la-frente-en-alto,
+cerrado,San Vicente (Santa Fe),RN34,-31.79214,-61.56714,2026-10-06,https://radiorafaela.com.ar/regionales/nunca-nos-dieron-la-posibilidad-de-capacitarnos-o-reubicarnos-el-duro-final-para-40-trabajadores-del-peaje-de-san-vicente,El aviso de TelePASE del 7/10/2026 todavía la nombra.

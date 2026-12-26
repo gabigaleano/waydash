@@ -52,7 +52,7 @@ def main(out_dir, region_id, region_name, version):
         "schema": 4,
         "region": {"id": region_id, "name": region_name, "bounds": pmtiles_bounds(os.path.join(out_dir, pm))},
         "version": version,
-        "routing": asset(out_dir, "valhalla_tiles.tar", version, valhalla="3.5.1"),
+        "routing": asset(out_dir, "valhalla_tiles.tar", version, valhalla="3.9.2"),
         "map": asset(out_dir, pm, version),
         "search": asset(out_dir, search_gz, version, gzip=True, schemaVersion="3",
                         installedMb=round(os.path.getsize(search_raw) / (1024 * 1024))

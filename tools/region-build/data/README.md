@@ -70,3 +70,21 @@ otro proyecto, una app, un mapa o una publicación, **pedimos que des el crédit
 Las posiciones salen de OpenStreetMap, así que la base también queda bajo la
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/): hay que
 mencionar a OpenStreetMap y compartir con la misma licencia las bases que se deriven de esta.
+
+# Peajes
+
+## `peajes.csv`
+
+Correcciones a los peajes de OpenStreetMap, para las estaciones que abrieron o cerraron y el mapa todavía
+no refleja. `mark_toll_booths.py` las aplica al armar las rutas de Argentina. Revisada en diciembre de 2026.
+
+| Columna | Contenido |
+|---|---|
+| `estado` | `abierto`: falta en el mapa, se agrega una cabina en cada mano. `cerrado`: ya no cobra, se saca |
+| `nombre`, `ruta` | La ruta va como figura en `ref` de OSM (`RN19`, `RP6`); la cabina se pone solo en esa ruta |
+| `lat`, `lon` | Punto sobre la ruta (WGS84). Para agregar, a menos de 60 m; para sacar, a menos de 150 m. Si al lado hay calles que saltean el peaje, correr el punto dentro del mismo tramo entre salidas |
+| `desde` | Fecha del cambio |
+| `fuente`, `nota` | De dónde salió |
+
+Cuando OSM se pone al día, el armado avisa que la fila ya se puede borrar. Si una estación nueva queda
+lejos de su ruta, el armado se corta. Las estaciones anunciadas que todavía no cobran no van en la lista.
