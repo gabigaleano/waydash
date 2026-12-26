@@ -25,17 +25,17 @@ class ChosenRouteTest {
     private val back = route(here, *gravel.drop(1).toTypedArray(), end)
 
     @Test fun `a missed turn goes back to the road the rider picked`() {
-        assertSame(back, ChosenRoute.pick(chosen, listOf(paved, back)))
+        assertSame(back, ChosenRoute.pick(chosen.geometry, listOf(paved, back)))
     }
 
     @Test fun `with no way back to it, the router's first choice`() {
         val other = route(here, GeoPoint(-25.5, -65.8), end)
-        assertSame(paved, ChosenRoute.pick(chosen, listOf(paved, other)))
-        assertSame(paved, ChosenRoute.pick(chosen, listOf(paved)))
+        assertSame(paved, ChosenRoute.pick(chosen.geometry, listOf(paved, other)))
+        assertSame(paved, ChosenRoute.pick(chosen.geometry, listOf(paved)))
     }
 
     @Test fun `the first choice stays when it follows the road just as well`() {
-        assertSame(back, ChosenRoute.pick(chosen, listOf(back, chosen)))
+        assertSame(back, ChosenRoute.pick(chosen.geometry, listOf(back, chosen)))
     }
 
     private fun lasting(minutes: Int) = Route(chosen.geometry, emptyList(), chosen.totalMeters, minutes * 60.0, chosen.cumulative)
@@ -79,6 +79,14 @@ class ChosenRouteTest {
         assertTrue("online, nobody knows", ChosenRoute.mayHaveUnwantedToll(tolled(null), noTolls))
         assertFalse(ChosenRoute.mayHaveUnwantedToll(tolled(false), noTolls))
         assertFalse(ChosenRoute.mayHaveUnwantedToll(tolled(true), RouteOptions()))
+    }
+
+    @Test fun `a resumed trip goes back to the route it followed`() {
+        val nav = NavSessionManager()
+        val shape = com.recon.dash.trip.TripStore.encodeShape(chosen.geometry)
+        nav.keepTo(NavSessionManager.KeptRoute(com.recon.dash.trip.TripStore.decodeShape(shape), byRider = true))
+        assertSame(back, ChosenRoute.pick(nav.takeKeptRoute()!!.geometry, listOf(paved, back)))
+        assertNull(nav.takeKeptRoute())
     }
 
     @Test fun `the planned route is handed over once`() {

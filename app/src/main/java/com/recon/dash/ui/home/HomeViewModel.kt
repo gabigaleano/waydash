@@ -27,6 +27,7 @@ class HomeViewModel @Inject constructor(
     private val router: com.recon.dash.dash.nav.Router,
     private val bikeArt: com.recon.dash.data.BikeArtStore,
     private val tripStore: com.recon.dash.trip.TripStore,
+    private val plan: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
 
     /** A trip left under way (app closed mid-ride) that can be continued; null when none. */
@@ -34,10 +35,13 @@ class HomeViewModel @Inject constructor(
         t.takeUnless { navigating }   // already under way: nothing to continue
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Puts the saved trip's remaining stops back in place; the caller then opens the navigation. */
+    /** Puts the saved trip's remaining stops, and the route it followed, back in place; the caller then opens the navigation. */
     fun resumeTrip(): com.recon.dash.trip.SavedTrip? {
         val t = tripStore.trip.value ?: return null
         navSessionManager.setStops(t.stops)
+        navSessionManager.keepTo(
+            t.chosenShape?.let { com.recon.dash.dash.NavSessionManager.KeptRoute(com.recon.dash.trip.TripStore.decodeShape(it), t.chosenByRider) }
+        )
         return t
     }
 
@@ -85,10 +89,11 @@ class HomeViewModel @Inject constructor(
                 if (com.recon.dash.dash.nav.GeoPoint.distMeters(origin, dest) < HERE_RADIUS_M) {
                     out[slot] = 0; continue
                 }
-                val r = router.route(origin, dest)
+                val options = com.recon.dash.dash.nav.RouteOptions(avoidTolls = plan.avoidTolls)
+                val r = router.route(origin, dest, options)
                 val found = (r as? com.recon.dash.dash.nav.RouterResult.Success)?.let { listOf(it.route) + it.alternatives } ?: continue
                 // The one the preview will open with, so both show the same time.
-                val secs = found[com.recon.dash.dash.nav.ChosenRoute.suggested(found, com.recon.dash.dash.nav.RouteOptions())].totalSeconds
+                val secs = found[com.recon.dash.dash.nav.ChosenRoute.suggested(found, options)].totalSeconds
                 out[slot] = kotlin.math.max(1, kotlin.math.round(secs / 60.0).toInt())
             }
             _etaMinutes.value = out

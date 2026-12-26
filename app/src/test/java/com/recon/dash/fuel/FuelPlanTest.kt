@@ -64,6 +64,64 @@ class FuelPlanTest {
         assertNull(FuelPlan.ride(0.0, 50_000.0, listOf(at(60.0)), 80.0))
     }
 
+    private val road = listOf(at(60.0), at(150.0), at(250.0), at(260.0), at(400.0), at(500.0), at(540.0), at(700.0))
+    private fun plan(picks: Set<FuelStation> = emptySet(), added: Set<FuelStation> = emptySet()) =
+        FuelPlan.trip(800_000.0, road, 300, true, 330, picks, added)
+    private fun names(stops: List<RouteStation>) = stops.map { it.station.name }
+
+    @Test fun `each stop can be another station within reach`() {
+        val t = plan()
+        assertEquals(listOf("S260.0", "S540.0"), names(t.stops))
+        // Everything up to 270 km (300 less the reserve); the second, up to 300 km past the first.
+        assertEquals(listOf("S60.0", "S150.0", "S250.0"), t.choices[0].map { it.at.station.name })
+        assertEquals(listOf("S400.0", "S500.0"), t.choices[1].map { it.at.station.name })
+        assertEquals(listOf(240, 150, 50), t.choices[0].map { it.rangeKm })
+        assertEquals(listOf(190, 90), t.choices[1].map { it.rangeKm })
+    }
+
+    @Test fun `the stops after a changed one follow from it`() {
+        val early = plan().choices[0].first { it.at.station.name == "S150.0" }
+        assertEquals(listOf("S150.0", "S400.0", "S700.0"), names(early.stops))
+        val picks = FuelPlan.repick(plan().stops, 0, early.at, emptySet())
+        assertEquals(early.stops, plan(picks).stops)
+        // And back: no trace of the first change.
+        val back = plan(picks).choices[0].first { it.at.station.name == "S260.0" }
+        assertEquals(plan().stops, back.stops)
+    }
+
+    @Test fun `a second change keeps the first`() {
+        val first = plan().choices[0].first { it.at.station.name == "S250.0" }
+        val one = plan(FuelPlan.repick(plan().stops, 0, first.at, emptySet()))
+        val second = one.choices[1].first { it.at.station.name == "S500.0" }
+        val picks = FuelPlan.repick(one.stops, 1, second.at, setOf(first.at.station))
+        assertEquals(listOf("S250.0", "S500.0"), names(plan(picks).stops))
+        // One further on than a later pick leaves that one behind.
+        assertEquals(setOf("S540.0"), FuelPlan.repick(plan(picks).stops, 0, at(540.0), picks).map { it.name }.toSet())
+    }
+
+    @Test fun `a station that leaves the destination out of reach is not offered`() {
+        // From 100, 330 km of tank less the reserve end at 400: short of 420.
+        val t = FuelPlan.trip(600_000.0, listOf(at(100.0), at(200.0), at(420.0)), 300, true, 330)
+        assertEquals(listOf("S200.0", "S420.0"), names(t.stops))
+        assertEquals(listOf("S100.0"), t.choices[0].map { it.at.station.name })
+        val gap = FuelPlan.trip(600_000.0, listOf(at(100.0), at(250.0), at(420.0)), 300, true, 330)
+        assertEquals(listOf("S100.0"), gap.choices[0].map { it.at.station.name })
+        val far = FuelPlan.trip(600_000.0, listOf(at(100.0), at(250.0), at(450.0)), 300, true, 330)
+        assertEquals(listOf("S100.0"), far.choices[0].map { it.at.station.name })
+    }
+
+    @Test fun `once in the trip, the stops are the ones added`() {
+        val added = setOf(at(250.0).station, at(500.0).station)
+        assertEquals(listOf("S250.0", "S500.0"), names(plan(added = added).stops))
+    }
+
+    @Test fun `in a town full of stations the choice also has some from others`() {
+        val town = listOf(at(100.0), at(170.0)) + (0..30).map { at(240 + it * 0.5) }
+        val choices = FuelPlan.trip(500_000.0, town, 300, true, 330).choices[0]
+        assertTrue(choices.size <= 8)
+        assertTrue(choices.any { it.at.station.name == "S170.0" })
+    }
+
     @Test fun `gas-only stations are left out`() {
         assertTrue(FuelStations.isGasOnly("GNC Lincoln"))
         assertFalse(FuelStations.isGasOnly("YPF GNC Peaguda Losada"))

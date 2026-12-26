@@ -184,8 +184,13 @@ class ActiveNavViewModel @Inject constructor(
     /** How the rider asked to ride there: every route of this trip is worked out with these. */
     private val options = com.recon.dash.dash.nav.RouteOptions.decode(savedStateHandle.get<String>("options"))
     private val planned = navSessionManager.takePlannedRoute()
-    /** The alternative this trip started with instead of the router's first choice; reroutes stay on it if they can. */
-    private val chosen: Route? = planned?.takeIf { it.alternative }?.route
+    private val kept = navSessionManager.takeKeptRoute()
+    /** Line of the alternative this trip started with instead of the router's first choice; reroutes, and
+     *  the trip once resumed, stay on it if they can. */
+    private val chosen: List<GeoPoint>? =
+        if (planned != null) planned.route.geometry.takeIf { planned.alternative } else kept?.geometry
+    private val chosenByRider = planned?.byRider ?: kept?.byRider ?: false
+    private val chosenShape by lazy { chosen?.let(com.recon.dash.trip.TripStore::encodeShape) }
 
     /** The route being followed may have a toll the rider asked to avoid, and they were told. */
     private var tollTold = false
@@ -239,7 +244,7 @@ class ActiveNavViewModel @Inject constructor(
         // On disk while under way (stops still ahead included), so closing the app doesn't lose it.
         viewModelScope.launch {
             navSessionManager.stops.collect { stops ->
-                if (!_navState.value.arrived) tripStore.save(destName, GeoPoint(destLat, destLng), stops, options)
+                if (!_navState.value.arrived) tripStore.save(destName, GeoPoint(destLat, destLng), stops, options, chosenShape, chosenByRider)
             }
         }
         // Keep GPS alive with the screen off for the WHOLE nav, independent of the dash. Previously
@@ -1001,7 +1006,7 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     /** Google only knows its own quickest route: no use for a trip that is meant to be another one. */
-    private val comparableToGoogle get() = options.isPlain && planned?.byRider != true
+    private val comparableToGoogle get() = options.isPlain && !chosenByRider
 
     // ── Google divergence capture (debug-only tuning data) ──
     private var divergenceTickJob: Job? = null

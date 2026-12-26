@@ -127,6 +127,7 @@ fun RoutePreviewScreen(
                 onDownloadRegion = onDownloadRegion,
                 onAddStop = { onChooseStop(-1) }.takeIf { viewModel.canAddStop },
                 onRetryFuel = { viewModel.retryFuel() },
+                onChangeFuelStop = { i, choice -> viewModel.changeFuelStop(i, choice) },
                 onChooseBike = onChooseBike,
                 departure = departure,
                 showFuel = viewModel.showFuel,
@@ -345,6 +346,7 @@ internal fun ReadyContent(
     /** Null when no more stops fit. */
     onAddStop: (() -> Unit)? = null,
     onRetryFuel: () -> Unit = {},
+    onChangeFuelStop: (index: Int, com.recon.dash.fuel.FuelChoice) -> Unit = { _, _ -> },
     onChooseBike: () -> Unit = {},
     /** Epoch ms; null, or a time already past, is now. */
     departure: Long? = null,
@@ -386,6 +388,9 @@ internal fun ReadyContent(
             }
             if (state.tollWarning) {
                 Text(stringResource(R.string.route_toll_warning), color = Warning, fontSize = TextSize.small, modifier = Modifier.padding(top = Space.xs))
+            } else if (state.avoidTolls) {
+                // Remembered from trip to trip, and its switch is out of sight at the end of the row.
+                Text(stringResource(R.string.route_avoiding_tolls), color = OnSurfaceDim, fontSize = TextSize.small, modifier = Modifier.padding(top = Space.xs))
             }
             if (onAddStop != null) {
                 Row(
@@ -407,7 +412,7 @@ internal fun ReadyContent(
         }
         if (showFuel) {
             Spacer(Modifier.height(Space.s))
-            FuelFoldout(state, onToggleFuelStop, onRetryFuel, onChooseBike)
+            FuelFoldout(state, onToggleFuelStop, onRetryFuel, onChooseBike, onChangeFuelStop)
         }
         // Whenever this origin's region isn't installed, whether the route came from the online
         // fallback or a neighbouring region.

@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.recon.dash.R
+import com.recon.dash.fuel.FuelChoice
+import com.recon.dash.fuel.RouteStation
 import com.recon.dash.fuel.TripFuel
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.DarkSurfaceElevated
@@ -129,6 +131,7 @@ internal fun FuelFoldout(
     onToggleStops: () -> Unit,
     onRetry: () -> Unit,
     onChooseBike: () -> Unit,
+    onChangeStop: (index: Int, FuelChoice) -> Unit,
 ) {
     val fuel = state.fuel
     val status = fuel?.status
@@ -181,28 +184,64 @@ internal fun FuelFoldout(
             !planned -> Note(stringResource(R.string.route_fuel_not_enough_stations))
         }
         if (!searching && !failed && status == TripFuel.Status.REFUEL) {
-            stops.zip(fuel.rangeAtStops) { stop, left ->
-                Row(Modifier.fillMaxWidth().padding(bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stop.station.name.ifBlank { stringResource(R.string.route_fuel_station) },
-                            color = OnSurface, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(stringResource(R.string.route_fuel_arrive_with, left), color = OnSurfaceDim, fontSize = TextSize.caption)
-                    }
-                    Text(
-                        stringResource(R.string.route_fuel_km, (stop.alongMeters / 1000).toInt()),
-                        color = OnSurface, fontSize = TextSize.body, modifier = Modifier.padding(start = Space.m),
+            // The stop whose other stations are on show, -1 for none.
+            var changing by rememberSaveable { mutableStateOf(-1) }
+            stops.zip(fuel.rangeAtStops).forEachIndexed { i, (stop, left) ->
+                val choices = fuel.choices.getOrNull(i).orEmpty()
+                val open = changing == i && choices.isNotEmpty()
+                StationRow(
+                    stop, stringResource(R.string.route_fuel_arrive_with, left),
+                    modifier = if (choices.isEmpty()) Modifier else Modifier
+                        .clickable(onClickLabel = stringResource(R.string.route_fuel_change)) { changing = if (open) -1 else i },
+                ) {
+                    if (choices.isNotEmpty()) Icon(
+                        if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null, tint = OnSurfaceDim, modifier = Modifier.padding(start = Space.xs).size(18.dp),
                     )
                 }
+                if (open) Column(
+                    Modifier.fillMaxWidth().padding(bottom = Space.s).clip(RoundedCornerShape(Radius.sm)).background(DarkSurfaceElevated),
+                ) {
+                    choices.forEach { choice ->
+                        val arrive = stringResource(R.string.route_fuel_arrive_with, choice.rangeKm)
+                        val extra = choice.stops.size - stops.size
+                        StationRow(
+                            choice.at,
+                            if (extra > 0) pluralStringResource(R.plurals.route_fuel_extra_stops, extra, arrive, extra) else arrive,
+                            modifier = Modifier
+                                .clickable(onClickLabel = stringResource(R.string.route_fuel_pick)) { changing = -1; onChangeStop(i, choice) }
+                                .padding(horizontal = Space.m),
+                        )
+                    }
+                }
             }
+            if (fuel.choices.any { it.isNotEmpty() } && changing == -1) Note(stringResource(R.string.route_fuel_change_hint))
             Action(
                 if (state.fuelStopAdded) stringResource(R.string.route_fuel_remove)
                 else pluralStringResource(R.plurals.route_fuel_add, stops.size, stops.size),
                 onToggleStops,
             )
         }
+    }
+}
+
+/** A station, what is left on reaching it, and where it is. */
+@Composable
+private fun StationRow(at: RouteStation, detail: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                at.station.name.ifBlank { stringResource(R.string.route_fuel_station) },
+                color = OnSurface, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(detail, color = OnSurfaceDim, fontSize = TextSize.caption)
+        }
+        Text(
+            stringResource(R.string.route_fuel_km, (at.alongMeters / 1000).toInt()),
+            color = OnSurface, fontSize = TextSize.body, modifier = Modifier.padding(start = Space.m),
+        )
+        trailing()
     }
 }
 

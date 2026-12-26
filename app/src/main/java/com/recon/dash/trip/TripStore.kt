@@ -2,6 +2,7 @@ package com.recon.dash.trip
 
 import android.content.Context
 import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.dash.nav.PolylineCodec
 import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.fuel.FuelStation
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,6 +20,10 @@ data class SavedTrip(
     val stops: List<TripStop>,
     val savedAtMs: Long,
     val options: RouteOptions = RouteOptions(),
+    /** Line of the route followed when it isn't the router's first choice ([encodeShape]). */
+    val chosenShape: String? = null,
+    /** The rider picked it, not the app. */
+    val chosenByRider: Boolean = false,
 )
 
 /**
@@ -41,6 +46,8 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
             .put("lng", t.destination.lng)
             .put("at", t.savedAtMs)
             .put("options", t.options.encode())
+            .put("chosen", t.chosenShape) // left out when null
+            .put("byRider", t.chosenByRider)
             .put("stops", JSONArray().apply {
                 t.stops.forEach { s ->
                     put(JSONObject().put("name", s.name).put("lat", s.location.lat).put("lng", s.location.lng)
@@ -59,8 +66,13 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
                 if (s.optBoolean("fuel")) TripStop.fuel(FuelStation(name, at)) else TripStop(name, at)
             }
             SavedTrip(o.getString("name"), GeoPoint(o.getDouble("lat"), o.getDouble("lng")), stops, o.getLong("at"),
-                RouteOptions.decode(o.optString("options")))
+                RouteOptions.decode(o.optString("options")),
+                o.optString("chosen").ifEmpty { null }, o.optBoolean("byRider"))
         }.getOrNull()
+
+        /** Six decimals, like the router's own: decoded, the points are again the very ones of its routes. */
+        fun encodeShape(line: List<GeoPoint>): String = PolylineCodec.encode(line, precision = 6)
+        fun decodeShape(shape: String): List<GeoPoint> = com.recon.dash.util.NativeGeo.decode(shape, precision = 6)
 
         /** [t] if it is still worth offering at [nowMs]. */
         internal fun fresh(t: SavedTrip?, nowMs: Long): SavedTrip? =
@@ -73,8 +85,11 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
     /** The trip that can be continued, null when there is none. */
     val trip = _trip.asStateFlow()
 
-    fun save(destName: String, destination: GeoPoint, stops: List<TripStop>, options: RouteOptions) {
-        val t = SavedTrip(destName, destination, stops, System.currentTimeMillis(), options)
+    fun save(
+        destName: String, destination: GeoPoint, stops: List<TripStop>, options: RouteOptions,
+        chosenShape: String?, chosenByRider: Boolean,
+    ) {
+        val t = SavedTrip(destName, destination, stops, System.currentTimeMillis(), options, chosenShape, chosenByRider)
         prefs.edit().putString(KEY, encode(t)).apply()
         _trip.value = t
     }

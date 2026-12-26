@@ -26,4 +26,12 @@ class TripPlanPrefsTest {
         assertTrue(open().weather.value)
         assertFalse(open().fuelStops.value)
     }
+
+    @Test fun `tolls are allowed until the rider avoids them, and that is remembered`() {
+        assertFalse(open().avoidTolls)
+        open().avoidTolls = true
+        assertTrue(open().avoidTolls)
+        open().avoidTolls = false
+        assertFalse(open().avoidTolls)
+    }
 }

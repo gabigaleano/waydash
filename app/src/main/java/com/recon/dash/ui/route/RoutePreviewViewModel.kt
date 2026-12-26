@@ -155,7 +155,7 @@ class RoutePreviewViewModel @Inject constructor(
     private val navSessionManager: com.recon.dash.dash.NavSessionManager,
     private val bikes: com.recon.dash.data.BikeArtStore,
     private val rides: com.recon.dash.data.RideRecordDao,
-    plan: com.recon.dash.data.TripPlanPrefs,
+    private val plan: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
 
     /** Chosen in the settings. When off, nothing is looked up. */
@@ -185,11 +185,13 @@ class RoutePreviewViewModel @Inject constructor(
     private var allRoutes: List<Route> = emptyList()
     private var selectedIndex = 0
     private var suggestedIndex = 0
-    private var avoidTolls = false
+    private var avoidTolls = plan.avoidTolls
     private var allowGravel = false
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
     private var usedOnlineRouting = false
     private var fuelJob: Job? = null
+    /** Stations the rider chose over the suggested ones. */
+    private val fuelPicks = MutableStateFlow<Set<com.recon.dash.fuel.FuelStation>>(emptySet())
     private var stationSearch: Job? = null
     private var patience: Job? = null
     private val stationsSlow = MutableStateFlow(false)
@@ -236,7 +238,9 @@ class RoutePreviewViewModel @Inject constructor(
         val list = _stops.value
         _stops.value = if (index in list.indices) {
             // A fuel stop moved to another place is still where the rider refuels.
-            val stop = if (list[index].isFuel) TripStop.fuel(com.recon.dash.fuel.FuelStation(place.name, place.location)) else place
+            val old = list[index].station
+            val stop = if (old != null) TripStop.fuel(com.recon.dash.fuel.FuelStation(place.name, place.location)) else place
+            if (old != null) fuelPicks.value = fuelPicks.value - old + stop.station!!
             list.toMutableList().also { it[index] = stop }
         } else if (canAddStop) {
             // Among fuel stops it goes where the route passes it: last could mean riding back.
@@ -248,6 +252,7 @@ class RoutePreviewViewModel @Inject constructor(
 
     fun removeStop(index: Int) {
         if (index !in _stops.value.indices) return
+        _stops.value[index].station?.let { fuelPicks.value -= it }
         _stops.value = _stops.value.filterIndexed { i, _ -> i != index }
         calculateRoute()
     }
@@ -276,6 +281,7 @@ class RoutePreviewViewModel @Inject constructor(
 
     fun toggleAvoidTolls() {
         avoidTolls = !avoidTolls
+        plan.avoidTolls = avoidTolls
         calculateRoute()
     }
 
@@ -473,11 +479,13 @@ class RoutePreviewViewModel @Inject constructor(
         fuelJob?.cancel()
         fuelJob = viewModelScope.launch {
             val kml = rides.observeAll().first().kmPerLitre()
+            val added = _stops.value.mapNotNull { it.station }.toSet()
             // Offline stations at once; outside the downloaded region, OpenStreetMap's a moment later.
             val found = MutableStateFlow<Pair<List<RouteStation>, Boolean>?>(null)
             val search = MutableStateFlow(if (usedOnlineRouting) FuelSearch.SEARCHING else FuelSearch.DONE)
             stationSearch = launch(Dispatchers.Default) {
-                val offline = FuelPlan.merge(FuelStations.all(), OnlineFuelStations.known)
+                // The ones in the trip first: a place found by searching may be in no list.
+                val offline = FuelPlan.merge(added.toList(), FuelPlan.merge(FuelStations.all(), OnlineFuelStations.known))
                 found.value = FuelPlan.stationsAlong(route, offline) to offline.isNotEmpty()
                 if (search.value == FuelSearch.SEARCHING) {
                     val online = OnlineFuelStations.along(route)
@@ -488,14 +496,15 @@ class RoutePreviewViewModel @Inject constructor(
             waitForStations()
             // The bike may connect, or be chosen, while this screen is open.
             combine(
-                found.filterNotNull(), FuelRange.last.distinctUntilChangedBy { it?.km }, search, stationsSlow, bikes.chosen,
-            ) { (stations, known), reading, searching, slow, chosen ->
+                found.filterNotNull(), FuelRange.last.distinctUntilChangedBy { it?.km }, search, stationsSlow,
+                combine(bikes.chosen, fuelPicks, ::Pair),
+            ) { (stations, known), reading, searching, slow, (chosen, picks) ->
                 val estimate = if (reading == null) tankKm(chosen, kml) else null
                 // The highest the dash has shown, or the tank times the km/l.
                 val full = maxOf(FuelRange.highestKm ?: 0, tankKm(bikes.look.value, kml) ?: 0).takeIf { it > 0 }
-                val fuel = FuelPlan.trip(route.totalMeters, stations, reading?.km ?: estimate, known, estimate ?: full)
+                val fuel = FuelPlan.trip(route.totalMeters, stations, reading?.km ?: estimate, known, estimate ?: full, picks, added)
                 Triple(fuel, if (slow && searching == FuelSearch.SEARCHING) FuelSearch.FAILED else searching, estimate != null)
-            }.collect { (fuel, searching, estimated) ->
+            }.flowOn(Dispatchers.Default).collect { (fuel, searching, estimated) ->
                 val ready = _state.value as? RoutePreviewState.Ready ?: return@collect
                 _state.value = ready.copy(
                     fuel = fuel,
@@ -535,6 +544,18 @@ class RoutePreviewViewModel @Inject constructor(
             if (fuel.isEmpty()) return
             _stops.value = com.recon.dash.dash.nav.StopsOnRoute.merge(route, _stops.value, fuel) { it.location }
         }
+        calculateRoute()
+    }
+
+    /** Refuels at [choice] instead of at suggested stop [index]; the ones after it follow from there. */
+    fun changeFuelStop(index: Int, choice: com.recon.dash.fuel.FuelChoice) {
+        val fuel = (_state.value as? RoutePreviewState.Ready)?.fuel ?: return
+        fuelPicks.value = FuelPlan.repick(fuel.stops, index, choice.at, fuelPicks.value)
+        if (_stops.value.none { it.isFuel }) return
+        val route = getSelectedRoute() ?: return
+        _stops.value = com.recon.dash.dash.nav.StopsOnRoute.merge(
+            route, _stops.value.filterNot { it.isFuel }, choice.stops.map { TripStop.fuel(it.station) },
+        ) { it.location }
         calculateRoute()
     }
 

@@ -31,9 +31,9 @@ object ChosenRoute {
     /** The rider avoids tolls, but [route] has one or nobody knows. */
     fun mayHaveUnwantedToll(route: Route, options: RouteOptions): Boolean = options.avoidTolls && route.hasToll != false
 
-    /** The one of [candidates] (the router's best first) that runs along [chosen], else the first. */
-    fun pick(chosen: Route, candidates: List<Route>): Route {
-        val points = chosen.geometry.toHashSet()
+    /** The one of [candidates] (the router's best first) that runs along [chosen]'s line, else the first. */
+    fun pick(chosen: List<GeoPoint>, candidates: List<Route>): Route {
+        val points = chosen.toHashSet()
         val shares = candidates.map { share(points, it) }
         val best = shares.indices.maxBy { shares[it] }
         return if (shares[best] >= MIN_SHARE && shares[best] > shares[0] + MARGIN) candidates[best] else candidates[0]

@@ -114,6 +114,17 @@ class NavSessionManager @Inject constructor() {
     /** Hands the planned route over, once. */
     fun takePlannedRoute(): PlannedRoute? = plannedRoute.also { plannedRoute = null }
 
+    /** The line of the alternative a trip being resumed was following; [byRider] as in [PlannedRoute]. */
+    class KeptRoute(val geometry: List<GeoPoint>, val byRider: Boolean)
+
+    private var keptRoute: KeptRoute? = null
+
+    /** For the navigation about to open; see [takeKeptRoute]. */
+    fun keepTo(route: KeptRoute?) { keptRoute = route }
+
+    /** Hands it over, once. */
+    fun takeKeptRoute(): KeptRoute? = keptRoute.also { keptRoute = null }
+
     /** Short fuel advice for the dash map, null when there is none. */
     private val _fuelPill = MutableStateFlow<String?>(null)
     val fuelPill = _fuelPill.asStateFlow()

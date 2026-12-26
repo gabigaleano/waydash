@@ -6,6 +6,7 @@
     <string name="route_offline_map_download">Descargar</string>
     <string name="route_download_named">Descargar %1$s</string>
     <string name="route_avoid_tolls">Evitar peajes</string>
+    <string name="route_avoiding_tolls">Evitando peajes</string>
     <string name="route_toll_warning">Esta ruta puede tener peajes</string>
     <string name="route_allow_gravel">Permitir ripio</string>
     <string name="route_directions">Indicaciones</string>
@@ -103,5 +104,13 @@
     <plurals name="route_fuel_add">
         <item quantity="one">Agregar la parada</item>
         <item quantity="other">Agregar las %d paradas</item>
+    </plurals>
+    <string name="route_fuel_change">Cambiar de estación</string>
+    <string name="route_fuel_change_hint">Toque una estación para cambiarla por otra.</string>
+    <string name="route_fuel_pick">Cargar aquí</string>
+    <!-- After route_fuel_arrive_with. -->
+    <plurals name="route_fuel_extra_stops">
+        <item quantity="one">%1$s, suma %2$d parada</item>
+        <item quantity="other">%1$s, suma %2$d paradas</item>
     </plurals>
 </resources>

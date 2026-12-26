@@ -248,6 +248,31 @@ class RoutePreviewScreenTest {
         assertEquals(1, fuelToggles)
     }
 
+    @Test fun `a suggested stop is changed for another station`() {
+        val plan = FuelPlan.trip(
+            700_000.0,
+            listOf("YPF Las Flores" to 120, "Shell" to 185, "" to 198, "Axion Azul" to 210, "Puma" to 420, "YPF Olavarría" to 480)
+                .map { (name, km) -> RouteStation(FuelStation(name, GeoPoint(0.0, km.toDouble())), km * 1000.0) },
+            240, hasStationData = true, fullTankKm = 330,
+        )
+        val picked = ArrayList<Pair<Int, String>>()
+        compose.setContent {
+            ReconDashTheme {
+                PreviewPage(onStart = {}, map = { MapPicture() }) {
+                    ReadyContent(trip.copy(fuel = plan), {}, {}, {}, {}, onChangeFuelStop = { i, c -> picked += i to c.at.station.name }, weather = null)
+                }
+            }
+        }
+        compose.onNodeWithText("Nafta en ruta").performClick()
+        compose.onNodeWithText("YPF Las Flores").assertDoesNotExist()
+        compose.onNodeWithText("Axion Azul").performScrollTo().performClick()
+        save("nafta-cambiar")
+        compose.onNodeWithText("YPF Las Flores").performScrollTo().performClick()
+        assertEquals(listOf(0 to "YPF Las Flores"), picked)
+        // Folded again.
+        compose.onNodeWithText("Shell").assertDoesNotExist()
+    }
+
     @Test fun `without the dash it says the range is an estimate`() {
         show(ready(emptyList(), clear = true), trip.copy(fuel = fuel(324, 324), fuelEstimated = true), unfold = "Nafta en ruta")
         compose.onNodeWithText("Estimado con tanque lleno: 324 km", substring = true).assertExists()
@@ -305,6 +330,8 @@ class RoutePreviewScreenTest {
     @Test fun `without tolls to warn of, nothing is said`() {
         show(ready(emptyList(), clear = true), trip.copy(avoidTolls = true), unfold = null)
         compose.onNodeWithText("Esta ruta puede tener peajes").assertDoesNotExist()
+        compose.onNodeWithText("Evitando peajes").assertIsDisplayed()
+        save("evitando-peajes")
     }
 
     @Test fun `a region not downloaded is one more line`() {
