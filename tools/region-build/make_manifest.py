@@ -7,6 +7,9 @@ Writes manifest.json for a built region (read by RegionManager in the app — ke
 Expects in <out-dir>: valhalla_tiles.tar, <region-id>.pmtiles, <region-id>-search.sqlite.gz
 URLs are relative to the manifest's own URL, so the same files work from a GitHub release, any
 static host, or a local `python -m http.server` during development.
+
+An asset can also have "notes": {"es": "…", "en": "…"}, written by hand: what the new version brings.
+The app shows them when it offers the update.
 """
 import hashlib
 import json

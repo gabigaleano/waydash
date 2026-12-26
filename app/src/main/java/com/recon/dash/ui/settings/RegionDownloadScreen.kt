@@ -50,7 +50,10 @@ fun RegionDownloadScreen(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val metered by viewModel.metered.collectAsStateWithLifecycle()
 
-    val busy = downloadState is DownloadState.Downloading
+    val allowMobileData by viewModel.allowMobileData.collectAsStateWithLifecycle()
+
+    val waiting = downloadState is DownloadState.Waiting
+    val busy = waiting || downloadState is DownloadState.Downloading
     val region = manifest?.name ?: stringResource(R.string.settings_maps_region_default)
 
     Column(
@@ -98,6 +101,11 @@ fun RegionDownloadScreen(
                 TextButton(onClick = { viewModel.cancel() }) { Text(stringResource(R.string.settings_maps_pause), color = OnSurface.copy(alpha = 0.6f)) }
                 Spacer(Modifier.height(Space.s))
             }
+            is DownloadState.Waiting -> {
+                StatusCard(stringResource(if (allowMobileData) R.string.map_update_waiting_any else R.string.map_update_waiting), GoldAccent)
+                TextButton(onClick = { viewModel.cancel() }) { Text(stringResource(R.string.settings_maps_cancel), color = OnSurface.copy(alpha = 0.6f)) }
+                Spacer(Modifier.height(Space.s))
+            }
             is DownloadState.Complete -> { StatusCard(stringResource(R.string.settings_maps_installed, s.regionName), Success); Spacer(Modifier.height(Space.l)) }
             is DownloadState.Failed -> { StatusCard(s.message, Error); Spacer(Modifier.height(Space.l)) }
             else -> {}
@@ -106,24 +114,32 @@ fun RegionDownloadScreen(
         val allInstalled = status.values.all { it.installed }
         val anyUpdate = status.values.any { it.updateAvailable }
         if (!allInstalled || anyUpdate) {
+            val neededMb = status.filterValues { !it.installed || it.updateAvailable }.keys.sumOf { m.asset(it)?.sizeMb ?: 0 }
             Button(
-                onClick = { viewModel.downloadAll() },
+                onClick = { viewModel.downloadMissing() },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = Color.Black),
             ) {
                 Text(
-                    if (anyUpdate && allInstalled) stringResource(R.string.settings_maps_update_region, region) else stringResource(R.string.settings_maps_download_all, region, fmtSize(m.totalDownloadMb)),
+                    if (anyUpdate && allInstalled) stringResource(R.string.settings_maps_update_region, region) else stringResource(R.string.settings_maps_download_all, region, fmtSize(neededMb)),
                     fontWeight = FontWeight.SemiBold,
                 )
             }
             Text(
-                (if (metered) stringResource(R.string.settings_maps_metered) else "") +
+                (if (metered && !allowMobileData && !waiting) stringResource(R.string.map_update_will_wait) + " " else "") +
                     stringResource(R.string.settings_maps_uses, fmtSize(m.totalInstalledMb)),
-                color = if (metered) GoldAccent else OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption,
+                color = if (metered && !allowMobileData && !waiting) GoldAccent else OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption,
             )
             Spacer(Modifier.height(Space.xl))
         }
+
+        com.recon.dash.ui.update.MobileDataSwitch(
+            allowMobileData, viewModel::setAllowMobileData,
+            Modifier.clip(RoundedCornerShape(Radius.sm)).background(DarkSurface).padding(horizontal = Space.l, vertical = Space.sm),
+            detail = stringResource(R.string.map_update_mobile_data_detail),
+        )
+        Spacer(Modifier.height(Space.l))
 
         // Total installed
         if (installedSizeMb > 0) {
@@ -193,7 +209,7 @@ fun RegionDownloadScreen(
 }
 
 @Composable
-private fun fmtSize(mb: Int): String =
+internal fun fmtSize(mb: Int): String =
     if (mb >= 1024) stringResource(R.string.settings_maps_size_gb, mb / 1024f) else stringResource(R.string.settings_maps_size_mb, mb)
 
 /** A single downloadable asset (map or routing) with download / update / delete affordances. */

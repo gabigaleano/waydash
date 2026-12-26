@@ -15,4 +15,21 @@
     <string name="update_row_failed">Could not look for updates. Tap to try again</string>
     <string name="update_row_available">Version %1$s available</string>
     <string name="update_source_code">Source code on GitHub</string>
+
+    <!-- Offline maps -->
+    <string name="map_update_title">New maps available</string>
+    <string name="map_update_done">Maps updated</string>
+    <string name="map_update_what">%1$s: %2$s · %3$s</string>
+    <string name="map_update_routing">routing</string>
+    <string name="map_update_map">map</string>
+    <string name="map_update_search">search and cameras</string>
+    <string name="map_update_will_wait">You\'re on mobile data: the download will wait for WiFi.</string>
+    <string name="map_update_waiting">Waiting for WiFi. The download starts by itself with the app open.</string>
+    <string name="map_update_waiting_any">Waiting for a connection. The download starts by itself with the app open.</string>
+    <string name="map_update_mobile_data">Allow mobile data</string>
+    <string name="map_update_mobile_data_detail">Off, the maps are only downloaded on WiFi. The WiFi another phone shares counts as mobile data.</string>
+    <string name="map_update_keeps">The ones you have keep working until the download ends.</string>
+    <string name="map_update_goes_on">You can hide this: the download goes on while the app is open.</string>
+    <string name="map_update_hide">Hide</string>
+    <string name="map_update_in_use">The app is already using them.</string>
 </resources>

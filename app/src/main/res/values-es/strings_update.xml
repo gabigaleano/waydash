@@ -15,4 +15,21 @@
     <string name="update_row_failed">No se pudo buscar. Toque para reintentar</string>
     <string name="update_row_available">Versión %1$s disponible</string>
     <string name="update_source_code">Código fuente en GitHub</string>
+
+    <!-- Offline maps -->
+    <string name="map_update_title">Hay mapas nuevos</string>
+    <string name="map_update_done">Mapas actualizados</string>
+    <string name="map_update_what">%1$s: %2$s · %3$s</string>
+    <string name="map_update_routing">rutas</string>
+    <string name="map_update_map">mapa</string>
+    <string name="map_update_search">búsqueda y radares</string>
+    <string name="map_update_will_wait">Está con datos móviles: la descarga va a esperar al WiFi.</string>
+    <string name="map_update_waiting">Esperando WiFi. La descarga empieza sola con la app abierta.</string>
+    <string name="map_update_waiting_any">Esperando conexión. La descarga empieza sola con la app abierta.</string>
+    <string name="map_update_mobile_data">Permitir datos móviles</string>
+    <string name="map_update_mobile_data_detail">Si está apagado, los mapas se descargan solo con WiFi. El WiFi compartido desde otro teléfono cuenta como datos móviles.</string>
+    <string name="map_update_keeps">Los que ya tiene siguen funcionando hasta que termine la descarga.</string>
+    <string name="map_update_goes_on">Puede ocultar este aviso: la descarga sigue mientras la app esté abierta.</string>
+    <string name="map_update_hide">Ocultar</string>
+    <string name="map_update_in_use">La app ya los está usando.</string>
 </resources>

@@ -1,24 +1,30 @@
 package com.recon.dash.data
 
 import android.content.Context
-import android.net.ConnectivityManager
 import com.recon.dash.BuildConfig
 import com.recon.dash.dash.nav.Router
 import com.recon.dash.search.OfflineSearch
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -42,6 +48,8 @@ data class AssetInfo(
     val gzip: Boolean = false,
     /** Size on disk after install (differs from [sizeMb] for gzip assets). */
     val installedMb: Int = sizeMb,
+    /** What this version brings, by language ("es", "en"). Optional. */
+    val notes: Map<String, String> = emptyMap(),
 )
 
 /** Bounding box of the region: [minLon, minLat, maxLon, maxLat]. */
@@ -69,6 +77,11 @@ data class RegionManifest(
         RegionAsset.MAP -> map
         RegionAsset.SEARCH -> search
     }
+
+    /** The assets whose [installed] version is not the one offered. One that is not installed is not outdated. */
+    fun outdated(installed: Map<RegionAsset, String>): List<RegionAsset> =
+        RegionAsset.entries.filter { k -> asset(k)?.let { a -> installed[k]?.let { it != a.version } } == true }
+
     val totalDownloadMb: Int get() = routing.sizeMb + map.sizeMb + (search?.sizeMb ?: 0)
     val totalInstalledMb: Int get() = routing.installedMb + map.installedMb + (search?.installedMb ?: 0)
 }
@@ -76,6 +89,8 @@ data class RegionManifest(
 sealed class DownloadState {
     object Idle : DownloadState()
     data class Downloading(val progress: Float, val regionName: String) : DownloadState()
+    /** Until there is a connection it may use; it starts, or goes on, by itself. */
+    data class Waiting(val regionName: String) : DownloadState()
     data class Complete(val regionName: String) : DownloadState()
     data class Failed(val message: String) : DownloadState()
 }
@@ -93,12 +108,16 @@ sealed class DownloadState {
 class RegionManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val router: Router,
+    private val network: DownloadNetwork,
 ) {
     companion object {
         private const val TAG = "RegionManager"
         private const val BUFFER_SIZE = 64 * 1024
         private const val PMTILES_DIR = "pmtiles"
         private const val PMTILES_FILE = "region.pmtiles"  // TileSource reads this exact name
+        private const val KEY_MOBILE_DATA = "allow_mobile_data"
+        private const val KEY_UNFINISHED = "update_unfinished"
+        private const val NETWORK_SETTLES_MS = 2_000L
         private const val MANIFEST_CACHE = "region_manifest.json"
 
         /** Parses a schema-4 manifest; relative asset urls resolve against [baseUrl]. */
@@ -113,6 +132,7 @@ class RegionManager @Inject constructor(
                 sha256 = a.optString("sha256").takeIf { it.length == 64 },
                 gzip = a.optBoolean("gzip", false),
                 installedMb = a.optInt("installedMb", a.optInt("sizeMb", 0)),
+                notes = a.optJSONObject("notes")?.let { n -> n.keys().asSequence().associateWith { n.getString(it) } }.orEmpty(),
             )
             val r = o.getJSONObject("region")
             val b = r.optJSONArray("bounds")
@@ -162,28 +182,28 @@ class RegionManager @Inject constructor(
     /** Manifest from the network (cached in memory + disk so prompts work offline). */
     suspend fun manifest(forceRefresh: Boolean = false): RegionManifest? = withContext(Dispatchers.IO) {
         if (!forceRefresh) cachedManifest?.let { return@withContext it }
+        fetchManifest() ?: runCatching {
+            manifestCacheFile.takeIf { it.exists() }?.readText()
+                ?.let { parseManifest(it, prefs.getString("manifest_base", null) ?: manifestUrl) }
+                ?.also { cachedManifest = it }
+        }.getOrNull()
+    }
+
+    /** Manifest from the network, or null when it can't be had: no older copy, unlike [manifest]. */
+    suspend fun fetchManifest(): RegionManifest? = withContext(Dispatchers.IO) {
         val base = manifestUrl
-        val json = runCatching {
+        runCatching {
             if (base.isBlank()) error("no manifest url configured")
             val conn = (URL(base).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000; readTimeout = 30_000
             }
-            conn.inputStream.bufferedReader().use { it.readText() }.also { conn.disconnect() }
-        }.getOrElse { e ->
-            DebugLog.w(TAG) { "Manifest fetch failed (${e.message}); using disk cache" }
-            null
-        }
-        val text = json ?: manifestCacheFile.takeIf { it.exists() }?.readText() ?: return@withContext null
-        runCatching {
-            parseManifest(text, prefs.getString("manifest_base", null).takeIf { json == null } ?: base)
-                .also {
-                    cachedManifest = it
-                    if (json != null) {
-                        manifestCacheFile.writeText(json)
-                        prefs.edit().putString("manifest_base", base).apply()
-                    }
-                }
-        }.getOrElse { e -> DebugLog.e(TAG, { "Manifest parse failed: ${e.message}" }, e); null }
+            val json = conn.inputStream.bufferedReader().use { it.readText() }.also { conn.disconnect() }
+            parseManifest(json, base).also {
+                cachedManifest = it
+                manifestCacheFile.writeText(json)
+                prefs.edit().putString("manifest_base", base).apply()
+            }
+        }.getOrElse { e -> DebugLog.w(TAG) { "Manifest fetch failed (${e.message})" }; null }
     }
 
     /** Last known manifest without touching the network (null if never fetched). */
@@ -208,76 +228,143 @@ class RegionManager @Inject constructor(
 
     fun installedVersion(kind: RegionAsset): String? = prefs.getString("installed_${kind.label}_version", null)
 
+    /** What is installed and [manifest] offers in a different version. */
+    fun outdated(manifest: RegionManifest): List<RegionAsset> = manifest.outdated(
+        RegionAsset.entries.filter(::isInstalled).mapNotNull { k -> installedVersion(k)?.let { k to it } }.toMap())
+
     /** True when installed and the manifest offers a different version. */
-    fun updateAvailable(kind: RegionAsset): Boolean {
-        val installed = installedVersion(kind) ?: return false
-        val latest = cachedManifest?.asset(kind)?.version ?: return false
-        return isInstalled(kind) && installed != latest
-    }
+    fun updateAvailable(kind: RegionAsset): Boolean = cachedManifest?.let { kind in outdated(it) } ?: false
 
     fun installedSizeMb(): Int =
         (RegionAsset.entries.sumOf { k -> fileFor(k).takeIf { it.exists() }?.length() ?: 0L } / (1024 * 1024)).toInt()
 
-    /** True on a metered connection (mobile data) — the UI warns before a ~1.5 GB download. */
-    fun isMetered(): Boolean =
-        context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
+    /** Whether the connection is mobile data: the maps wait for WiFi unless [allowMobileData]. */
+    val onMobileData: Flow<Boolean> get() = network.changes().map { it?.metered == true }
+
+    private val _allowMobileData = MutableStateFlow(prefs.getBoolean(KEY_MOBILE_DATA, false))
+    val allowMobileData = _allowMobileData.asStateFlow()
+
+    /** It counts at once, also for a download under way. */
+    fun setAllowMobileData(allow: Boolean) {
+        prefs.edit().putBoolean(KEY_MOBILE_DATA, allow).apply()
+        _allowMobileData.value = allow
+    }
+
+    private fun DownloadNetwork.Link?.usable() = this != null && (!metered || _allowMobileData.value)
+
+    fun canDownloadNow(): Boolean = network.now().usable()
 
     // ── Downloads ───────────────────────────────────────────────────────────
 
     val isDownloading: Boolean get() = downloadJob?.isActive == true
 
-    /** Download one asset (or every asset when [kind] is null) in the background. */
-    fun download(kind: RegionAsset? = null) {
+    /** Download one asset in the background. */
+    fun download(kind: RegionAsset) = start { listOf(kind) }
+
+    /** Download what is not installed or has a newer version. */
+    fun downloadMissing() = start { m -> outdated(m).let { old -> RegionAsset.entries.filter { it in old || !isInstalled(it) } } }
+
+    /** Download the newer versions of what is installed. */
+    fun updateInstalled() {
+        prefs.edit().putBoolean(KEY_UNFINISHED, true).apply()
+        start(::outdated)
+    }
+
+    /** An accepted update the app was closed on, for instance while it waited for WiFi. */
+    val updateUnfinished: Boolean get() = prefs.getBoolean(KEY_UNFINISHED, false)
+
+    /** Only the download under way speaks: a cancelled one may still be waiting for the network. */
+    @Synchronized
+    private fun report(job: Job?, state: DownloadState) {
+        if (job !== downloadJob || job?.isActive != true) return
+        if (state is DownloadState.Complete || state is DownloadState.Failed) prefs.edit().remove(KEY_UNFINISHED).apply()
+        _downloadState.value = state
+    }
+
+    /** Runs [block] on a connection the rider allows, waiting for one, and again on the next if it is lost. */
+    private suspend fun onUsableNetwork(waiting: () -> Unit, block: suspend (DownloadNetwork.Link) -> Unit) {
+        while (true) {
+            val link = network.now().takeIf { it.usable() } ?: run {
+                waiting()
+                combine(network.changes(), _allowMobileData) { link, _ -> link }.first { it.usable() }!!
+            }
+            try {
+                return block(link)
+            } catch (e: IOException) {
+                // Android takes a moment to notice that the WiFi is gone.
+                if (e !is NotAllowedException) delay(NETWORK_SETTLES_MS)
+                val now = network.now()
+                if (now == link && now.usable()) throw e
+                DebugLog.i(TAG) { "connection lost (${e.message}), going on with the next one" }
+            }
+        }
+    }
+
+    /** Mobile data was switched off for the maps. */
+    private class NotAllowedException : IOException("mobile data not allowed")
+
+    @Synchronized
+    private fun start(pick: (RegionManifest) -> List<RegionAsset>) {
         if (isDownloading) return
-        downloadJob = scope.launch {
+        val previous = downloadJob
+        _downloadState.value = DownloadState.Downloading(0f, cachedManifest()?.name.orEmpty())
+        downloadJob = scope.launch(start = CoroutineStart.LAZY) {
+            val job = coroutineContext[Job]
+            // A cancelled one still holds the partial file until its read returns.
+            previous?.join()
             val manifest = manifest(forceRefresh = true) ?: run {
-                _downloadState.value = DownloadState.Failed(context.getString(com.recon.dash.R.string.region_manifest_failed))
+                report(job, DownloadState.Failed(context.getString(com.recon.dash.R.string.region_manifest_failed)))
                 return@launch
             }
-            val kinds = (kind?.let { listOf(it) } ?: RegionAsset.entries).filter { manifest.asset(it) != null }
+            val kinds = pick(manifest).filter { manifest.asset(it) != null }
             val total = kinds.sumOf { manifest.asset(it)!!.bytes.coerceAtLeast(1) }.toFloat()
             var done = 0L
             for (k in kinds) {
                 val info = manifest.asset(k)!!
                 val title = "${manifest.name} ${k.label}"
                 try {
-                    install(k, info, title) { bytes ->
-                        _downloadState.value = DownloadState.Downloading(((done + bytes) / total).coerceIn(0f, 1f), title)
+                    onUsableNetwork(waiting = { report(job, DownloadState.Waiting(title)) }) { link ->
+                        install(k, info, title, link) { bytes ->
+                            report(job, DownloadState.Downloading(((done + bytes) / total).coerceIn(0f, 1f), title))
+                        }
                     }
                     done += info.bytes
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     DebugLog.e(TAG, { "$title download failed: ${e.message}" }, e)
-                    _downloadState.value = DownloadState.Failed(context.getString(com.recon.dash.R.string.region_download_failed, title, e.message ?: ""))
+                    report(job, DownloadState.Failed(context.getString(com.recon.dash.R.string.region_download_failed, title, e.message ?: "")))
                     return@launch
                 }
             }
-            _downloadState.value = DownloadState.Complete(
-                if (kind == null) manifest.name else "${manifest.name} ${kind.label}")
-        }
+            report(job, DownloadState.Complete(kinds.singleOrNull()?.let { "${manifest.name} ${it.label}" } ?: manifest.name))
+        }.also { it.start() }
     }
 
+    @Synchronized
     fun cancelDownload() {
         downloadJob?.cancel()
+        prefs.edit().remove(KEY_UNFINISHED).apply()
         _downloadState.value = DownloadState.Idle
     }
 
-    private suspend fun install(kind: RegionAsset, info: AssetInfo, title: String, onProgress: (Long) -> Unit) {
+    private suspend fun install(kind: RegionAsset, info: AssetInfo, title: String, link: DownloadNetwork.Link, onProgress: (Long) -> Unit) {
         val dest = fileFor(kind)
         dest.parentFile?.mkdirs()
         // .part lives next to the destination so the final rename is atomic (same filesystem).
-        val part = File(dest.parentFile, dest.name + ".part")
-        _downloadState.value = DownloadState.Downloading(0f, title)
+        // It carries the version: resumed onto another one's bytes, the checksum failed at the very end.
+        val part = File(dest.parentFile, "${dest.name}.${info.version}.part")
+        partsOf(dest).filter { it != part }.forEach { it.delete() }
+        onProgress(0)
 
         if (info.gzip) {
             // Compressed asset: always a fresh download (no resume), inflated on the fly, the
             // checksum covers the compressed bytes as published.
             part.delete()
             val digest = MessageDigest.getInstance("SHA-256")
-            val conn = open(info.url, 0)
+            val conn = open(link, info.url, 0)
             CountingInputStream(conn.inputStream, 0, onProgress).use { raw ->
                 GZIPInputStream(DigestInputStream(raw, digest), BUFFER_SIZE).use { input ->
-                    FileOutputStream(part).use { out -> copy(input, out) }
+                    FileOutputStream(part).use { out -> copy(input, out, link) }
                 }
             }
             conn.disconnect()
@@ -287,14 +374,14 @@ class RegionManager @Inject constructor(
             val digest = MessageDigest.getInstance("SHA-256")
             var have = if (part.exists()) part.length() else 0L
             if (have > info.bytes && info.bytes > 0) { part.delete(); have = 0L }
-            val conn = open(info.url, have)
+            val conn = open(link, info.url, have)
             val resumed = have > 0 && conn.responseCode == HttpURLConnection.HTTP_PARTIAL
             if (resumed) {
                 part.inputStream().use { copyToDigest(it, digest) }
                 DebugLog.i(TAG) { "$title: resuming at ${have / 1024 / 1024} MB" }
             } else have = 0L
             CountingInputStream(conn.inputStream, have, onProgress).use { input ->
-                FileOutputStream(part, resumed).use { out -> copy(DigestInputStream(input, digest), out) }
+                FileOutputStream(part, resumed).use { out -> copy(DigestInputStream(input, digest), out, link) }
             }
             conn.disconnect()
             verify(info, digest, part)
@@ -309,19 +396,23 @@ class RegionManager @Inject constructor(
         DebugLog.i(TAG) { "$title installed (${dest.length() / 1024 / 1024} MB, v${info.version})" }
     }
 
-    private fun open(url: String, from: Long): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun partsOf(dest: File): List<File> =
+        dest.parentFile?.listFiles { f -> f.name.startsWith(dest.name) && f.name.endsWith(".part") }.orEmpty().toList()
+
+    private fun open(link: DownloadNetwork.Link, url: String, from: Long): HttpURLConnection =
+        network.open(link, URL(url)).apply {
             connectTimeout = 15_000; readTimeout = 60_000
             instanceFollowRedirects = true
             setRequestProperty("Accept-Encoding", "identity")
             if (from > 0) setRequestProperty("Range", "bytes=$from-")
-            if (responseCode !in 200..299) throw java.io.IOException("HTTP $responseCode for $url")
+            if (responseCode !in 200..299) throw IOException("HTTP $responseCode for $url")
         }
 
-    private suspend fun copy(input: InputStream, out: FileOutputStream) {
+    private suspend fun copy(input: InputStream, out: FileOutputStream, link: DownloadNetwork.Link) {
         val buf = ByteArray(BUFFER_SIZE)
         while (true) {
             coroutineContext.ensureActive()
+            if (!link.usable()) throw NotAllowedException()
             val n = input.read(buf)
             if (n < 0) break
             out.write(buf, 0, n)
@@ -338,7 +429,7 @@ class RegionManager @Inject constructor(
         val got = digest.digest().joinToString("") { "%02x".format(it) }
         if (!got.equals(expected, ignoreCase = true)) {
             part.delete()
-            throw java.io.IOException("checksum mismatch (got ${got.take(12)}…, expected ${expected.take(12)}…)")
+            throw IOException("checksum mismatch (got ${got.take(12)}…, expected ${expected.take(12)}…)")
         }
     }
 
@@ -362,7 +453,7 @@ class RegionManager @Inject constructor(
     suspend fun clear(kind: RegionAsset) = withContext(Dispatchers.IO) {
         if (kind == RegionAsset.SEARCH) { OfflineSearch.close(); com.recon.dash.speed.SpeedLimits.reset(); com.recon.dash.camera.Cameras.reset() }
         fileFor(kind).delete()
-        File(fileFor(kind).parentFile, fileFor(kind).name + ".part").delete()
+        partsOf(fileFor(kind)).forEach { it.delete() }
         // Drop the loaded engine; with the file gone load() fails cleanly → online fallback.
         if (kind == RegionAsset.ROUTING) router.reload()
         prefs.edit().remove("installed_${kind.label}_version").apply()

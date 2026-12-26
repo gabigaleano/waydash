@@ -8,6 +8,8 @@ import com.recon.dash.data.RegionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -33,8 +35,9 @@ class RegionDownloadViewModel @Inject constructor(
     private val _status = MutableStateFlow(statusMap())
     val status = _status.asStateFlow()
 
-    private val _metered = MutableStateFlow(regionManager.isMetered())
-    val metered = _metered.asStateFlow()
+    val metered = regionManager.onMobileData.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val allowMobileData = regionManager.allowMobileData
+    fun setAllowMobileData(allow: Boolean) = regionManager.setAllowMobileData(allow)
 
     init {
         loadManifest()
@@ -51,7 +54,7 @@ class RegionDownloadViewModel @Inject constructor(
         refresh()
     }
 
-    fun downloadAll() = regionManager.download(null)
+    fun downloadMissing() = regionManager.downloadMissing()
     fun download(kind: RegionAsset) = regionManager.download(kind)
     fun cancel() = regionManager.cancelDownload()
     fun delete(kind: RegionAsset) = viewModelScope.launch { regionManager.clear(kind); refresh() }
@@ -63,6 +66,5 @@ class RegionDownloadViewModel @Inject constructor(
     private fun refresh() {
         _installedSizeMb.value = regionManager.installedSizeMb()
         _status.value = statusMap()
-        _metered.value = regionManager.isMetered()
     }
 }

@@ -70,7 +70,6 @@
     <string name="settings_maps_installed">%1$s installed</string>
     <string name="settings_maps_update_region">Update %1$s</string>
     <string name="settings_maps_download_all">Download all %1$s · %2$s</string>
-    <string name="settings_maps_metered">You\'re on mobile data — WiFi recommended. </string>
     <string name="settings_maps_uses">Uses %1$s on the phone. Interrupted downloads resume.</string>
     <string name="settings_maps_on_device">%1$s on device</string>
     <string name="settings_maps_data_version">data %1$s</string>

@@ -72,6 +72,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
     val dashViewModel: DashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 
     val updates: com.recon.dash.ui.update.AppUpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val mapUpdates: com.recon.dash.ui.update.MapUpdateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 
     val wifiOff by dashViewModel.wifiOff.collectAsState()
     val turnWifiOn: () -> Unit = {
@@ -95,6 +96,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 Lifecycle.Event.ON_START -> {
                     dashViewModel.onAppOpened()
                     updates.onAppOpened()
+                    mapUpdates.onAppOpened()
                 }
                 Lifecycle.Event.ON_RESUME -> dashViewModel.onAppOnScreen()
                 Lifecycle.Event.ON_PAUSE -> dashViewModel.onAppLeaving()
@@ -138,6 +140,13 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
     val update by updates.state.collectAsState()
     (update as? com.recon.dash.update.UpdateState.Found)?.takeIf { updateShown }?.let {
         com.recon.dash.ui.update.AppUpdateDialog(it, onInstall = updates::install, onCancel = updates::cancel, onLater = updates::later)
+    }
+    // One at a time: the app's comes first.
+    val mapUpdate by mapUpdates.offer.collectAsState()
+    val mapStep by mapUpdates.step.collectAsState()
+    mapUpdate?.takeIf { !updateShown }?.let {
+        val mobileData by mapUpdates.mobileData.collectAsState()
+        com.recon.dash.ui.update.MapUpdateDialog(it, mapStep, mobileData, mapUpdates::setMobileData, onInstall = mapUpdates::install, onCancel = mapUpdates::cancel, onClose = mapUpdates::close)
     }
 
     NavHost(

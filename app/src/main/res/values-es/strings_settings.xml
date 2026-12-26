@@ -68,7 +68,6 @@
     <string name="settings_maps_installed">%1$s instalada</string>
     <string name="settings_maps_update_region">Actualizar %1$s</string>
     <string name="settings_maps_download_all">Descargar todo %1$s · %2$s</string>
-    <string name="settings_maps_metered">Usa datos móviles; se recomienda WiFi. </string>
     <string name="settings_maps_uses">Usa %1$s en el teléfono. Las descargas interrumpidas se reanudan.</string>
     <string name="settings_maps_on_device">%1$s en el dispositivo</string>
     <string name="settings_maps_data_version">datos %1$s</string>
