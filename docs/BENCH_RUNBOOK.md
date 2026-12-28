@@ -20,7 +20,7 @@ wrong left/right + shapes).
    Keep/Fork, U-turn, Roundabout, Lanes, Straight, Blank, Other). ~50 codes (0x00–0x32).
 5. Skip if unclear. It stops itself at 0x32.
 - **Artifact (pull after):**
-  `$ADB exec-out run-as io.github.gabigaleano.rutalink.debug cat files/glyph-label/label-<ts>.csv > glyph-label.csv`
+  `$ADB exec-out run-as io.github.gabigaleano.waydash.debug cat files/glyph-label/label-<ts>.csv > glyph-label.csv`
 - Tell me when done; I rebuild `Maneuver.dashCode` from this and the wrong glyphs are fixed for good.
 
 ## B. Live OBD dongle  ⭐ (brand-new, never tested on hardware)
@@ -74,7 +74,7 @@ Everything else (C, D, E) is bonus / protocol research.
 
 ## After: pull everything in one go
 ```
-$ADB exec-out run-as io.github.gabigaleano.rutalink.debug tar -c -C files glyph-label screen-probe navfield-probe \
+$ADB exec-out run-as io.github.gabigaleano.waydash.debug tar -c -C files glyph-label screen-probe navfield-probe \
   > /tmp/bench-artifacts.tar 2>/dev/null    # then extract on the Mac
 $ADB logcat -d -s Elm327Source DashViewModel DashSession > /tmp/bench-logcat.txt
 ```

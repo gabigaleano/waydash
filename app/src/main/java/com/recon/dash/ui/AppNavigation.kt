@@ -109,7 +109,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Location shared from Google Maps / Waze → resolve → route preview (Recon Dash routes it).
+    // Location shared from Google Maps / Waze → resolve → route preview (Waydash routes it).
     val sharedPayload by com.recon.dash.share.ShareInbox.pending.collectAsState()
     var resolvingShare by remember { mutableStateOf(false) }
     LaunchedEffect(sharedPayload) {

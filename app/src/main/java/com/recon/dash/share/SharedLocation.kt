@@ -19,7 +19,7 @@ data class SharedDestination(val name: String, val location: GeoPoint)
  *
  * Order: coordinates in the text/URL → follow short-link redirects (maps.app.goo.gl, waze.com/ul/h…)
  * and look again → geocode the shared name/address with the app's normal search (online, then the
- * offline index). The route is then computed by Recon Dash as usual.
+ * offline index). The route is then computed by Waydash as usual.
  */
 object SharedLocation {
     private const val TAG = "SharedLocation"
@@ -125,7 +125,7 @@ object SharedLocation {
                     connectTimeout = TIMEOUT_MS
                     readTimeout = TIMEOUT_MS
                     requestMethod = "GET"
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) RutaLink")
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Waydash")
                 }
             }.getOrNull() ?: return hops
             try {

@@ -19,7 +19,7 @@ Requires `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools` (or set `sd
 
 ## Project Overview
 
-RutaLink (based on Recon Dash; the code keeps the `com.recon.dash` namespace, the app id is `io.github.gabigaleano.rutalink`) — motorcycle navigation companion for Royal Enfield Tripper Dash (and compatible displays). CarPlay-inspired UI. Targets Guerrilla 450 primarily, works with Himalayan 450.
+Waydash (based on Recon Dash; the code keeps the `com.recon.dash` namespace, the app id is `io.github.gabigaleano.waydash`) — motorcycle navigation companion for Royal Enfield Tripper Dash (and compatible displays). CarPlay-inspired UI. Targets Guerrilla 450 primarily, works with Himalayan 450.
 
 ## Tech Stack
 

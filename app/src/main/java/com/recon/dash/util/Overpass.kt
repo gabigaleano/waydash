@@ -17,7 +17,7 @@ object Overpass {
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
         "https://overpass-api.de/api/interpreter",
     )
-    private const val UA = "RutaLink/1.0 (Android; motorcycle-nav)"
+    private const val UA = "Waydash/1.0 (Android; motorcycle-nav)"
     /** Busy servers ask to retry later, waiting longer each time. */
     private val RETRY_WAIT_MS = longArrayOf(0, 10_000, 30_000)
     private val oneAtATime = Mutex()

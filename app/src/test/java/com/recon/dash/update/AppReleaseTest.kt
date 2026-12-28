@@ -14,13 +14,13 @@ class AppReleaseTest {
         """{"tag_name":"$tag","body":$body,"assets":[${assets.joinToString()}]}"""
 
     @Test fun `each build takes its own installer`() {
-        val both = json(assets = arrayOf(asset("notes.txt"), asset("RutaLink-0.2.0-debug.apk"), asset("RutaLink-0.2.0.apk")))
-        assertEquals("https://example.test/RutaLink-0.2.0.apk", AppRelease.parse(both, debug = false)?.apkUrl)
+        val both = json(assets = arrayOf(asset("notes.txt"), asset("Waydash-0.2.0-debug.apk"), asset("Waydash-0.2.0.apk")))
+        assertEquals("https://example.test/Waydash-0.2.0.apk", AppRelease.parse(both, debug = false)?.apkUrl)
         val debug = AppRelease.parse(both, debug = true)!!
-        assertEquals("https://example.test/RutaLink-0.2.0-debug.apk", debug.apkUrl)
+        assertEquals("https://example.test/Waydash-0.2.0-debug.apk", debug.apkUrl)
         assertEquals("0.2.0", debug.version)
         assertEquals("ab12", debug.sha256)
-        assertNull(AppRelease.parse(json(assets = arrayOf(asset("RutaLink-0.2.0.apk"))), debug = true))
+        assertNull(AppRelease.parse(json(assets = arrayOf(asset("Waydash-0.2.0.apk"))), debug = true))
     }
 
     @Test fun `nothing usable is no release`() {

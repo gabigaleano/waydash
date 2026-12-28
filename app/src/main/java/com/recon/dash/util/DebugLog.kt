@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
  * the ride. File lives at: Android/data/<pkg>/files/logs/session-*.log
  *
  * Pull the latest:
- *   adb exec-out run-as com.recon.dash.debug cat files/logs/current.log   (or from external dir)
+ *   adb exec-out run-as io.github.gabigaleano.waydash.debug cat files/logs/current.log   (or from external dir)
  */
 object DebugLog {
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "DebugLog").apply { isDaemon = true } }

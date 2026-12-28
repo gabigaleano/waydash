@@ -9,7 +9,7 @@ binaries** (~375 MB total), not built from this repo: Valhalla 3.9.2, from Ralli
 0.6.6. They export `Java_com_valhalla_valhalla_ValhallaKotlin_{createActor,deleteActor,route,
 traceRoute,traceAttributes,height,matrix}`, consumed by `ValhallaKotlin.kt` through
 `ValhallaActor.kt`. The `.so` also reaches `http/ValhallaHttpClient` and `http/ValhallaHttpResponse`
-by name over JNI (tile fetching, unused here: RutaLink routes from the downloaded tar), so those
+by name over JNI (tile fetching, unused here: Waydash routes from the downloaded tar), so those
 names are fixed too, and `consumer-rules.pro` keeps them through R8.
 
 sha256 of the 0.6.6 libraries:

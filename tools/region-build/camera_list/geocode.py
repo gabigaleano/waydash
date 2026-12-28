@@ -12,7 +12,7 @@ import urllib.request
 
 from .geo import dist, same_street
 
-UA = {'User-Agent': 'rutalink-region-build/1.0 (camera list geocoding)'}
+UA = {'User-Agent': 'waydash-region-build/1.0 (camera list geocoding)'}
 NOMINATIM = 'https://nominatim.openstreetmap.org/search?'
 GEOREF = 'https://apis.datos.gob.ar/georef/api/direcciones?'
 CABA = 'Ciudad Autónoma de Buenos Aires'
