@@ -78,7 +78,7 @@ Cada servicio recibe lo que figura en la tabla y, como cualquier sitio, la direc
 | [Open-Meteo](https://open-meteo.com/en/terms) | En la vista previa y durante el viaje, si "Clima en ruta" está activado | Puntos de la ruta, redondeados a cerca de 1 km |
 | [OSRM](https://project-osrm.org/) y [Valhalla de FOSSGIS](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) | Cuando la ruta no se puede calcular en el teléfono | Origen, paradas, destino, sentido de marcha y opciones de ruta |
 | Overpass, de VK Maps (Rusia) y de [FOSSGIS](https://overpass-api.de/) (Alemania) | Para buscar estaciones, velocidades y radares donde no alcanzan los mapas descargados | Las zonas por las que pasa la ruta |
-| [OpenFreeMap](https://openfreemap.org/privacy/) y [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Al ver o preparar zonas que no están en el mapa descargado | Las zonas del mapa |
+| [OpenFreeMap](https://openfreemap.org/privacy/) y [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Al ver zonas que no están en el mapa descargado | Las zonas del mapa |
 | [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | Al buscar versiones nuevas, una vez por día como máximo o a pedido, y al descargar mapas o actualizaciones | El archivo pedido |
 | El sitio del enlace, por lo general Google Maps o Waze | Al abrir en RutaLink un lugar compartido cuyo enlace no trae las coordenadas | Ese enlace |
 
