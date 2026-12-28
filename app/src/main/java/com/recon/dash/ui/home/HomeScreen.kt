@@ -45,6 +45,7 @@ import com.recon.dash.R
 import com.recon.dash.dash.DashState
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.*
 import com.recon.dash.util.LocationHelper
@@ -377,6 +378,10 @@ private fun MapCard(
                 )
                 .clickable(onClick = onClick),
         )
+        // Not at the bottom, which the "open map" label takes.
+        if (here != null) {
+            MapCredit(Modifier.align(Alignment.TopEnd).padding(Space.m), link = false)
+        }
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)

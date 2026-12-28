@@ -192,10 +192,17 @@ fun PickOnMapScreen(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Space.l),
             horizontalAlignment = Alignment.End,
         ) {
-            if (myLocation != null) {
-                RecenterButton { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(myLocation.lat, myLocation.lng), 16.0)) }
-                Spacer(Modifier.height(Space.m))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                MapCredit()
+                if (myLocation != null) {
+                    RecenterButton { map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(myLocation.lat, myLocation.lng), 16.0)) }
+                }
             }
+            Spacer(Modifier.height(Space.m))
             PickedPlaceCard(
                 place = place,
                 loading = loading,
