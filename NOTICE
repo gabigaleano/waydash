@@ -1,0 +1,177 @@
+RutaLink
+Copyright 2026 Gabriel Galeano
+https://github.com/gabigaleano/rutalink
+
+RutaLink is free software under the GNU Affero General Public License,
+version 3.0 (see LICENSE). It comes with no warranty.
+
+RutaLink is a modified version of Recon Dash, changed since December 2026:
+
+Recon Dash
+Copyright 2026 MinotaurG
+https://github.com/dubey44/recon-dash
+Licensed under the GNU Affero General Public License, version 3.0.
+
+Royal Enfield, Tripper and the names of its motorcycles are trademarks of
+their respective owners. They are used only to say which hardware RutaLink
+works with. RutaLink is not affiliated with, endorsed by, sponsored by or
+approved by Royal Enfield or any related entity.
+
+
+================================================================================
+Motorcycle pictures
+================================================================================
+
+The motorcycle pictures in app/src/main/assets/bikes are not RutaLink's. They
+are adapted from pictures on Royal Enfield's website (royalenfieldar.com) and
+belong to Royal Enfield or their respective owners. They are shown only so that
+riders can recognise their own model and colour.
+
+They are NOT covered by the GNU Affero General Public License or by any other
+license in this file, and RutaLink grants no rights over them. Anyone who wants
+to reuse them needs permission from their owner. They will be removed if their
+owner asks: https://github.com/gabigaleano/rutalink/issues
+
+
+================================================================================
+Code that came with Recon Dash
+================================================================================
+
+Part of the code, mostly what talks to the dash
+(app/src/main/java/com/recon/dash/dash), reached RutaLink through Recon Dash
+and comes from OpenDash. It has been modified, first in Recon Dash and then in
+RutaLink.
+
+OpenDash
+https://github.com/OpenMotoDash/open-dash
+Licensed under the Apache License, Version 2.0 (see LICENSES/Apache-2.0.txt).
+
+Its notice, in full:
+
+--------------------------------------------------------------------------------
+OpenDash
+Copyright 2026 Subtle Sayak and contributors
+
+This project is an independent, unofficial open-source project.
+
+Portions of the dash protocol, streaming, authentication, socket, RTP,
+H.264/NAL processing, Wi-Fi connection, and session sequencing code are
+derived from or adapted from:
+
+NorthStar
+Copyright 2026 Aditya Dasika
+https://github.com/adityadasika21/NorthStar
+Licensed under the Apache License, Version 2.0.
+
+NorthStar itself credits:
+better-dash
+https://github.com/norbertFeron/better-dash
+Licensed under the Apache License, Version 2.0.
+
+OpenDash changes include UI, theming, wallpaper mode, expenses, vehicles,
+media/call handling changes, storage, release/signing changes, and other
+application-specific modifications.
+
+Royal Enfield, Eicher Motors, Himalayan, Tripper, and related names,
+logos, product names, and marks are trademarks or registered trademarks
+of their respective owners. They are used only descriptively to identify
+compatible hardware.
+
+OpenDash is not affiliated with, endorsed by, sponsored by, or approved by
+Royal Enfield, Eicher Motors, or any related entity.
+
+No Royal Enfield source code, proprietary assets, private API keys,
+certificates, logos, or confidential material should be included in this repository.
+--------------------------------------------------------------------------------
+
+
+================================================================================
+Libraries and other material in the app
+================================================================================
+
+Under the Apache License, Version 2.0 (see LICENSES/Apache-2.0.txt):
+  - AndroidX, Jetpack Compose and Material icons, The Android Open Source Project
+  - Dagger and Hilt, The Dagger Authors
+  - Kotlin, kotlinx.coroutines and JetBrains annotations, JetBrains s.r.o. and
+    contributors
+  - Apache Commons Codec, Compress, IO and Lang, The Apache Software Foundation
+  - Gson, Guava ListenableFuture, JSR-305 annotations and Tink, Google
+  - OkHttp and Okio, Square, Inc.
+  - Timber, Jake Wharton
+  - MapLibre Android geojson and turf modules, MapLibre contributors and Mapbox
+  - javax.inject, jakarta.inject and JSpecify, their respective authors
+
+Under the SIL Open Font License, Version 1.1 (see LICENSES/OFL-1.1.txt):
+  - Noto Sans, The Noto Project Authors
+
+Under the Android Software Development Kit License
+(https://developer.android.com/studio/terms.html), which is not free software:
+  - Google Play services: location, base, basement and tasks
+
+Under the MIT License (text below):
+  - Valhalla
+    Copyright (c) 2018 Valhalla contributors
+    Copyright (c) 2015-2017 Mapillary AB, Mapzen
+  - valhalla-mobile
+    Copyright (c) 2024 Adventure Consortium Inc (dba Rallista)
+  - pmtiles-kotlin
+    Copyright (c) 2026 MinotaurG
+  Valhalla is included as a prebuilt library, which also holds parts of its own
+  dependencies. See https://github.com/valhalla/valhalla for them.
+
+Under the BSD 2-Clause License (text below):
+  - MapLibre Native and MapLibre Android gestures
+    Copyright (c) 2021 MapLibre contributors
+    Copyright (c) 2018-2021 MapTiler.com
+    Copyright (c) 2014-2020 Mapbox
+
+The credits for maps, cameras and weather are in docs/LEGAL_NOTES.md.
+
+
+MIT License
+-----------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+BSD 2-Clause License
+--------------------
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+* Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in
+  the documentation and/or other materials provided with the
+  distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

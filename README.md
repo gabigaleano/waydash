@@ -63,7 +63,7 @@ Los datos de mapas se arman con los scripts de [`tools/region-build`](tools/regi
 
 ## Licencia
 
-[GNU AGPL-3.0](LICENSE).
+[GNU AGPL-3.0](LICENSE). Autores, código heredado y librerías: [NOTICE](NOTICE). Uso, datos y privacidad: [aviso legal](docs/LEGAL_NOTES.md).
 
 ---
 
