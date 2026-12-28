@@ -10,7 +10,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -70,18 +69,12 @@ class AboutScreenTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun waitForParagraph(part: String) {
-        compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithText(part, substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
     @Test fun `about says whose the pictures are, that there is no warranty, and its links work`() {
         showAbout()
         compose.onNodeWithText(text(R.string.about_pictures)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.about_license)).assertIsDisplayed()
         // The last line is in sight, so the picture holds the whole page.
-        assertTrue(compose.onNodeWithText(text(R.string.about_report_link)).getUnclippedBoundsInRoot().bottom.value <= 2000f)
+        assertTrue(compose.onNodeWithText(text(R.string.about_contact_link)).getUnclippedBoundsInRoot().bottom.value <= 2000f)
         save("acerca-de")
 
         compose.onNodeWithText("Avisos y licencias").performScrollTo().performClick()
@@ -90,20 +83,29 @@ class AboutScreenTest {
         assertEquals(1 to 1, licenses to backs)
     }
 
+    @Test fun `the contact line opens a mail to the address it shows`() {
+        showAbout()
+        compose.onNodeWithText(text(R.string.about_contact_link)).performScrollTo().performClick()
+        val opened = shadowOf(compose.activity).nextStartedActivity.data!!
+        assertEquals("mailto", opened.scheme)
+        assertTrue(text(R.string.about_contact_link).endsWith(opened.schemeSpecificPart))
+    }
+
     @Test @Config(qualifiers = "en-rUS-w360dp-h2000dp-xhdpi")
     fun `about reads in English`() {
         showAbout()
         compose.onNodeWithText("About").assertIsDisplayed()
         compose.onNodeWithText(text(R.string.about_pictures)).assertIsDisplayed()
         compose.onNodeWithText("Notices and licenses").assertIsDisplayed()
-        assertTrue(compose.onNodeWithText("Report a problem").getUnclippedBoundsInRoot().bottom.value <= 2000f)
+        compose.onNodeWithText("Report a problem").assertIsDisplayed()
+        assertTrue(compose.onNodeWithText(text(R.string.about_contact_link)).getUnclippedBoundsInRoot().bottom.value <= 2000f)
         save("acerca-de-ingles")
     }
 
     @Test @Config(qualifiers = "es-rAR-w360dp-h780dp-xhdpi")
     fun `the notice comes first and the licenses follow it in the same page`() {
         compose.setContent { ReconDashTheme { LicensesScreen(onBack = { backs++ }) } }
-        waitForParagraph("Gabriel Galeano")
+        compose.onNodeWithText("Copyright 2026 Gabriel Galeano", substring = true).assertIsDisplayed()
         save("licencias")
 
         val page = compose.onNode(hasScrollToIndexAction())

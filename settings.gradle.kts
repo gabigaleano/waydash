@@ -45,6 +45,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RutaLink"
+rootProject.name = "Waydash"
 include(":app")
 include(":valhalla")

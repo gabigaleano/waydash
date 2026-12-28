@@ -4,13 +4,13 @@
 
 ## Proyecto independiente
 
-RutaLink es un proyecto comunitario de Gabriel Galeano, sin relación con Royal Enfield ni aprobado, patrocinado o respaldado por ella. "Royal Enfield", "Tripper" y los nombres de sus motos son marcas de sus respectivos dueños. Se mencionan solo para indicar con qué equipos funciona la app.
+Waydash es un proyecto comunitario de Gabriel Galeano, sin relación con Royal Enfield ni aprobado, patrocinado o respaldado por ella. "Royal Enfield", "Tripper" y los nombres de sus motos son marcas de sus respectivos dueños. Se mencionan solo para indicar con qué equipos funciona la app.
 
 ### Imágenes de las motos
 
-Las imágenes de las motos no son propiedad de RutaLink. Están adaptadas de las que publica Royal Enfield en su sitio web y pertenecen a Royal Enfield o a sus respectivos titulares. Se muestran solo para que cada persona reconozca su modelo y color.
+Las imágenes de las motos no son propiedad de Waydash. Están adaptadas de las que publica Royal Enfield en su sitio web y pertenecen a Royal Enfield o a sus respectivos titulares. Se muestran solo para que cada persona reconozca su modelo y color.
 
-No están incluidas en la licencia de RutaLink: quien quiera reutilizarlas necesita el permiso de su titular. Si el titular pide que se retiren, se retiran. El pedido se puede hacer por el medio indicado en [Contacto](#contacto).
+No están incluidas en la licencia de Waydash: quien quiera reutilizarlas necesita el permiso de su titular. Si el titular pide que se retiren, se retiran. El pedido se puede hacer por el medio indicado en [Contacto](#contacto).
 
 ## Uso en la moto
 
@@ -22,11 +22,11 @@ No están incluidas en la licencia de RutaLink: quien quiera reutilizarlas neces
 
 ## Sin garantía
 
-RutaLink se entrega tal como está, sin garantía de ningún tipo, en los términos de las secciones 15 y 16 de la [licencia](../LICENSE). Cada persona la usa bajo su responsabilidad, en la medida en que lo permita la ley.
+Waydash se entrega tal como está, sin garantía de ningún tipo, en los términos de las secciones 15 y 16 de la [licencia](../LICENSE). Cada persona la usa bajo su responsabilidad, en la medida en que lo permita la ley.
 
 ## Licencia y origen
 
-RutaLink es software libre, con licencia [GNU AGPL-3.0](../LICENSE), salvo las [imágenes de las motos](#imágenes-de-las-motos). Se puede usar, estudiar, modificar y compartir; quien distribuya una versión, modificada o no, tiene que ofrecer su código fuente con la misma licencia. El de RutaLink está en [github.com/gabigaleano/rutalink](https://github.com/gabigaleano/rutalink), con una etiqueta por cada versión publicada.
+Waydash es software libre, con licencia [GNU AGPL-3.0](../LICENSE), salvo las [imágenes de las motos](#imágenes-de-las-motos). Se puede usar, estudiar, modificar y compartir; quien distribuya una versión, modificada o no, tiene que ofrecer su código fuente con la misma licencia. El de Waydash está en [github.com/gabigaleano/waydash](https://github.com/gabigaleano/waydash), con una etiqueta por cada versión publicada.
 
 Es una versión modificada de [Recon Dash](https://github.com/dubey44/recon-dash) (AGPL-3.0), con cambios importantes de Gabriel Galeano desde diciembre de 2026.
 
@@ -47,11 +47,11 @@ El archivo [NOTICE](../NOTICE) tiene los avisos completos, las librerías que in
 | Radares de rutas nacionales | Agencia Nacional de Seguridad Vial: [radares autorizados](https://www.argentina.gob.ar/seguridadvial/radares-fijos-y-moviles-autorizados-para-operar-en-rutas-nacionales) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Otros radares fijos | Registro de cinemómetros verificados del INTI y relevamiento propio | [ODbL 1.0, con crédito](../tools/region-build/data/README.md) |
 
-RutaLink combina, corrige y adapta estos datos: por ejemplo, ajusta la probabilidad de lluvia y completa velocidades y peajes que faltan. Las fuentes no respaldan ese resultado ni responden por él. Los mapas descargables y sus créditos están en [rutalink-maps](https://github.com/gabigaleano/rutalink-maps).
+Waydash combina, corrige y adapta estos datos: por ejemplo, ajusta la probabilidad de lluvia y completa velocidades y peajes que faltan. Las fuentes no respaldan ese resultado ni responden por él. Los mapas descargables y sus créditos están en [waydash-maps](https://github.com/gabigaleano/waydash-maps).
 
 ## Privacidad
 
-RutaLink no tiene cuentas, publicidad, estadísticas de uso ni servidores propios. Quien la desarrolla no recibe tus datos.
+Waydash no tiene cuentas, publicidad, estadísticas de uso ni servidores propios. Quien la desarrolla no recibe tus datos.
 
 ### Lo que queda en el teléfono
 
@@ -80,7 +80,7 @@ Cada servicio recibe lo que figura en la tabla y, como cualquier sitio, la direc
 | Overpass, de VK Maps (Rusia) y de [FOSSGIS](https://overpass-api.de/) (Alemania) | Para buscar estaciones, velocidades y radares donde no alcanzan los mapas descargados | Las zonas por las que pasa la ruta |
 | [OpenFreeMap](https://openfreemap.org/privacy/) y [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Al ver zonas que no están en el mapa descargado | Las zonas del mapa |
 | [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | Al buscar versiones nuevas, una vez por día como máximo o a pedido, y al descargar mapas o actualizaciones | El archivo pedido |
-| El sitio del enlace, por lo general Google Maps o Waze | Al abrir en RutaLink un lugar compartido cuyo enlace no trae las coordenadas | Ese enlace |
+| El sitio del enlace, por lo general Google Maps o Waze | Al abrir en Waydash un lugar compartido cuyo enlace no trae las coordenadas | Ese enlace |
 
 Además:
 
@@ -95,12 +95,12 @@ Además:
 | Ubicación, también en segundo plano | Navegar y grabar viajes con la pantalla apagada |
 | WiFi y dispositivos cercanos | Encontrar el tablero y conectarse |
 | Teléfono y contactos | Mostrar en el tablero quién llama. El nombre se busca en el teléfono y no se guarda |
-| Acceso a notificaciones | Android lo exige para saber qué música suena y controlarla. RutaLink no lee el contenido de las notificaciones |
+| Acceso a notificaciones | Android lo exige para saber qué música suena y controlarla. Waydash no lee el contenido de las notificaciones |
 | Mostrar notificaciones | Avisar que la navegación o la conexión con el tablero siguen activas |
-| Instalar aplicaciones | Instalar las versiones nuevas de RutaLink que aceptes |
+| Instalar aplicaciones | Instalar las versiones nuevas de Waydash que aceptes |
 
 ## Contacto
 
 Los errores del mapa (calles, sentidos, velocidades) se pueden avisar o corregir en [OpenStreetMap](https://www.openstreetmap.org/fixthemap), y mejoran para todos.
 
-Por errores de RutaLink, créditos que falten o preguntas sobre este documento: [github.com/gabigaleano/rutalink/issues](https://github.com/gabigaleano/rutalink/issues).
+Por errores de Waydash, créditos que falten, pedidos sobre las imágenes o preguntas sobre este documento: [waydash.contacto@gmail.com](mailto:waydash.contacto@gmail.com) o [github.com/gabigaleano/waydash/issues](https://github.com/gabigaleano/waydash/issues).

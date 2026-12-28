@@ -51,7 +51,7 @@ import com.recon.dash.ui.theme.*
 import com.recon.dash.util.LocationHelper
 
 /**
- * Home: header (Recon Dash + dash link pill) → bike with its range → search → Casa / Oficina cards with offline ETA →
+ * Home: header (Waydash + dash link pill) → bike with its range → search → Casa / Oficina cards with offline ETA →
  * live mini-map that opens the full map → 4 compact secondary buttons → music mini-player.
  * Fits one screen; flat surfaces (no glow/colored shadows).
  */

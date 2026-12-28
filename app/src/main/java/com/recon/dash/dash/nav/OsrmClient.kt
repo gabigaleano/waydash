@@ -16,7 +16,7 @@ import java.net.URL
 object OsrmClient {
     private const val TAG = "OsrmClient"
     private const val BASE = "https://router.project-osrm.org/route/v1/driving"
-    private const val UA = "RutaLink/1.0 (Android; motorcycle-nav)"
+    private const val UA = "Waydash/1.0 (Android; motorcycle-nav)"
 
     /** @param fromHeading rider's travel heading (degrees) at [from]; [via] places to pass through, in order;
      *  see [Router.route]. */

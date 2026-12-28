@@ -44,7 +44,7 @@ def asset(out_dir, name, version, **extra):
 
 # Same text as official_cameras.ATTRIBUTION (that script adds those cameras for Argentina).
 OFFICIAL_CAMERAS = ("Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Transporte PBA, "
-                    "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de RutaLink")
+                    "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de Waydash")
 
 
 def main(out_dir, region_id, region_name, version):

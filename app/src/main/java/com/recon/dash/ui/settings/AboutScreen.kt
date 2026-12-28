@@ -29,7 +29,7 @@ import com.recon.dash.ui.theme.OnSurface
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.TextSize
 
-private const val REPO = "https://github.com/gabigaleano/rutalink"
+private const val REPO = "https://github.com/gabigaleano/waydash"
 
 /** Version, legal notice and credits. A summary of docs/LEGAL_NOTES.md that reads without internet. */
 @Composable
@@ -63,6 +63,7 @@ internal fun AboutScreen(onLicensesTap: () -> Unit, onBack: () -> Unit) {
         Topic(R.string.about_privacy_title, R.string.about_privacy_phone, R.string.about_privacy_internet)
         WebLink(R.string.about_notice_link, "$REPO/blob/main/docs/LEGAL_NOTES.md")
         WebLink(R.string.about_report_link, "$REPO/issues")
+        WebLink(R.string.about_contact_link, "mailto:waydash.contacto@gmail.com")
         Spacer(Modifier.height(Space.xxxl))
     }
 }

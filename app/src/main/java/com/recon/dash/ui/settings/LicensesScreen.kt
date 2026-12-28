@@ -13,8 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -25,8 +24,6 @@ import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.OnSurface
 import com.recon.dash.ui.theme.Space
 import com.recon.dash.ui.theme.TextSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The texts copied from the root of the repository by the legalTexts task, in reading order, and the title over each. */
 internal val LEGAL_TEXTS = listOf(
@@ -42,12 +39,11 @@ internal data class LegalBlock(val text: String, val isTitle: Boolean = false)
 @Composable
 internal fun LicensesScreen(onBack: () -> Unit) {
     val assets = LocalContext.current.assets
-    val blocks by produceState(emptyList<LegalBlock>()) {
-        value = withContext(Dispatchers.IO) {
-            LEGAL_TEXTS.flatMap { (file, title) ->
-                listOfNotNull(title?.let { LegalBlock(it, isTitle = true) }) +
-                    legalBlocks(assets.open(file).bufferedReader().use { it.readText() })
-            }
+    // Some 50 KB in all: read on the spot, so the page never opens empty.
+    val blocks = remember(assets) {
+        LEGAL_TEXTS.flatMap { (file, title) ->
+            listOfNotNull(title?.let { LegalBlock(it, isTitle = true) }) +
+                legalBlocks(assets.open(file).bufferedReader().use { it.readText() })
         }
     }
     Column(Modifier.fillMaxSize().background(DarkBackground).statusBarsPadding().navigationBarsPadding()) {

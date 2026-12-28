@@ -5,10 +5,10 @@
     <string name="notif_wifi_off_text">Toque para encenderlo y volver a conectar el tablero.</string>
     <string name="notif_streaming_channel">Transmisión al tablero</string>
     <string name="notif_streaming_channel_desc">Mantiene el mapa en el tablero de la moto</string>
-    <string name="notif_running_title">RutaLink está activo</string>
+    <string name="notif_running_title">Waydash está activo</string>
     <string name="notif_running_text">Conectado al tablero o buscándolo. La pantalla puede quedar apagada.</string>
     <string name="dashmap_gps_lost">Sin GPS</string>
     <string name="dashmap_gps_weak">GPS débil</string>
     <string name="dashmap_rerouting">Recalculando…</string>
-    <string name="dashmap_waiting_gps">RutaLink · esperando GPS</string>
+    <string name="dashmap_waiting_gps">Waydash · esperando GPS</string>
 </resources>
