@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.WarningContainer
@@ -322,6 +323,11 @@ private fun BoxScope.NavOverlays(
                 navState.currentSpeedKmh?.let { CurrentSpeed(it, navState.overSpeedLimit) }
             }
         }
+
+        MapCredit(
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = Space.xl, bottom = 76.dp),
+            link = false,
+        )
 
         // Bottom: on arrival this dismisses the summary; while navigating it ends the trip.
         // Green "Done" on arrival (positive completion), red "End Navigation" mid-trip.

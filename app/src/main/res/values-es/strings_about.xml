@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Acerca de": keep in step with docs/LEGAL_NOTES.md and NOTICE -->
+    <string name="about_row_detail">Aviso legal, licencias y privacidad</string>
+    <string name="about_independent_title">Proyecto independiente</string>
+    <string name="about_independent">RutaLink es un proyecto comunitario de Gabriel Galeano. No tiene relación con Royal Enfield ni cuenta con su aprobación. \"Royal Enfield\", \"Tripper\" y los nombres de sus motos son marcas de sus dueños y se mencionan solo para indicar con qué equipos funciona la app.</string>
+    <string name="about_pictures">Las imágenes de las motos no son propiedad de RutaLink: pertenecen a Royal Enfield o a sus titulares y no están incluidas en la licencia de la app.</string>
+    <string name="about_riding_title">Uso en la moto</string>
+    <string name="about_riding">La señalización manda. Rutas, velocidades máximas, radares, peajes, clima, autonomía y estaciones son orientativos: pueden faltar o estar equivocados. Prepare el viaje con la moto detenida.</string>
+    <string name="about_cameras">En algunos lugares los avisos de radares están prohibidos o restringidos. Cumpla las normas de donde circula.</string>
+    <string name="about_license_title">Licencia y origen</string>
+    <string name="about_license">© 2026 Gabriel Galeano. Es software libre con licencia GNU AGPL-3.0: puede usarlo, modificarlo y compartirlo en los términos de esa licencia. Se entrega sin garantía de ningún tipo.</string>
+    <string name="about_origin">Es una versión modificada de Recon Dash, © 2026 MinotaurG, e incluye código de OpenDash, © 2026 Subtle Sayak y colaboradores.</string>
+    <string name="about_licenses_link">Avisos y licencias</string>
+    <string name="about_recon_dash_link">Recon Dash en GitHub</string>
+    <string name="about_data_title">Datos que usa la app</string>
+    <string name="about_data_map">Mapa, rutas, direcciones, velocidades y estaciones: © colaboradores de OpenStreetMap, con licencia ODbL. Esquema del mapa: © OpenMapTiles, CC BY 4.0. Mapa en línea: OpenFreeMap.</string>
+    <string name="about_data_weather">Clima: Open-Meteo.com, CC BY 4.0.</string>
+    <string name="about_data_cameras">Radares: OpenStreetMap, Gobierno de la Ciudad de Buenos Aires (CC BY 2.5 AR), Ministerio de Transporte de la Provincia de Buenos Aires, Agencia Nacional de Seguridad Vial (CC BY 4.0), registro del INTI y relevamiento propio.</string>
+    <string name="about_data_adapted">RutaLink combina y corrige estos datos. Las fuentes no responden por el resultado.</string>
+    <string name="about_osm_link">Licencia de OpenStreetMap</string>
+    <string name="about_weather_link">Open-Meteo.com</string>
+    <string name="about_privacy_title">Privacidad</string>
+    <string name="about_privacy_phone">No hay cuentas, publicidad ni estadísticas de uso. Los viajes, los lugares guardados y los ajustes quedan en el teléfono.</string>
+    <string name="about_privacy_internet">Para buscar lugares, consultar el clima y cubrir lo que falta en los mapas descargados, la app usa servicios de internet. Reciben lo necesario para responder, como el texto buscado o la zona del viaje, y la dirección IP.</string>
+    <string name="about_notice_link">Aviso legal y privacidad completos</string>
+    <string name="about_report_link">Informar un problema</string>
+</resources>

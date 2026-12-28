@@ -8,7 +8,7 @@ from our Android/Kotlin app, so nothing is portable line-for-line.
 **Legal posture:** same lineage as the OpenDash RE takedown. Use ONLY as an *independent
 confirmation source* for protocol facts (facts aren't copyrightable) and for feature ideas.
 Do NOT port code — our `dash/` is already OpenDash-derived and the goal is to clean-room away
-from that, not deepen it. See `docs/PROTOCOL_CAPTURE.md` and `docs/LEGAL_NOTES.md`.
+from that, not deepen it. See `docs/PROTOCOL_CAPTURE.md` and `NOTICE`.
 
 ## Useful lead: framerate beyond 4 fps
 

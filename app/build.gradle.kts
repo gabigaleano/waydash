@@ -108,6 +108,24 @@ android {
     }
 }
 
+/** Puts the notice and license texts of the repository's root in the app, for "Acerca de". */
+abstract class LegalTexts : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val dir = out.get().dir("legal").asFile
+        for (f in texts) f.copyTo(File(dir, "${f.name.removeSuffix(".txt")}.txt"), overwrite = true)
+    }
+}
+
+val legalTexts = tasks.register<LegalTexts>("legalTexts") {
+    texts.from(rootProject.files("NOTICE", "LICENSE", "LICENSES/Apache-2.0.txt", "LICENSES/OFL-1.1.txt"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(legalTexts, LegalTexts::out) }
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

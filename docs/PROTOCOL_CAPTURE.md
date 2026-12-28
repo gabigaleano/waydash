@@ -4,7 +4,7 @@ Goal: capture the Royal Enfield Tripper dash protocol **on the wire**, from the 
 official app, so the `dash/` layer can be re-specified and reimplemented from our own
 observations rather than from OpenDash's source.
 
-> **Why this matters (see `docs/LEGAL_NOTES.md`):** the current `dash/` code is copied
+> **Why this matters (see `NOTICE`):** the current `dash/` code is copied
 > from OpenDash (Apache-2.0). A capture-derived clean-room rebuild is the only way the
 > protocol code becomes genuinely ours. Capture using the **RE app** as the talker so no
 > OpenDash-derived code is in the loop.
@@ -166,7 +166,7 @@ meaning:   (e.g. "byte0 = packet type 0x07; byte1 = subtype 0x00; ...")
    already seen their code, so document the derivation trail and keep the rewrite genuinely
    from-spec — a relabel is not a clean room.
 4. This addresses the COPYRIGHT axis only. The RSA-handshake/TPM and RE-complaint axes are
-   unchanged (see `docs/LEGAL_NOTES.md`). Personal, undistributed use remains the safe posture.
+   unchanged.
 
 ## BLOCKER found 2026-08-03: the phone connects with WPA3/SAE, not WPA2
 
@@ -214,7 +214,7 @@ WPA2-PSK for a client connection. The Galaxy Tab S9 SE (One UI 8.5) behaves the 
 Each capture session gets a dated, self-contained dir under `/captures/<date>-<tag>/`
 (**gitignored** — never in the public repo). It holds the raw `.pcap`, the glyph-probe CSV,
 session notes, and the derived **facts-only `SPEC.md`**. The SPEC is the clean-room
-deliverable that a from-spec `dash/` rewrite is built against. See `docs/LEGAL_NOTES.md`.
+deliverable that a from-spec `dash/` rewrite is built against.
 
 - `captures/2026-08-05-bench-ownapp/` — first own-app WPA2 bench session (glyph map +
   own auth handshake). Self-labeling probe (git `480ca5b`+) writes `probe-<startMs>.csv`.

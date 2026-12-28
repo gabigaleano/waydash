@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.R
+import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.DarkSurface
@@ -180,6 +181,7 @@ internal fun PreviewPage(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(Space.xxxl)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, DarkBackground))),
             )
+            MapCredit(Modifier.align(Alignment.BottomEnd).padding(horizontal = Space.l, vertical = Space.xs))
         }
         Column(
             modifier = Modifier
