@@ -25,6 +25,13 @@ import kotlin.math.sqrt
  *   place(id, kind, name, cat, locality_id, admin_id, lat, lon)       kind 'l' locality / 'p' POI
  *   search contentless FTS4(name, area); docid = ref_id * 4 + kind (1 street, 2 locality, 3 POI)
  *
+ * Extra places from Overture Maps, when the index has them (meta 'extra_version', add_extra_places.py):
+ *
+ *   extra(id, name, cat, locality_id, admin_id, lat, lon) · extra_search contentless FTS4(name, area); docid = id
+ *
+ * They are apart from `place` on purpose: only [searchExtra] reads them, so fuel stops, map picks,
+ * shared places and ride names never use a place nobody checked.
+ *
  * Query grammar (Argentine style): "Calle 1234, Localidad" — the number and the ", area" part are
  * optional; "ypf lanus" (no comma) also works by trying trailing words as the area.
  */
@@ -33,11 +40,15 @@ object OfflineSearch {
     const val DIR = "search"
     const val FILE = "region-search.sqlite"
     private const val SUPPORTED_SCHEMA = "3"
+    private const val EXTRA_VERSION = "1"
+    /** Asked for in general, these are never answered with a place nobody checked. */
+    private val EMERGENCY = setOf("amenity=hospital", "amenity=clinic", "amenity=police")
     // FTS returns docids in docid order (not by distance), so the cap must be high enough that the
     // nearest "YPF" isn't cut off before ranking. Docid fetches are cheap; only street groups need
     // per-row work, and those are capped separately ([MAX_NUMBER_GROUPS]).
     private const val FTS_LIMIT = 8000
     private const val MAX_NUMBER_GROUPS = 60
+    private const val MAX_RESULTS = 14
     /** POIs closer than this to the rider compete with localities instead of ranking below streets. */
     private const val NEAR_KM = 30.0
     private const val E6 = 1_000_000.0
@@ -228,7 +239,7 @@ object OfflineSearch {
             buildList { while (c.moveToNext()) add(c.getLong(0)) }
         }
 
-    private fun searchIn(d: SQLiteDatabase, q: ParsedQuery, biasLat: Double?, biasLng: Double?, limit: Int): List<SearchResult> {
+    internal fun searchIn(d: SQLiteDatabase, q: ParsedQuery, biasLat: Double?, biasLng: Double?, limit: Int): List<SearchResult> {
         var docs = fts(d, ftsExpr(q.nameTokens, q.areaTokens))
         if (docs.isEmpty() && !q.hasComma && q.nameTokens.size > 1) {
             // "ypf lanus": try the trailing words as the area.
@@ -238,6 +249,9 @@ object OfflineSearch {
             }
         }
         val category = if (q.number == null) matchCategory(q.nameTokens) else null
+        // "hospital" asks for the nearest hospital, however far: not for the 18 neighbourhoods called
+        // Hospital, nor for a street called "Acceso Hospital" across the country.
+        val wholeCategory = category != null && CATEGORIES.any { it.first == q.nameTokens.joinToString(" ") }
         if (docs.isEmpty() && category == null) return emptyList()
 
         val labels = HashMap<Long, String>()
@@ -280,6 +294,9 @@ object OfflineSearch {
             val exact = normalize(name) == queryName
             val address = listOfNotNull(label(locId), label(adminId)).joinToString(", ")
             val (tier, sub) = when {
+                wholeCategory && kind == "l" -> 4 to (LOCALITY_WEIGHT[cat] ?: 5)
+                wholeCategory && cat in category!!.first -> 1 to (if (near) 0 else 2)
+                wholeCategory -> (if (near) 1 else 3) to 1
                 kind == "l" && q.number == null -> (if (exact) 0 else 1) to (LOCALITY_WEIGHT[cat] ?: 5)
                 kind == "l" -> 4 to (LOCALITY_WEIGHT[cat] ?: 5)
                 q.number != null -> 5 to 0
@@ -373,6 +390,102 @@ object OfflineSearch {
             .take(limit)
             .map { it.result }
     }
+
+    // ── Extra places (unverified) ─────────────────────────────────────────────────────────────
+
+    /** Places missing from OpenStreetMap, nearest first; [mergeResults] puts them last. Empty when
+     *  the installed index has none. */
+    suspend fun searchExtra(query: String, biasLat: Double?, biasLng: Double?, limit: Int = 4): List<SearchResult> =
+        withContext(Dispatchers.IO) {
+            val d = open() ?: return@withContext emptyList()
+            val t0 = System.currentTimeMillis()
+            runCatching { searchExtraIn(d, parse(query), biasLat, biasLng, limit) }
+                .onSuccess { r -> DebugLog.i(TAG) { "'$query' -> ${r.size} unverified in ${System.currentTimeMillis() - t0} ms" } }
+                .getOrElse { e -> DebugLog.e(TAG, { "extra search failed: ${e.message}" }, e); emptyList() }
+        }
+
+    internal fun searchExtraIn(d: SQLiteDatabase, q: ParsedQuery, biasLat: Double?, biasLng: Double?, limit: Int): List<SearchResult> {
+        val version = d.rawQuery("SELECT value FROM meta WHERE key='extra_version'", null)
+            .use { if (it.moveToFirst()) it.getString(0) else null }
+        if (version != EXTRA_VERSION) return emptyList()
+        // A number at the end is part of the name here ("Bar 1810"): there are no addresses to find.
+        val tokens = q.nameTokens + listOfNotNull(q.number?.toString())
+        if (tokens.isEmpty()) return emptyList()
+
+        fun match(name: List<String>, area: List<String>): List<Long> =
+            d.rawQuery("SELECT docid FROM extra_search WHERE extra_search MATCH ? LIMIT $FTS_LIMIT", arrayOf(ftsExpr(name, area)))
+                .use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+
+        var nameTokens = tokens
+        var areaTokens = q.areaTokens
+        var ids = match(nameTokens, areaTokens)
+        if (ids.isEmpty() && !q.hasComma) {
+            for (k in tokens.size - 1 downTo 1) {
+                ids = match(tokens.take(k), tokens.drop(k))
+                if (ids.isNotEmpty()) { nameTokens = tokens.take(k); areaTokens = tokens.drop(k); break }
+            }
+        }
+        val category = if (q.number == null) matchCategory(q.nameTokens) else null
+        if (category != null && category.second.isEmpty() && category.first.any { it in EMERGENCY }) return emptyList()
+
+        val hasBias = biasLat != null && biasLng != null
+        val typed = nameTokens.joinToString(" ")
+        val found = LinkedHashMap<Long, Ranked>()
+        fun read(where: String, args: Array<String>?, areaWords: List<String>, byCategory: Boolean) {
+            d.rawQuery("SELECT e.id, e.name, e.cat, l.text, a.text, e.lat, e.lon FROM extra e " +
+                "LEFT JOIN label l ON l.id = e.locality_id LEFT JOIN label a ON a.id = e.admin_id WHERE $where", args).use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(1)
+                    val address = listOfNotNull(c.getString(3), c.getString(4)).filter { it.isNotEmpty() }.joinToString(", ")
+                    val words = normalize(name).split(' ')
+                    if (byCategory && areaWords.isNotEmpty()) {
+                        val all = words + normalize(address).split(' ')
+                        if (!areaWords.all { t -> all.any { it.startsWith(t) } }) continue
+                    }
+                    val lat = c.getLong(5) / E6; val lon = c.getLong(6) / E6
+                    val km = if (biasLat != null && biasLng != null) haversineKm(biasLat, biasLng, lat, lon) else 0.0
+                    val exact = words.joinToString(" ") == typed || words.dropWhile { it in ARTICLES }.joinToString(" ") == typed
+                    // Far away, a loose match is noise: it has to be the place asked for.
+                    val asked = (exact && category == null) || areaWords.isNotEmpty() || (nameTokens.size > 1 && nameTokens.all { it in words })
+                    if (hasBias && km > NEAR_KM && !asked) continue
+                    // By category the nearest goes first, whatever it is called.
+                    val tier = if (!hasBias || km <= NEAR_KM) (if (exact && category == null) 0 else 1) else 2
+                    found.putIfAbsent(c.getLong(0), Ranked(tier, 0, km, SearchResult(
+                        name = name, address = address, location = GeoPoint(lat, lon),
+                        type = c.getString(2).substringAfter('='), unverified = true,
+                    )))
+                }
+            }
+        }
+        for (chunk in ids.chunked(500)) read("e.id IN (${chunk.joinToString(",")})", null, areaTokens, byCategory = false)
+        category?.let { (cats, rest) ->
+            read("e.cat IN (${cats.joinToString(",") { "?" }})", cats.toTypedArray(), rest + q.areaTokens, byCategory = true)
+        }
+        return found.values.sortedWith(compareBy<Ranked>({ it.tier }, { it.distKm })).take(limit).map { it.result }
+    }
+
+    /**
+     * What the search screen lists: the offline index, then the online hits that are not the same
+     * place (same name within 300 m, or anything within 30 m), then the unverified ones that neither
+     * of them has. These come last and have their own room, or ten "Hotel" would always hide them.
+     */
+    internal fun mergeResults(offline: List<SearchResult>, online: List<SearchResult>, extra: List<SearchResult>): List<SearchResult> {
+        val out = offline.toMutableList()
+        for (r in online) {
+            val dup = out.any { o ->
+                val m = GeoPoint.distMeters(o.location, r.location)
+                m < 30 || (m < 300 && normalize(o.name) == normalize(r.name))
+            }
+            if (!dup) out += r
+        }
+        val known = out.take(MAX_RESULTS)
+        return known + extra.filter { e ->
+            known.none { GeoPoint.distMeters(it.location, e.location) < 300 && sameName(normalize(it.name), normalize(e.name)) }
+        }
+    }
+
+    private fun sameName(a: String, b: String): Boolean =
+        a == b || (minOf(a.length, b.length) >= 5 && (a in b || b in a))
 
     /**
      * How well a street name matches what was typed: 0 = the whole name ("gobernador ugarte" →

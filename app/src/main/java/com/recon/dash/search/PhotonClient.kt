@@ -14,6 +14,8 @@ data class SearchResult(
     val address: String,
     val location: GeoPoint,
     val type: String,
+    /** From the extra places ([OfflineSearch.searchExtra]): it may be closed or misplaced, and is shown saying so. */
+    val unverified: Boolean = false,
 )
 
 sealed class SearchError {

@@ -8,7 +8,6 @@ import com.recon.dash.R
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
-import com.recon.dash.dash.nav.GeoPoint
 import com.recon.dash.search.OfflineSearch
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.RecentSearchStore
@@ -92,16 +91,20 @@ class SearchViewModel @Inject constructor(
             val offline = if (OfflineSearch.isAvailable) {
                 OfflineSearch.search(value, loc?.lat, loc?.lng, limit = 10)
             } else emptyList()
+            // Places missing from OpenStreetMap, always last and marked as unverified.
+            val extra = if (OfflineSearch.isAvailable) {
+                OfflineSearch.searchExtra(value, loc?.lat, loc?.lng)
+            } else emptyList()
             if (_query.value != value) return@launch
-            _results.value = offline
+            _results.value = OfflineSearch.mergeResults(offline, emptyList(), extra)
 
-            // Phase 2 — online (Photon / Google), merged in below the offline hits.
+            // Phase 2 — online (Photon / Google), merged in below the offline hits and above the unverified ones.
             if (!OfflineSearch.isAvailable || OfflineSearch.hasInternet()) {
                 val outcome = PhotonClient.searchOnline(value, loc?.lat, loc?.lng)
                 if (_query.value != value) return@launch
                 when (outcome) {
-                    is SearchOutcome.Success -> _results.value = merge(offline, outcome.results)
-                    is SearchOutcome.Failure -> if (offline.isEmpty()) {
+                    is SearchOutcome.Success -> _results.value = OfflineSearch.mergeResults(offline, outcome.results, extra)
+                    is SearchOutcome.Failure -> if (offline.isEmpty() && extra.isEmpty()) {
                         _error.value = when (outcome.error) {
                             is SearchError.NetworkFailed ->
                                 if (OfflineSearch.isAvailable) null else context.getString(R.string.search_error_network)
@@ -113,19 +116,5 @@ class SearchViewModel @Inject constructor(
             }
             _isLoading.value = false
         }
-    }
-
-    /** Offline first; an online hit is added only if it isn't the same place (same name within
-     *  ~300 m, or anything within ~30 m). */
-    private fun merge(offline: List<SearchResult>, online: List<SearchResult>): List<SearchResult> {
-        val out = offline.toMutableList()
-        for (r in online) {
-            val dup = out.any { o ->
-                val m = GeoPoint.distMeters(o.location, r.location)
-                m < 30 || (m < 300 && OfflineSearch.normalize(o.name) == OfflineSearch.normalize(r.name))
-            }
-            if (!dup) out += r
-        }
-        return out.take(14)
     }
 }

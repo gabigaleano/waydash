@@ -11,4 +11,6 @@
     <string name="search_error_unexpected">Unexpected response</string>
     <string name="search_add_stop">Choose a stop for the trip</string>
     <string name="search_change_stop">Choose a new place for this stop</string>
+    <!-- A place from Overture Maps, not in OpenStreetMap: it may be closed or misplaced -->
+    <string name="search_unverified">Unverified</string>
 </resources>

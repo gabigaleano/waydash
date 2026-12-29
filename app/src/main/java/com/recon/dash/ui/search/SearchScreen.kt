@@ -265,7 +265,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
         Icon(
             imageVector = if (recent) Icons.Rounded.History else Icons.Rounded.Place,
             contentDescription = null,
-            tint = if (recent) OnSurfaceDim else GoldAccent,
+            tint = if (recent || result.unverified) OnSurfaceDim else GoldAccent,
             modifier = Modifier.size(20.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -275,7 +275,9 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
                 fontSize = TextSize.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
-            val sub = listOfNotNull(distance, com.recon.dash.search.AreaFormat.forList(result.address).ifBlank { null }).joinToString(" · ")
+            // First, so that a long address never cuts it off.
+            val unverified = if (result.unverified) stringResource(R.string.search_unverified) else null
+            val sub = listOfNotNull(unverified, distance, com.recon.dash.search.AreaFormat.forList(result.address).ifBlank { null }).joinToString(" · ")
             if (sub.isNotBlank()) {
                 Text(
                     text = sub,
