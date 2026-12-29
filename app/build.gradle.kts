@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -63,11 +65,27 @@ android {
         }
     }
 
+    // Release signing: keystore.properties at the repo root (git-ignored, see README). Without it, or with
+    // any of the four values blank, the release APK comes out unsigned and nothing else changes.
+    val releaseKey = Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    }
+    fun releaseKeyValue(name: String): String? = releaseKey.getProperty(name)?.takeIf { it.isNotBlank() }
+    if (listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { releaseKeyValue(it) != null }) {
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(releaseKeyValue("storeFile")!!)
+            storePassword = releaseKeyValue("storePassword")
+            keyAlias = releaseKeyValue("keyAlias")
+            keyPassword = releaseKeyValue("keyPassword")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

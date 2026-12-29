@@ -59,6 +59,14 @@ En `local.properties` (ignorado por git) se pueden agregar, si se quiere:
 - `GOOGLE_ROUTES_KEY`: llegada estimada con tránsito; sin ella se usa la de Places.
 - `REGION_MANIFEST_URL`: otra fuente de mapas sin conexión, por ejemplo un servidor local de prueba.
 
+Para publicar una versión, `./gradlew :app:assembleRelease` arma el APK optimizado. Lo firma si en la raíz del repo hay un `keystore.properties` (ignorado por git) con estos cuatro valores completos:
+- `storeFile`: ruta al archivo de la clave, con barras `/` también en Windows. Conviene guardarlo fuera del repo.
+- `storePassword`: contraseña del archivo.
+- `keyAlias`: nombre de la clave dentro del archivo.
+- `keyPassword`: contraseña de la clave; en un archivo PKCS12 es la misma que `storePassword`.
+
+Sin ese archivo, o si falta algún valor, sale `app-release-unsigned.apk`, que Android no deja instalar. Las versiones de prueba no lo usan. Android solo acepta una actualización firmada con la misma clave que la versión instalada: si se pierde la clave o su contraseña, hay que desinstalar la app para pasar a otra.
+
 Los datos de mapas se arman con los scripts de [`tools/region-build`](tools/region-build).
 
 ## Licencia

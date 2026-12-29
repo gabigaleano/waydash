@@ -19,6 +19,8 @@ key.properties
 *.aab
 *.jks
 *.keystore
+# Release key passwords; the * also covers copies such as keystore.properties.txt
+keystore.properties*
 *.log
 *.hprof
 *.dmp
