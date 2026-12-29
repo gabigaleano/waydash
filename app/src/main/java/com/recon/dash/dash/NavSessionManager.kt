@@ -102,9 +102,10 @@ class NavSessionManager @Inject constructor() {
 
     /**
      * The route picked in the preview, worked out [from] there. [online]: it came from the internet.
-     * [alternative]: it isn't the router's first choice. [byRider]: nor the one the app suggested.
+     * [line]: the road to keep to, without the way to any stop, when it isn't the router's first
+     * choice. [byRider]: nor the one the app suggested.
      */
-    class PlannedRoute(val route: Route, val from: GeoPoint, val online: Boolean, val alternative: Boolean, val byRider: Boolean)
+    class PlannedRoute(val route: Route, val from: GeoPoint, val online: Boolean, val line: List<GeoPoint>?, val byRider: Boolean)
 
     private var plannedRoute: PlannedRoute? = null
 

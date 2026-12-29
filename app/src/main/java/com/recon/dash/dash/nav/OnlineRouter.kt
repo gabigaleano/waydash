@@ -29,10 +29,18 @@ object OnlineRouter {
     /** Parameters as in [Router.route]. */
     suspend fun route(
         context: Context, from: GeoPoint, to: GeoPoint, options: RouteOptions,
-        fromHeading: Float? = null, via: List<GeoPoint> = emptyList(),
+        fromHeading: Float? = null, via: List<Via> = emptyList(),
     ): RouterResult {
         val request = Router.buildRequest(from, to, options, fromHeading, via, Router.appLanguage(context))
         return choose(options, valhalla = { valhalla(request) }, osrm = { OsrmClient.route(from, to, fromHeading, via) })
+    }
+
+    /** Another request right after one: the public servers take one a second. */
+    suspend fun again(
+        context: Context, from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float? = null, via: List<Via>,
+    ): RouterResult {
+        kotlinx.coroutines.delay(MIN_INTERVAL_MS)
+        return route(context, from, to, options, fromHeading, via)
     }
 
     internal suspend fun choose(

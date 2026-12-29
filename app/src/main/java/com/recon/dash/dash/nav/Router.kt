@@ -140,7 +140,7 @@ class Router(private val context: Context) {
 
         /** Pure request builder (JVM-testable). */
         internal fun buildRequest(
-            from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: List<GeoPoint> = emptyList(),
+            from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: List<Via> = emptyList(),
             language: String = java.util.Locale.getDefault().language,
         ): String {
             val root = JSONObject()
@@ -153,7 +153,13 @@ class Router(private val context: Context) {
             }
             locations.put(origin)
             // "via": passes there, may turn around, but no separate leg, so no "arrived" halfway.
-            via.forEach { locations.put(JSONObject().put("lat", it.lat).put("lon", it.lng).put("type", "via")) }
+            // "through", for a point of the road only, may not turn around either.
+            via.forEach {
+                val place = JSONObject().put("lat", it.at.lat).put("lon", it.at.lng)
+                if (it.bearing == null) place.put("type", "via")
+                else place.put("type", "through").put("heading", it.bearing).put("heading_tolerance", HEADING_TOLERANCE_DEG)
+                locations.put(place)
+            }
             locations.put(JSONObject().put("lat", to.lat).put("lon", to.lng))
             root.put("locations", locations)
             root.put("costing", "motorcycle")
@@ -234,14 +240,14 @@ class Router(private val context: Context) {
      *                    unknown. Pass it on reroutes: without it Valhalla may snap the origin to
      *                    the opposite direction of the road and start the new route with a U-turn,
      *                    which the rider rides away from → off-route again → reroute loop.
-     * @param via places to pass through on the way, in order (fuel stops).
+     * @param via places to pass through on the way, in order (stops, and points of a road to keep to).
      */
     suspend fun route(
         from: GeoPoint,
         to: GeoPoint,
         options: RouteOptions = RouteOptions(),
         fromHeading: Float? = null,
-        via: List<GeoPoint> = emptyList(),
+        via: List<Via> = emptyList(),
     ): RouterResult = withContext(Dispatchers.IO) {
         val eng = engine
         if (eng == null || !isReady) {
@@ -277,7 +283,7 @@ class Router(private val context: Context) {
             )
             val (startGap, endGap) = endpointGapsMeters(success.route, from, to)
             // A stop outside the region is snapped to the border too, and the route "goes through" it.
-            val stopGap = StopsOnRoute.maxGapMeters(success.route, via)
+            val stopGap = StopsOnRoute.maxGapMeters(success.route, via.map { it.at })
             if (startGap > OFF_GRAPH_GAP_M || endGap > OFF_GRAPH_GAP_M || stopGap > OFF_GRAPH_GAP_M) {
                 DebugLog.w(TAG) { "Route is ${startGap.toInt()} m / ${stopGap.toInt()} m / ${endGap.toInt()} m from origin / a stop / destination — outside the offline region" }
                 return@withContext RouterResult.Failure(RouterError.OffGraph(success, startGap, endGap, stopGap))

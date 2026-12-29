@@ -20,11 +20,11 @@ object OsrmClient {
 
     /** @param fromHeading rider's travel heading (degrees) at [from]; [via] places to pass through, in order;
      *  see [Router.route]. */
-    suspend fun route(from: GeoPoint, to: GeoPoint, fromHeading: Float? = null, via: List<GeoPoint> = emptyList()): RouterResult = withContext(Dispatchers.IO) {
+    suspend fun route(from: GeoPoint, to: GeoPoint, fromHeading: Float? = null, via: List<Via> = emptyList()): RouterResult = withContext(Dispatchers.IO) {
         // OSRM `bearings`: one "{bearing},{range}" per coordinate; empty = unconstrained (destination).
-        val bearings = fromHeading?.let { "&bearings=${((it.toInt() % 360) + 360) % 360},45;${";".repeat(via.size)}" } ?: ""
+        val bearings = bearings(fromHeading, via)
         // waypoints=0;last keeps one leg, so the stops are passed without an "arrive" there.
-        val stop = via.joinToString("") { "${it.lng},${it.lat};" }
+        val stop = via.joinToString("") { "${it.at.lng},${it.at.lat};" }
         val mode = if (via.isNotEmpty()) "&waypoints=0;${via.size + 1}" else "&alternatives=true"
         val url = "$BASE/${from.lng},${from.lat};$stop${to.lng},${to.lat}" +
                 "?overview=full&geometries=polyline&steps=true" + mode + bearings
@@ -41,6 +41,12 @@ object OsrmClient {
             DebugLog.w(TAG) { "OSRM route failed: ${e.message}" }
             RouterResult.Failure(RouterError.RoutingFailed(e))
         }
+    }
+
+    internal fun bearings(fromHeading: Float?, via: List<Via>): String {
+        val all = listOf(fromHeading?.toInt()) + via.map { it.bearing } + null
+        if (all.all { it == null }) return ""
+        return "&bearings=" + all.joinToString(";") { b -> b?.let { "${((it % 360) + 360) % 360},45" }.orEmpty() }
     }
 
     internal fun parse(json: String): RouterResult {

@@ -109,6 +109,8 @@ class ActiveNavViewModel @Inject constructor(
         private const val MIN_HEADING_SPEED_MPS = 2f  // ~7 km/h; below this GPS bearing is noise
         /** The preview's route is followed as it is only when started this close to where it was worked out. */
         private const val PLANNED_START_M = 100.0
+        /** Extra requests to stay on the picked route when rerouting with stops: the rider is waiting for it. */
+        private const val KEEP_ROUNDS_RIDING = 2
         // If a real GPS fix arrived within this window, ignore NETWORK-provider fixes entirely.
         private const val GPS_FRESH_MS = 10_000L
         // Cold-start freeze fix: FusedLocationProvider emits coarse ~90m network fixes ~6s apart
@@ -188,7 +190,7 @@ class ActiveNavViewModel @Inject constructor(
     /** Line of the alternative this trip started with instead of the router's first choice; reroutes, and
      *  the trip once resumed, stay on it if they can. */
     private val chosen: List<GeoPoint>? =
-        if (planned != null) planned.route.geometry.takeIf { planned.alternative } else kept?.geometry
+        if (planned != null) planned.line else kept?.geometry
     private val chosenByRider = planned?.byRider ?: kept?.byRider ?: false
     private val chosenShape by lazy { chosen?.let(com.recon.dash.trip.TripStore::encodeShape) }
 
@@ -632,17 +634,18 @@ class ActiveNavViewModel @Inject constructor(
     ) {
         val to = GeoPoint(destLat, destLng)
         val stops = navSessionManager.stops.value.map { it.location }
+        val via = stops.map { com.recon.dash.dash.nav.Via(it) }
         // Track which engine actually produced the route (was a static "valhalla/osrm" string that
         // told us nothing — so we could never tell from logs whether a ride was offline or online).
         var actualSource = if (planned?.online == true) "osrm" else "valhalla"
         var result = if (planned != null) RouterResult.Success(planned.route)
-            else router.route(from, to, options, fromHeading = heading, via = stops)
+            else router.route(from, to, options, fromHeading = heading, via = via)
         if (result is RouterResult.Failure) {
             val why = (result as RouterResult.Failure).error
             DebugLog.w(TAG) { "Offline (valhalla) route failed, trying online: $why" }
             com.recon.dash.util.NavLog.route("valhalla_fail", 0.0, 0, reroute = isReroute)
             actualSource = "osrm"
-            result = com.recon.dash.dash.nav.OnlineRouter.route(context, from, to, options, heading, stops)
+            result = com.recon.dash.dash.nav.OnlineRouter.route(context, from, to, options, heading, via)
             // Outside the offline region with no network: the offline route to the border beats nothing.
             if (result is RouterResult.Failure && why is com.recon.dash.dash.nav.RouterError.OffGraph && why.usableOffline) {
                 actualSource = "valhalla_offgraph"
@@ -660,8 +663,18 @@ class ActiveNavViewModel @Inject constructor(
             android.widget.Toast.makeText(context, context.getString(R.string.nav_stops_failed), android.widget.Toast.LENGTH_LONG).show()
         }
         if (planned == null && chosen != null && result is RouterResult.Success) {
-            val found = listOf(result.route) + result.alternatives
-            result = RouterResult.Success(withContext(Dispatchers.Default) { com.recon.dash.dash.nav.ChosenRoute.pick(chosen, found) })
+            val first = result.route
+            val found = listOf(first) + result.alternatives
+            result = RouterResult.Success(withContext(Dispatchers.Default) {
+                if (stops.isEmpty()) com.recon.dash.dash.nav.ChosenRoute.pick(chosen, found)
+                else com.recon.dash.dash.nav.KeepRoute.along(
+                    chosen, from, stops, first, options.avoidTolls,
+                    rounds = if (isReroute) KEEP_ROUNDS_RIDING else com.recon.dash.dash.nav.KeepRoute.ROUNDS,
+                ) { through ->
+                    if (actualSource == "osrm") com.recon.dash.dash.nav.OnlineRouter.again(context, from, to, options, heading, through)
+                    else router.route(from, to, options, fromHeading = heading, via = through)
+                }
+            })
         }
         when (result) {
             is RouterResult.Success -> {

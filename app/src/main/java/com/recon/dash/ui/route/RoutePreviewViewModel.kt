@@ -185,6 +185,9 @@ class RoutePreviewViewModel @Inject constructor(
     private var allRoutes: List<Route> = emptyList()
     private var selectedIndex = 0
     private var suggestedIndex = 0
+    /** The route picked before the first stop, by the rider or the app: a trip with stops, which has no
+     *  alternatives, stays on it. Null for the router's own first choice. */
+    private var kept: com.recon.dash.dash.NavSessionManager.KeptRoute? = null
     private var avoidTolls = plan.avoidTolls
     private var allowGravel = false
     private var mode = com.recon.dash.dash.nav.RideMode.BALANCED
@@ -282,17 +285,20 @@ class RoutePreviewViewModel @Inject constructor(
     fun toggleAvoidTolls() {
         avoidTolls = !avoidTolls
         plan.avoidTolls = avoidTolls
+        forgetChoice()
         calculateRoute()
     }
 
     fun toggleAllowGravel() {
         allowGravel = !allowGravel
+        forgetChoice()
         calculateRoute()
     }
 
     fun setMode(newMode: com.recon.dash.dash.nav.RideMode) {
         if (newMode == mode) return
         mode = newMode
+        forgetChoice()
         calculateRoute()
     }
 
@@ -332,7 +338,21 @@ class RoutePreviewViewModel @Inject constructor(
         }
     }
 
+    /** Asked for another kind of route, the one picked no longer counts. */
+    private fun forgetChoice() {
+        allRoutes = emptyList()
+        kept = null
+    }
+
+    /** Only a trip without stops has alternatives to pick from. */
+    private fun keepChoice() {
+        if (allRoutes.size < 2) return
+        kept = if (selectedIndex == 0 && suggestedIndex == 0) null
+            else com.recon.dash.dash.NavSessionManager.KeptRoute(allRoutes[selectedIndex].geometry, selectedIndex != suggestedIndex)
+    }
+
     private fun calculateRoute() {
+        keepChoice()
         _state.value = if (origin == null) RoutePreviewState.Locating else RoutePreviewState.Loading
         routeJob?.cancel()
         weatherJob?.cancel()
@@ -349,7 +369,8 @@ class RoutePreviewViewModel @Inject constructor(
             origin = from
             _state.value = RoutePreviewState.Loading
             val to = GeoPoint(destLat, destLng)
-            val via = _stops.value.map { it.location }
+            val stops = _stops.value.map { it.location }
+            val via = stops.map { com.recon.dash.dash.nav.Via(it) }
 
             // Try offline (Valhalla) first when a graph is loadable, then ALWAYS fall back to
             // online (OSRM) before giving up — a missing/other-region extract must not block a
@@ -380,10 +401,22 @@ class RoutePreviewViewModel @Inject constructor(
 
             when (result) {
                 is RouterResult.Success -> {
-                    allRoutes = listOf(result.route) + result.alternatives
+                    val picked = kept
+                    allRoutes = if (picked != null && stops.isNotEmpty()) {
+                        val online = usedOnlineRouting
+                        listOf(withContext(Dispatchers.Default) {
+                            com.recon.dash.dash.nav.KeepRoute.along(picked.geometry, from, stops, result.route, avoidTolls) { through ->
+                                if (online) OnlineRouter.again(context, from, to, options(), via = through)
+                                else router.route(from, to, options(), via = through)
+                            }
+                        })
+                    } else listOf(result.route) + result.alternatives
                     // Online times still take a long avenue for open road: no ground to change the order.
                     suggestedIndex = if (usedOnlineRouting) 0 else com.recon.dash.dash.nav.ChosenRoute.suggested(allRoutes, options())
-                    selectedIndex = suggestedIndex
+                    // The last stop taken out: back to the route picked, among its alternatives.
+                    selectedIndex = if (picked != null && stops.isEmpty()) {
+                        allRoutes.indexOf(com.recon.dash.dash.nav.ChosenRoute.pick(picked.geometry, allRoutes))
+                    } else suggestedIndex
                     updateReadyState()
                 }
                 is RouterResult.Failure -> {
@@ -418,7 +451,7 @@ class RoutePreviewViewModel @Inject constructor(
         }
     }
 
-    private suspend fun routeOnline(from: GeoPoint, to: GeoPoint, via: List<GeoPoint>): RouterResult {
+    private suspend fun routeOnline(from: GeoPoint, to: GeoPoint, via: List<com.recon.dash.dash.nav.Via>): RouterResult {
         return OnlineRouter.route(context, from, to, options(), via = via)
     }
 
@@ -568,8 +601,8 @@ class RoutePreviewViewModel @Inject constructor(
             if (route == null || from == null) null
             else com.recon.dash.dash.NavSessionManager.PlannedRoute(
                 route, from, usedOnlineRouting,
-                alternative = selectedIndex > 0,
-                byRider = selectedIndex != suggestedIndex,
+                line = if (_stops.value.isEmpty()) route.geometry.takeIf { selectedIndex > 0 } else kept?.geometry,
+                byRider = if (_stops.value.isEmpty()) selectedIndex != suggestedIndex else kept?.byRider ?: false,
             )
         )
         return options()

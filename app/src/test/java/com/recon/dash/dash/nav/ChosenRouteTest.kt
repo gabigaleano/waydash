@@ -92,7 +92,7 @@ class ChosenRouteTest {
     @Test fun `the planned route is handed over once`() {
         val nav = NavSessionManager()
         assertNull(nav.takePlannedRoute())
-        val planned = NavSessionManager.PlannedRoute(chosen, here, online = false, alternative = true, byRider = true)
+        val planned = NavSessionManager.PlannedRoute(chosen, here, online = false, line = chosen.geometry, byRider = true)
         nav.planRoute(planned)
         assertSame(planned, nav.takePlannedRoute())
         assertNull(nav.takePlannedRoute())
