@@ -13,15 +13,17 @@ import javax.inject.Singleton
  * offline (Valhalla + [EtaModel]) ETA. The route itself never changes. Without data, a key or
  * budget, nothing happens and the offline ETA stands.
  *
- * Budget: Google's TRAFFIC_AWARE requests bill as "Compute Routes Pro" with 5,000 free per
- * month (checked Dec 2026). We stop at [MONTHLY_CAP] to stay well inside it.
+ * Budget: two-wheeler requests bill as "Compute Routes Enterprise", with only 1,000 free per
+ * month (checked Dec 2026; plain traffic-aware car requests are "Pro", 5,000). [DivergenceCapture]
+ * asks for two-wheeler routes too, so both share [MONTHLY_CAP].
  */
 @Singleton
 class TrafficEta @Inject constructor(private val dashConfig: DashConfig) {
 
     companion object {
         private const val TAG = "TrafficEta"
-        const val MONTHLY_CAP = 4_000
+        /** Google's free requests a month; this phone's traffic and divergence capture count together. */
+        const val MONTHLY_CAP = 1_000
         const val INTERVAL_MS = 5 * 60_000L
         /** Clamp: a wildly different Google route shouldn't produce a silly ETA. */
         const val MIN_FACTOR = 0.7
@@ -44,14 +46,18 @@ class TrafficEta @Inject constructor(private val dashConfig: DashConfig) {
     suspend fun query(from: GeoPoint, to: GeoPoint, nowMs: Long = System.currentTimeMillis()): Double? {
         if (!enabled) return null
         val mk = monthKey(nowMs)
-        val used = dashConfig.googleTrafficCallsThisMonth(mk)
+        return GoogleRoutesClient.trafficDurationSeconds(from, to) { spend(mk) }
+    }
+
+    /** Counts one request, before it is made: a failed one may still be billed. False = over budget. */
+    internal fun spend(monthKey: String): Boolean {
+        val used = dashConfig.googleTwoWheelerCallsThisMonth(monthKey)
         if (used >= MONTHLY_CAP) {
-            DebugLog.w(TAG) { "Monthly traffic cap reached ($used/$MONTHLY_CAP) — offline ETA only" }
-            return null
+            DebugLog.w(TAG) { "Monthly Google cap reached ($used/$MONTHLY_CAP) — offline ETA only" }
+            return false
         }
-        // Count before calling: a failed request may still be billed.
-        dashConfig.recordGoogleTrafficCall(mk)
-        DebugLog.d(TAG) { "traffic query ${used + 1}/$MONTHLY_CAP" }
-        return GoogleRoutesClient.trafficDurationSeconds(from, to)
+        dashConfig.recordGoogleTrafficCall(monthKey)
+        DebugLog.d(TAG) { "Google request ${used + 1}/$MONTHLY_CAP this month" }
+        return true
     }
 }

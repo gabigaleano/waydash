@@ -59,17 +59,13 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_SPEED_CAMERA_ALERTS, true)
         set(v) = prefs.edit().putBoolean(KEY_SPEED_CAMERA_ALERTS, v).apply()
 
-    var googlePlacesApiKey: String
-        get() = prefs.getString(KEY_GOOGLE_PLACES, "") ?: ""
-        set(v) = prefs.edit().putString(KEY_GOOGLE_PLACES, v).apply()
-
     /** Connect to the paired dash by itself when the app is opened near the bike. */
     var autoConnect: Boolean
         get() = prefs.getBoolean(KEY_AUTO_CONNECT, true)
         set(v) = prefs.edit().putBoolean(KEY_AUTO_CONNECT, v).apply()
 
     /**
-     * Google Routes API monthly call counter (debug divergence capture only). Stored as
+     * Google Routes API monthly call counter for debug divergence capture. Stored as
      * "YYYY-MM:count"; reading in a new month resets to 0 so the free-tier budget rolls over
      * automatically. [googleRoutesCallsThisMonth] returns the current count for [monthKey], and
      * [recordGoogleRoutesCall] increments it. Caller supplies the month key (from a passed-in
@@ -86,7 +82,7 @@ class DashConfig private constructor(context: Context) {
         prefs.edit().putString(KEY_GROUTES_MONTH, "$monthKey:${current + 1}").apply()
     }
 
-    /** Same scheme as above, for live-traffic ETA calls (a separate Google SKU and free tier). */
+    /** Same scheme as above, for live-traffic ETA calls. Both bill as the same Google SKU: see [googleTwoWheelerCallsThisMonth]. */
     fun googleTrafficCallsThisMonth(monthKey: String): Int {
         val raw = prefs.getString(KEY_GTRAFFIC_MONTH, "") ?: ""
         val parts = raw.split(":", limit = 2)
@@ -97,6 +93,10 @@ class DashConfig private constructor(context: Context) {
         val current = googleTrafficCallsThisMonth(monthKey)
         prefs.edit().putString(KEY_GTRAFFIC_MONTH, "$monthKey:${current + 1}").apply()
     }
+
+    /** Every call this phone made against the free tier the two counters above share. */
+    fun googleTwoWheelerCallsThisMonth(monthKey: String): Int =
+        googleRoutesCallsThisMonth(monthKey) + googleTrafficCallsThisMonth(monthKey)
 
     /** True until a specific dash has been identified — connect by prefix discovery. */
     val needsDiscovery: Boolean get() = ssid.isBlank()
@@ -156,7 +156,6 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_VISIBLE_SLOTS = "visible_custom_slots"
         private const val KEY_RED_CAMERA_ALERTS = "red_camera_alerts"
         private const val KEY_SPEED_CAMERA_ALERTS = "speed_camera_alerts"
-        private const val KEY_GOOGLE_PLACES = "google_places_key"
         private const val KEY_AUTO_CONNECT = "auto_connect"
         private const val KEY_GROUTES_MONTH = "groutes_month_count"
         private const val KEY_GTRAFFIC_MONTH = "gtraffic_month_count"

@@ -30,6 +30,7 @@ android {
         fun localProp(key: String): String? = if (localProps.exists()) {
             localProps.readLines().firstOrNull { it.startsWith("$key=") }?.substringAfter("=")?.trim()
         } else null
+        // Google keys for local test builds only; the release type blanks both.
         buildConfigField("String", "GOOGLE_PLACES_KEY", "\"${localProp("GOOGLE_PLACES_KEY") ?: ""}\"")
         // Routes API key (live-traffic ETA). Optional; falls back to GOOGLE_PLACES_KEY when blank.
         buildConfigField("String", "GOOGLE_ROUTES_KEY", "\"${localProp("GOOGLE_ROUTES_KEY") ?: ""}\"")
@@ -86,6 +87,10 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release")
+            // The published app does not use Google: its terms do not allow Places or Routes with a
+            // non-Google map, and anyone could read the keys out of the APK.
+            buildConfigField("String", "GOOGLE_PLACES_KEY", "\"\"")
+            buildConfigField("String", "GOOGLE_ROUTES_KEY", "\"\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -55,9 +55,11 @@ Hace falta:
 - La librería de ruteo Valhalla, que no está en el repo: ver [`valhalla/README.md`](valhalla/README.md).
 
 En `local.properties` (ignorado por git) se pueden agregar, si se quiere:
-- `GOOGLE_PLACES_KEY`: suma Google Places a la búsqueda; sin ella se usa Photon (OpenStreetMap).
-- `GOOGLE_ROUTES_KEY`: llegada estimada con tránsito; sin ella se usa la de Places.
+- `GOOGLE_PLACES_KEY`: suma Google Places a la búsqueda; sin ella se usa Photon (OpenStreetMap). Solo para la versión de prueba.
+- `GOOGLE_ROUTES_KEY`: llegada estimada con tránsito; sin ella se usa la de Places. Solo para la versión de prueba.
 - `REGION_MANIFEST_URL`: otra fuente de mapas sin conexión, por ejemplo un servidor local de prueba.
+
+La versión publicada no usa Google ni lleva esas claves, aunque estén configuradas: los términos de Google no permiten usar Places ni Routes con un mapa que no sea de Google. El APK de prueba sí las lleva adentro, así que no conviene compartirlo.
 
 Para publicar una versión, `./gradlew :app:assembleRelease` arma el APK optimizado. Lo firma si en la raíz del repo hay un `keystore.properties` (ignorado por git) con estos cuatro valores completos:
 - `storeFile`: ruta al archivo de la clave, con barras `/` también en Windows. Conviene guardarlo fuera del repo.

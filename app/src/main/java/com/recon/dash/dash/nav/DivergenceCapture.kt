@@ -32,8 +32,8 @@ class DivergenceCapture @Inject constructor(
         private const val TAG = "DivergenceCapture"
         /** Minimum gap between periodic captures (matches the ActiveNavViewModel tick). */
         const val PERIODIC_INTERVAL_MS = 5 * 60_000L
-        /** Hard monthly ceiling — stops well under the 1000/mo free tier so we never pay. */
-        const val MONTHLY_CAP = 900
+        /** Hard monthly ceiling: the free tier, shared with the live-traffic ETA. */
+        const val MONTHLY_CAP = TrafficEta.MONTHLY_CAP
 
         /** "YYYY-MM" in UTC for [ms]; the budget key that auto-resets each calendar month. */
         fun monthKey(ms: Long): String {
@@ -70,7 +70,7 @@ class DivergenceCapture @Inject constructor(
         }
         // Hard monthly budget guard — never spend past the free tier.
         val mk = monthKey(nowMs)
-        val used = dashConfig.googleRoutesCallsThisMonth(mk)
+        val used = dashConfig.googleTwoWheelerCallsThisMonth(mk)
         if (used >= MONTHLY_CAP) {
             NavLog.divergence(context, outcome = "skip", reason = "monthlyCap:$used/$MONTHLY_CAP")
             DebugLog.w(TAG) { "Monthly Google Routes cap reached ($used/$MONTHLY_CAP) — skipping $context" }

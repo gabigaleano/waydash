@@ -11,15 +11,15 @@ import java.net.URL
 
 /**
  * Google Routes API (Directions v2 `computeRoutes`) client. Two uses:
- *  - [trafficDurationSeconds]: live-traffic ETA correction during navigation (all builds,
+ *  - [trafficDurationSeconds]: live-traffic ETA correction during navigation (builds with a key,
  *    budgeted in [TrafficEta]). Never changes the route.
  *  - [route]: debug-only reference route for divergence analysis against on-device Valhalla
  *    (guarded at the call site by BuildConfig.DEBUG). The goal is a tuning dataset — "where does Valhalla pick a different
  * road than Google?" — that we read offline to tune Valhalla's costing. No ML, no runtime
  * decision reads the comparison.
  *
- * Auth reuses the same GCP API key as Places (BuildConfig.GOOGLE_PLACES_KEY); the Routes API
- * just needs enabling on that project. Set [apiKey] once at startup (see ReconDashApp).
+ * [apiKey] is set at startup (see ReconDashApp): its own key, or the Places one if that is the only
+ * one. Empty in release builds.
  *
  * Mirrors [OsrmClient]: raw HttpURLConnection + org.json, decodes to the shared [Route] type
  * on the same haversine cumulative axis so it drops straight into [RouteComparator].
@@ -32,7 +32,7 @@ object GoogleRoutesClient {
         "routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration"
     private const val TIMEOUT_MS = 10_000
 
-    /** Same key as Places; empty until ReconDashApp injects it. */
+    /** Empty until ReconDashApp sets it. */
     var apiKey: String = ""
 
     /** True when a key is present — callers should skip capture entirely if not. */
@@ -76,13 +76,15 @@ object GoogleRoutesClient {
 
     /**
      * Live-traffic travel time [from]→[to] in seconds, or null on any failure. Used to correct
-     * the offline ETA while riding (the route itself stays Valhalla's). Billed as the Routes
-     * "Compute Routes Pro" SKU (TRAFFIC_AWARE) — callers must enforce the monthly budget.
-     * Tries TWO_WHEELER first; falls back to DRIVE where two-wheeler mode isn't offered.
+     * the offline ETA while riding (the route itself stays Valhalla's). Two-wheeler requests bill
+     * as "Compute Routes Enterprise", so callers must enforce the monthly budget: [spend] is asked
+     * before each request, and false stops. Tries TWO_WHEELER first; falls back to DRIVE where
+     * two-wheeler mode isn't offered.
      */
-    suspend fun trafficDurationSeconds(from: GeoPoint, to: GeoPoint): Double? = withContext(Dispatchers.IO) {
+    suspend fun trafficDurationSeconds(from: GeoPoint, to: GeoPoint, spend: () -> Boolean): Double? = withContext(Dispatchers.IO) {
         if (!isConfigured) return@withContext null
         for (mode in listOf("TWO_WHEELER", "DRIVE")) {
+            if (!spend()) return@withContext null
             val body = JSONObject(buildRequest(from, to))
                 .put("travelMode", mode)
                 .put("routingPreference", "TRAFFIC_AWARE")
@@ -140,8 +142,7 @@ object GoogleRoutesClient {
             put("travelMode", "TWO_WHEELER")           // closest Google mode to a motorcycle
             // TRAFFIC_UNAWARE on purpose: Valhalla has NO live traffic, so we compare pure
             // road-network choice (what we're tuning). Traffic-adjusted routes would make Google
-            // divert around jams and we'd misread that as a road-preference difference. Also the
-            // cheaper SKU.
+            // divert around jams and we'd misread that as a road-preference difference.
             put("routingPreference", "TRAFFIC_UNAWARE")
             put("polylineEncoding", "ENCODED_POLYLINE") // precision-5, same as OSRM
         }.toString()

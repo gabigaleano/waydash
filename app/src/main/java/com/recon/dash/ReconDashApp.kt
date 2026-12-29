@@ -1,7 +1,6 @@
 package com.recon.dash
 
 import android.app.Application
-import com.recon.dash.dash.DashConfig
 import com.recon.dash.dash.nav.GoogleRoutesClient
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.util.DebugLog
@@ -18,9 +17,10 @@ class ReconDashApp : Application() {
         com.recon.dash.search.OfflineSearch.init(this)
         com.recon.dash.fuel.FuelRange.init(this)
         rideTracker.start()
-        val config = DashConfig.get(this)
 
-        val placesKey = config.googlePlacesApiKey.ifBlank { BuildConfig.GOOGLE_PLACES_KEY }
+        // Test builds only: the release has no keys, so it never calls Google. Google's terms do not
+        // allow Places or Routes with a non-Google map.
+        val placesKey = BuildConfig.GOOGLE_PLACES_KEY
         PhotonClient.googleApiKey = placesKey
         // Routes API (live-traffic ETA + debug divergence capture) may use its own key, so each
         // key can be restricted to a single API; falls back to the Places key.

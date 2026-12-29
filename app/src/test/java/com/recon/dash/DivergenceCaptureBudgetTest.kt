@@ -22,7 +22,7 @@ class DivergenceCaptureBudgetTest {
     }
 
     @Test
-    fun `cap is under the free tier`() {
-        assertTrue("cap must stay below the 1000/mo free tier", DivergenceCapture.MONTHLY_CAP < 1000)
+    fun `cap is within the free tier`() {
+        assertTrue("cap must not pass the 1000/mo free tier", DivergenceCapture.MONTHLY_CAP <= 1000)
     }
 }
