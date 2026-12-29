@@ -23,7 +23,7 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 **Tablero**
 - **Mapa en vivo** (video H.264 por WiFi) cuando el tablero está en estilo digital, y **flechas de giro** cuando está en analógico; el estilo se detecta solo.
 - **Se conecta solo** al tablero vinculado y se reconecta si se pierde la señal. Avisa si el WiFi del teléfono está apagado o si el tablero dejó de responder.
-- **Música y llamadas:** lo que suena en el teléfono aparece en el tablero, y el joystick pausa, cambia de tema y ajusta el volumen.
+- **Música:** lo que suena en el teléfono aparece en el tablero, y el joystick pausa, cambia de tema y ajusta el volumen.
 
 **En el teléfono**
 - **Viajes:** cada recorrido con el tablero conectado o con navegación se guarda con distancia, tiempo y combustible consumido.
@@ -79,8 +79,8 @@ Los datos de mapas se arman con los scripts de [`tools/region-build`](tools/regi
 
 ## English
 
-Waydash is a CarPlay-style motorcycle navigation app for the Royal Enfield Tripper dash (Guerrilla 450, Himalayan 450 and Bear 650). It routes offline on the phone and streams a live map and turn-by-turn directions to the dash over Wi-Fi. It also warns about speed limits and traffic cameras, suggests fuel stops from the dash's range, shows music and calls on the dash, and logs every ride. Offline maps cover Argentina; elsewhere it works online. The app is in Spanish and English. Based on [Recon Dash](https://github.com/dubey44/recon-dash), under the same license (AGPL-3.0). Not affiliated with Royal Enfield.
+Waydash is a CarPlay-style motorcycle navigation app for the Royal Enfield Tripper dash (Guerrilla 450, Himalayan 450 and Bear 650). It routes offline on the phone and streams a live map and turn-by-turn directions to the dash over Wi-Fi. It also warns about speed limits and traffic cameras, suggests fuel stops from the dash's range, shows music on the dash, and logs every ride. Offline maps cover Argentina; elsewhere it works online. The app is in Spanish and English. Based on [Recon Dash](https://github.com/dubey44/recon-dash), under the same license (AGPL-3.0). Not affiliated with Royal Enfield.
 
 ## Português
 
-Waydash é um app de navegação para moto no estilo CarPlay, feito para o painel Tripper da Royal Enfield (Guerrilla 450, Himalayan 450 e Bear 650). Calcula a rota offline no celular e envia ao painel, por Wi-Fi, o mapa ao vivo e as indicações curva a curva. Também avisa limites de velocidade e radares, sugere paradas para abastecer com base na autonomia do painel, mostra música e chamadas no painel e registra cada viagem. Os mapas offline cobrem a Argentina; em outros países funciona com internet. O app está em espanhol e inglês. Baseado no [Recon Dash](https://github.com/dubey44/recon-dash), com a mesma licença (AGPL-3.0). Sem vínculo com a Royal Enfield.
+Waydash é um app de navegação para moto no estilo CarPlay, feito para o painel Tripper da Royal Enfield (Guerrilla 450, Himalayan 450 e Bear 650). Calcula a rota offline no celular e envia ao painel, por Wi-Fi, o mapa ao vivo e as indicações curva a curva. Também avisa limites de velocidade e radares, sugere paradas para abastecer com base na autonomia do painel, mostra música no painel e registra cada viagem. Os mapas offline cobrem a Argentina; em outros países funciona com internet. O app está em espanhol e inglês. Baseado no [Recon Dash](https://github.com/dubey44/recon-dash), com a mesma licença (AGPL-3.0). Sem vínculo com a Royal Enfield.
