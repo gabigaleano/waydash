@@ -15,10 +15,12 @@
     <string name="about_recon_dash_link">Recon Dash en GitHub</string>
     <string name="about_data_title">Datos que usa la app</string>
     <string name="about_data_map">Mapa, rutas, direcciones, velocidades y estaciones: © colaboradores de OpenStreetMap, con licencia ODbL. Esquema del mapa: © OpenMapTiles, CC BY 4.0. Mapa en línea: OpenFreeMap.</string>
+    <string name="about_data_unverified">Lugares \"Sin verificar\": Overture Maps Foundation, con datos de Meta, Microsoft, Uberall, OpenTravel Alliance y PinMeTo (CDLA Permissive 2.0) y de AllThePlaces (CC0).</string>
     <string name="about_data_weather">Clima: Open-Meteo.com, CC BY 4.0.</string>
     <string name="about_data_cameras">Radares: OpenStreetMap, Gobierno de la Ciudad de Buenos Aires (CC BY 2.5 AR), Ministerio de Transporte de la Provincia de Buenos Aires, Agencia Nacional de Seguridad Vial (CC BY 4.0), registro del INTI y relevamiento propio.</string>
     <string name="about_data_adapted">Waydash combina y corrige estos datos. Las fuentes no responden por el resultado.</string>
     <string name="about_osm_link">Licencia de OpenStreetMap</string>
+    <string name="about_overture_link">Créditos de Overture Maps</string>
     <string name="about_weather_link">Open-Meteo.com</string>
     <string name="about_privacy_title">Privacidad</string>
     <string name="about_privacy_phone">No hay cuentas, publicidad ni estadísticas de uso. Los viajes, los lugares guardados y los ajustes quedan en el teléfono.</string>

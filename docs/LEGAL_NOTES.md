@@ -1,6 +1,6 @@
 # Aviso legal, créditos y privacidad
 
-Última actualización: 28 de diciembre de 2026.
+Última actualización: 29 de diciembre de 2026.
 
 ## Proyecto independiente
 
@@ -39,6 +39,7 @@ El archivo [NOTICE](../NOTICE) tiene los avisos completos, las librerías que in
 | Datos | Fuente | Licencia |
 |---|---|---|
 | Mapa, rutas, direcciones, velocidades máximas, estaciones y parte de los radares | © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Lugares marcados "Sin verificar" en la búsqueda | [Overture Maps Foundation](https://overturemaps.org/), con datos de Meta, Microsoft, Uberall, OpenTravel Alliance, PinMeTo y AllThePlaces ([créditos de Overture](https://docs.overturemaps.org/attribution/)) | [CDLA Permissive 2.0](../LICENSES/CDLA-Permissive-2.0.txt); AllThePlaces, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es) |
 | Esquema del mapa | © [OpenMapTiles](https://openmaptiles.org/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Mapa en línea | [OpenFreeMap](https://openfreemap.org/) | Datos de OpenStreetMap |
 | Clima | [Open-Meteo.com](https://open-meteo.com/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
@@ -47,7 +48,7 @@ El archivo [NOTICE](../NOTICE) tiene los avisos completos, las librerías que in
 | Radares de rutas nacionales | Agencia Nacional de Seguridad Vial: [radares autorizados](https://www.argentina.gob.ar/seguridadvial/radares-fijos-y-moviles-autorizados-para-operar-en-rutas-nacionales) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Otros radares fijos | Registro de cinemómetros verificados del INTI y relevamiento propio | [ODbL 1.0, con crédito](../tools/region-build/data/README.md) |
 
-Waydash combina, corrige y adapta estos datos: por ejemplo, ajusta la probabilidad de lluvia y completa velocidades y peajes que faltan. Las fuentes no respaldan ese resultado ni responden por él. Los mapas descargables y sus créditos están en [waydash-maps](https://github.com/gabigaleano/waydash-maps).
+Waydash combina, corrige y adapta estos datos: por ejemplo, ajusta la probabilidad de lluvia, completa velocidades y peajes que faltan y elige qué lugares de Overture mostrar. Las fuentes no respaldan ese resultado ni responden por él. Los mapas descargables y sus créditos están en [waydash-maps](https://github.com/gabigaleano/waydash-maps).
 
 ## Privacidad
 

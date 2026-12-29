@@ -13,8 +13,10 @@ Read by OfflineSearch.searchExtra() in the app, which shows them last and as unv
 in four may be closed, misplaced or gone. They are not in `place` and `search` so that nothing else
 (fuel stops, map picks, app versions that cannot mark them) takes them for checked places.
 
-NOT part of build_region.sh yet: a trial. Before publishing an index with them, credit Overture Maps
-in the app, the manifest and docs/LEGAL_NOTES.md.
+NOT part of build_region.sh yet: a trial. Overture Maps and the sources its places come from are
+credited in the app, NOTICE and docs/LEGAL_NOTES.md (update them if a source appears or goes), and
+make_manifest.py adds the credit to the manifest. Their license, LICENSES/CDLA-Permissive-2.0.txt, has
+to be published next to the search file.
 
 Needs (in a venv): osmium, shapely.
 """

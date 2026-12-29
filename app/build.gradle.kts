@@ -145,7 +145,8 @@ abstract class LegalTexts : DefaultTask() {
 }
 
 val legalTexts = tasks.register<LegalTexts>("legalTexts") {
-    texts.from(rootProject.files("NOTICE", "LICENSE", "LICENSES/Apache-2.0.txt", "LICENSES/OFL-1.1.txt"))
+    texts.from(rootProject.files("NOTICE", "LICENSE", "LICENSES/Apache-2.0.txt", "LICENSES/OFL-1.1.txt",
+        "LICENSES/CDLA-Permissive-2.0.txt"))
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(legalTexts, LegalTexts::out) }
 

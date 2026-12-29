@@ -31,6 +31,7 @@ internal val LEGAL_TEXTS = listOf(
     "legal/LICENSE.txt" to "GNU Affero General Public License 3.0",
     "legal/Apache-2.0.txt" to "Apache License 2.0",
     "legal/OFL-1.1.txt" to "SIL Open Font License 1.1",
+    "legal/CDLA-Permissive-2.0.txt" to "CDLA Permissive 2.0",
 )
 
 internal data class LegalBlock(val text: String, val isTitle: Boolean = false)

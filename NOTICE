@@ -127,6 +127,15 @@ Under the BSD 2-Clause License (text below):
     Copyright (c) 2018-2021 MapTiler.com
     Copyright (c) 2014-2020 Mapbox
 
+The places marked "Unverified" are not in the app itself: they come with the
+search file it downloads. They were selected and adapted from the places of
+Overture Maps Foundation (https://overturemaps.org), with data from:
+  - Meta, Microsoft, Uberall, OpenTravel Alliance and PinMeTo, under the
+    Community Data License Agreement - Permissive, Version 2.0
+    (see LICENSES/CDLA-Permissive-2.0.txt)
+  - AllThePlaces, under CC0 1.0
+    (https://creativecommons.org/publicdomain/zero/1.0/)
+
 The credits for maps, cameras and weather are in docs/LEGAL_NOTES.md.
 
 

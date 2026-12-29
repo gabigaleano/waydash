@@ -14,6 +14,7 @@ The app shows them when it offers the update.
 import hashlib
 import json
 import os
+import sqlite3
 import struct
 import sys
 
@@ -47,6 +48,29 @@ OFFICIAL_CAMERAS = ("Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Trans
                     "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de Waydash")
 
 
+OVERTURE = "Lugares sin verificar: Overture Maps Foundation (CDLA Permissive 2.0 y CC0)"
+
+
+def attribution(region_id, search_raw):
+    credits = ["© OpenStreetMap contributors, © OpenMapTiles"]
+    if region_id == "argentina":
+        credits.append(OFFICIAL_CAMERAS)
+    if has_overture_places(search_raw):
+        credits.append(OVERTURE)
+    return "; ".join(credits)
+
+
+def has_overture_places(search_raw):
+    """Whether add_extra_places.py ran on the search index."""
+    if not os.path.exists(search_raw):
+        return False
+    db = sqlite3.connect(search_raw)
+    try:
+        return db.execute("SELECT 1 FROM meta WHERE key='extra_version'").fetchone() is not None
+    finally:
+        db.close()
+
+
 def main(out_dir, region_id, region_name, version):
     pm = f"{region_id}.pmtiles"
     search_gz = f"{region_id}-search.sqlite.gz"
@@ -60,8 +84,7 @@ def main(out_dir, region_id, region_name, version):
         "search": asset(out_dir, search_gz, version, gzip=True, schemaVersion="3",
                         installedMb=round(os.path.getsize(search_raw) / (1024 * 1024))
                         if os.path.exists(search_raw) else None),
-        "attribution": "© OpenStreetMap contributors, © OpenMapTiles"
-                       + ("; " + OFFICIAL_CAMERAS if region_id == "argentina" else ""),
+        "attribution": attribution(region_id, search_raw),
     }
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
