@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.RideRecord
 import com.recon.dash.data.formatLitres
 import com.recon.dash.data.kmPerLitre
+import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.*
 import java.text.SimpleDateFormat
@@ -87,10 +88,8 @@ internal fun RideDetailPage(
                 // The same map in both sizes, so opening it doesn't load everything again.
                 Box(if (expanded) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(mapHeight)) {
                     map(expanded)
-                    Text(
-                        "© OpenStreetMap",
-                        color = OnSurfaceDim, fontSize = TextSize.micro,
-                        modifier = Modifier.align(Alignment.BottomEnd)
+                    MapCredit(
+                        Modifier.align(Alignment.BottomEnd)
                             .then(if (expanded) Modifier.navigationBarsPadding() else Modifier)
                             .padding(horizontal = Space.s, vertical = Space.xxs),
                     )

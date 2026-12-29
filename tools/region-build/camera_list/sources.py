@@ -22,7 +22,7 @@ def download(src_dir, refresh=False):
         path = os.path.join(src_dir, name)
         if os.path.exists(path) and not refresh:
             continue
-        req = urllib.request.Request(url, headers={"User-Agent": "rutalink-region-build"})
+        req = urllib.request.Request(url, headers={"User-Agent": "waydash-region-build"})
         with urllib.request.urlopen(req, timeout=120) as r:
             data = r.read()
         with open(path, 'wb') as f:

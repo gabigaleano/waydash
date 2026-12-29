@@ -118,7 +118,7 @@ object PhotonClient {
 
     private fun reversePhoton(lat: Double, lng: Double): SearchResult? = try {
         val conn = (URL("$PHOTON_REVERSE_URL?lat=$lat&lon=$lng&limit=1&lang=default").openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "RutaLink/1.0 (Android; motorcycle-nav)")
+            setRequestProperty("User-Agent", "Waydash/1.0 (Android; motorcycle-nav)")
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
         }
@@ -160,7 +160,7 @@ object PhotonClient {
 
         return try {
             val conn = (URL("$PHOTON_URL?$params").openConnection() as HttpURLConnection).apply {
-                setRequestProperty("User-Agent", "RutaLink/1.0 (Android; motorcycle-nav)")
+                setRequestProperty("User-Agent", "Waydash/1.0 (Android; motorcycle-nav)")
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
             }

@@ -1,70 +1,106 @@
-# Legal Notes (working understanding — NOT legal advice)
+# Aviso legal, créditos y privacidad
 
-> **Disclaimer:** I am not a lawyer and this is not legal advice. These are the project's
-> own working notes on risk, written to guide engineering decisions. If this project ever
-> moves toward distribution, get real legal advice at that point.
+Última actualización: 28 de diciembre de 2026.
 
-## Posture in one line
+## Proyecto independiente
 
-**Personal, undistributed use of a tool for your own bike.** That is a fundamentally
-different (and much lower) risk surface than publishing an app. The single strongest
-protection right now is: **keep it private, don't distribute, no RE branding.**
+Waydash es un proyecto comunitario de Gabriel Galeano, sin relación con Royal Enfield ni aprobado, patrocinado o respaldado por ella. "Royal Enfield", "Tripper" y los nombres de sus motos son marcas de sus respectivos dueños. Se mencionan solo para indicar con qué equipos funciona la app.
 
-## The three independent risk axes
+### Imágenes de las motos
 
-Clean-room only defends ONE of these (copyright). Do not conflate them.
+Las imágenes de las motos no son propiedad de Waydash. Están adaptadas de las que publica Royal Enfield en su sitio web y pertenecen a Royal Enfield o a sus respectivos titulares. Se muestran solo para que cada persona reconozca su modelo y color.
 
-### 1. Copyright (the `dash/` code)
-- `dash/` is currently **copied from OpenDash (Apache-2.0)**. Apache is permissive, but the
-  point of concern isn't the license — it's that we want the protocol layer to be genuinely
-  **ours**, derived from our own observation, not a relabel of someone else's source.
-- **Clean-room fix:** capture the protocol on the wire from a connection we're a party to
-  (our own app, our own bike), write a **facts-only spec** (bytes/offsets/sequence — these
-  are not copyrightable), then **reimplement `dash/` from that spec**.
-- **What actually makes the code clean:** the from-spec *rewrite*, not the capture. Capturing
-  packets does not retroactively launder code you already have. The capture is what *enables*
-  the rewrite; the rewrite is the defensible act.
-- Solo-dev reality: the textbook two-team wall (one reads, one writes) is impractical. The
-  principle we CAN honor: build the implementation from our own observation record, document
-  the derivation trail, and don't transcribe OpenDash. Keep a dated observation record
-  (`/captures/<date>/SPEC.md`) as the backing artifact.
+No están incluidas en la licencia de Waydash: quien quiera reutilizarlas necesita el permiso de su titular. Si el titular pide que se retiren, se retiran. El pedido se puede hacer por el medio indicado en [Contacto](#contacto).
 
-### 2. Anti-circumvention (the RSA auth handshake) — the SHARPER risk
-- The dash uses an RSA auth handshake (DashAuth). If a court viewed that as a technological
-  access control, **bypassing** it is a *different legal theory than copyright* — clean-room
-  does nothing for it.
-- **Our mitigating position:** it is our own bike and we hold the credentials (WiFi password
-  `12345678`). We **authenticate** with legitimate access; we do not crack or circumvent.
-  Reimplementing an auth mechanism you can legitimately complete is materially safer than
-  defeating one you cannot. Be able to say truthfully: "we never circumvented — we
-  authenticated to our own device."
+## Uso en la moto
 
-### 3. Trademark / contract
-- **Trademark:** never ship "Royal Enfield", "Tripper", "K1G", or imply endorsement.
-  Cheap to avoid, so avoid it entirely. (Internal code names in a private repo are lower
-  risk, but public-facing strings must be clean.)
-- **Contract / ToS:** the RE app's terms are a separate axis from copyright. Not analyzed
-  here; another reason distribution is the line to be careful about.
+- **La atención va en el camino.** Prepará el viaje con la moto detenida.
+- **La señalización manda.** Rutas, giros, velocidades máximas, radares, peajes, clima, autonomía, estaciones de servicio y hora de llegada son orientativos: pueden estar incompletos, desactualizados o equivocados. Si un cartel dice otra cosa, vale el cartel.
+- **Que no haya un aviso no significa que no haya nada.** Puede haber radares sin cargar y puede llover sin que la app lo anticipe.
+- **Avisos de radares:** en algunos países o regiones están prohibidos o restringidos. Quien usa la app tiene que conocer y cumplir las normas del lugar donde circula.
+- **Conexión con el tablero:** usa un protocolo que no es una interfaz oficial del fabricante. Puede fallar o dejar de funcionar con una actualización de la moto.
 
-## On "why did OpenDash get taken down?"
-Unknown to this project — do not guess or rely on assumptions. General principle only:
-"used their protocol" alone is rarely the killable thing; **distributing** code + branding
-is what typically draws a complaint. Our private/personal posture sidesteps the usual trigger.
+## Sin garantía
 
-## The clean-room capture, specifically
-- The RE app negotiates **WPA3/SAE**, which is undecryptable via password (see
-  `PROTOCOL_CAPTURE.md` blocker). So we **capture our OWN app** instead — it pins WPA2-PSK,
-  is fully decryptable, and is entirely a connection we own and control. This is arguably a
-  *cleaner* observation source than sniffing the vendor app: our own traffic, our own device.
-- Keep raw captures + derived specs as **dated, self-contained observation records** under
-  `/captures/` (gitignored — never in the public repo). Timestamp them, note provenance
-  ("captured from own device/app, own credentials"). This is the artifact that backs the
-  clean-room story if it ever matters.
+Waydash se entrega tal como está, sin garantía de ningún tipo, en los términos de las secciones 15 y 16 de la [licencia](../LICENSE). Cada persona la usa bajo su responsabilidad, en la medida en que lo permita la ley.
 
-## Practical rules of thumb
-1. Repo is **public** — keep personal data (VIN, telemetry, captures, credentials) OUT of it
-   (already gitignored: `raw-dumps/`, `/captures`, `.so` libs, APKs).
-2. No RE trademarks in any user-facing / distributed string.
-3. Don't distribute builds. Personal use only, for now.
-4. Build `dash/` from the observation spec; document the derivation; don't transcribe OpenDash.
-5. Revisit ALL of the above (with real counsel) before any public release.
+## Licencia y origen
+
+Waydash es software libre, con licencia [GNU AGPL-3.0](../LICENSE), salvo las [imágenes de las motos](#imágenes-de-las-motos). Se puede usar, estudiar, modificar y compartir; quien distribuya una versión, modificada o no, tiene que ofrecer su código fuente con la misma licencia. El de Waydash está en [github.com/gabigaleano/waydash](https://github.com/gabigaleano/waydash), con una etiqueta por cada versión publicada.
+
+Es una versión modificada de [Recon Dash](https://github.com/dubey44/recon-dash) (AGPL-3.0), con cambios importantes de Gabriel Galeano desde diciembre de 2026.
+
+Parte del código, sobre todo el de conexión con el tablero, llegó a través de Recon Dash y proviene de [OpenDash](https://github.com/OpenMotoDash/open-dash), © 2026 Subtle Sayak y colaboradores (licencia Apache 2.0). OpenDash reconoce a su vez trabajo de NorthStar y better-dash.
+
+El archivo [NOTICE](../NOTICE) tiene los avisos completos, las librerías que incluye la app y sus licencias.
+
+## Datos que usa la app
+
+| Datos | Fuente | Licencia |
+|---|---|---|
+| Mapa, rutas, direcciones, velocidades máximas, estaciones y parte de los radares | © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Esquema del mapa | © [OpenMapTiles](https://openmaptiles.org/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Mapa en línea | [OpenFreeMap](https://openfreemap.org/) | Datos de OpenStreetMap |
+| Clima | [Open-Meteo.com](https://open-meteo.com/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Radares de la Ciudad de Buenos Aires | Gobierno de la Ciudad de Buenos Aires, BA Data: [cámaras](https://data.buenosaires.gob.ar/dataset/camaras-fijas-control-vehicular) y [semáforos](https://data.buenosaires.gob.ar/dataset/semaforos) | [CC BY 2.5 AR](https://creativecommons.org/licenses/by/2.5/ar/) |
+| Radares de rutas de la Provincia de Buenos Aires | Ministerio de Transporte de la Provincia: [equipos de constatación](https://infraccionesba.gba.gob.ar/equiposDeConstatacion) | No indicada en la página de la fuente |
+| Radares de rutas nacionales | Agencia Nacional de Seguridad Vial: [radares autorizados](https://www.argentina.gob.ar/seguridadvial/radares-fijos-y-moviles-autorizados-para-operar-en-rutas-nacionales) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Otros radares fijos | Registro de cinemómetros verificados del INTI y relevamiento propio | [ODbL 1.0, con crédito](../tools/region-build/data/README.md) |
+
+Waydash combina, corrige y adapta estos datos: por ejemplo, ajusta la probabilidad de lluvia y completa velocidades y peajes que faltan. Las fuentes no respaldan ese resultado ni responden por él. Los mapas descargables y sus créditos están en [waydash-maps](https://github.com/gabigaleano/waydash-maps).
+
+## Privacidad
+
+Waydash no tiene cuentas, publicidad, estadísticas de uso ni servidores propios. Quien la desarrolla no recibe tus datos.
+
+### Lo que queda en el teléfono
+
+- **Viajes.** Se graban solos cuando el tablero está conectado o hay una navegación en curso, también con la pantalla apagada: recorrido, horarios, distancia, velocidad y combustible.
+- **Lugares guardados, búsquedas recientes, paradas, cargas de nafta, servicios de la moto y ajustes.**
+- **Nombre y contraseña del WiFi del tablero**, cifrados siempre que el teléfono lo permita.
+- **En las versiones de prueba** (las que terminan en `-debug.apk`), también un registro técnico de cada sesión, que puede incluir ubicaciones, búsquedas y nombres de lugares. Las versiones normales no lo guardan.
+
+Un viaje se borra desde su pantalla. Para borrar todo, alcanza con borrar los datos de la app o desinstalarla.
+
+Si la copia de seguridad de Android está activada, puede incluir datos de la app. Esa copia la guarda el proveedor elegido en el teléfono, por lo general Google, con sus propias condiciones.
+
+### Lo que va al tablero
+
+Por el WiFi de la moto se mandan el mapa, las indicaciones, el nombre o número de quien llama y la canción que suena.
+
+### Lo que sale a internet
+
+Cada servicio recibe lo que figura en la tabla y, como cualquier sitio, la dirección IP del teléfono. Lo que hace con eso depende de su propia política de privacidad.
+
+| Servicio | Cuándo | Qué recibe |
+|---|---|---|
+| [Photon](https://photon.komoot.io/) (Komoot) | Al buscar con internet, aunque haya mapas descargados, o al abrir un lugar compartido sin coordenadas. Al marcar un punto, solo si el mapa descargado no lo reconoce | El texto y la ubicación del teléfono, o el punto marcado |
+| [Open-Meteo](https://open-meteo.com/en/terms) | En la vista previa y durante el viaje, si "Clima en ruta" está activado | Puntos de la ruta, redondeados a cerca de 1 km |
+| [OSRM](https://project-osrm.org/) y [Valhalla de FOSSGIS](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) | Cuando la ruta no se puede calcular en el teléfono | Origen, paradas, destino, sentido de marcha y opciones de ruta |
+| Overpass, de VK Maps (Rusia) y de [FOSSGIS](https://overpass-api.de/) (Alemania) | Para buscar estaciones, velocidades y radares donde no alcanzan los mapas descargados | Las zonas por las que pasa la ruta |
+| [OpenFreeMap](https://openfreemap.org/privacy/) y [OpenStreetMap](https://osmfoundation.org/wiki/Privacy_Policy) | Al ver zonas que no están en el mapa descargado | Las zonas del mapa |
+| [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) | Al buscar versiones nuevas, una vez por día como máximo o a pedido, y al descargar mapas o actualizaciones | El archivo pedido |
+| El sitio del enlace, por lo general Google Maps o Waze | Al abrir en Waydash un lugar compartido cuyo enlace no trae las coordenadas | Ese enlace |
+
+Además:
+
+- **Ubicación:** se obtiene con los servicios de Google Play del teléfono.
+- **Voz:** las indicaciones las lee el motor de voz elegido en Android, que recibe el texto, con nombres de calles.
+- **Google Places y Routes:** solo se usan si quien compiló la app le cargó una clave de Google. En ese caso, Google recibe el texto y la ubicación al buscar, y el origen y el destino para calcular el tránsito.
+
+### Permisos
+
+| Permiso | Para qué |
+|---|---|
+| Ubicación, también en segundo plano | Navegar y grabar viajes con la pantalla apagada |
+| WiFi y dispositivos cercanos | Encontrar el tablero y conectarse |
+| Teléfono y contactos | Mostrar en el tablero quién llama. El nombre se busca en el teléfono y no se guarda |
+| Acceso a notificaciones | Android lo exige para saber qué música suena y controlarla. Waydash no lee el contenido de las notificaciones |
+| Mostrar notificaciones | Avisar que la navegación o la conexión con el tablero siguen activas |
+| Instalar aplicaciones | Instalar las versiones nuevas de Waydash que aceptes |
+
+## Contacto
+
+Los errores del mapa (calles, sentidos, velocidades) se pueden avisar o corregir en [OpenStreetMap](https://www.openstreetmap.org/fixthemap), y mejoran para todos.
+
+Por errores de Waydash, créditos que falten, pedidos sobre las imágenes o preguntas sobre este documento: [waydash.contacto@gmail.com](mailto:waydash.contacto@gmail.com) o [github.com/gabigaleano/waydash/issues](https://github.com/gabigaleano/waydash/issues).

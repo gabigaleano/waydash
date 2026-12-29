@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Acerca de": keep in step with docs/LEGAL_NOTES.md and NOTICE -->
+    <string name="about_row_detail">Legal notice, licenses and privacy</string>
+    <string name="about_independent_title">Independent project</string>
+    <string name="about_independent">Waydash is a community project by Gabriel Galeano. It is not affiliated with Royal Enfield or approved by it. \"Royal Enfield\", \"Tripper\" and the names of its motorcycles are trademarks of their owners, used only to say which hardware the app works with.</string>
+    <string name="about_pictures">The motorcycle pictures are not Waydash\'s: they belong to Royal Enfield or their owners and are not covered by the app\'s license.</string>
+    <string name="about_riding_title">On the road</string>
+    <string name="about_riding">Road signs come first. Routes, speed limits, cameras, tolls, weather, range and petrol stations are a guide: some may be missing or wrong. Set up the trip with the motorcycle stopped.</string>
+    <string name="about_cameras">Camera alerts are banned or restricted in some places. Follow the rules where you ride.</string>
+    <string name="about_license_title">License and origin</string>
+    <string name="about_license">© 2026 Gabriel Galeano. Free software under the GNU AGPL-3.0: you can use, change and share it under the terms of that license. It comes with no warranty of any kind.</string>
+    <string name="about_origin">It is a modified version of Recon Dash, © 2026 MinotaurG, and includes code from OpenDash, © 2026 Subtle Sayak and contributors.</string>
+    <string name="about_licenses_link">Notices and licenses</string>
+    <string name="about_recon_dash_link">Recon Dash on GitHub</string>
+    <string name="about_data_title">Data in the app</string>
+    <string name="about_data_map">Map, routes, addresses, speed limits and petrol stations: © OpenStreetMap contributors, under the ODbL. Map schema: © OpenMapTiles, CC BY 4.0. Online map: OpenFreeMap.</string>
+    <string name="about_data_weather">Weather: Open-Meteo.com, CC BY 4.0.</string>
+    <string name="about_data_cameras">Cameras: OpenStreetMap, Buenos Aires City Government (CC BY 2.5 AR), Buenos Aires Province Ministry of Transport, Argentina\'s National Road Safety Agency (CC BY 4.0), the INTI register and our own survey.</string>
+    <string name="about_data_adapted">Waydash combines and corrects this data. The sources do not answer for the result.</string>
+    <string name="about_osm_link">OpenStreetMap license</string>
+    <string name="about_weather_link">Open-Meteo.com</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy_phone">There are no accounts, ads or usage statistics. Rides, saved places and settings stay on the phone.</string>
+    <string name="about_privacy_internet">To search places, check the weather and fill in what the downloaded maps lack, the app uses internet services. They receive what they need to answer, such as the search text or the area of the trip, and the IP address.</string>
+    <string name="about_notice_link">Full legal notice and privacy (in Spanish)</string>
+    <string name="about_report_link">Report a problem</string>
+    <string name="about_contact_link">Contact: waydash.contacto@gmail.com</string>
+</resources>

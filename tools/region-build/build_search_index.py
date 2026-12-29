@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds the offline search index (SQLite + FTS4) for one Recon Dash region from an OSM .pbf.
+Builds the offline search index (SQLite + FTS4) for one Waydash region from an OSM .pbf.
 
 Output schema (read by app/src/main/java/com/recon/dash/search/OfflineSearch.kt — keep in sync):
 

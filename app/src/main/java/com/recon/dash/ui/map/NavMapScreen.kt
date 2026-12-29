@@ -100,9 +100,16 @@ fun NavMapScreen(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(Space.l),
             horizontalAlignment = Alignment.End,
         ) {
-            if (myLocation != null) {
-                RecenterButton {
-                    map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(myLocation.lat, myLocation.lng), 15.0))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                MapCredit()
+                if (myLocation != null) {
+                    RecenterButton {
+                        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(myLocation.lat, myLocation.lng), 15.0))
+                    }
                 }
             }
             if (pin != null) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the offline data for one region (default: Argentina) for Recon Dash:
+# Builds the offline data for one region (default: Argentina) for Waydash:
 #   - valhalla_tiles.tar : Valhalla routing graph (tile_extract), built with Valhalla 3.9.2, the
 #                          version inside the app's valhalla-mobile 0.6.6 .so (see valhalla/README.md).
 #                          Roads through toll booths are marked as toll first (mark_toll_booths.py),

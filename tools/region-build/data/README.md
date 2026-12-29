@@ -4,12 +4,12 @@
 
 Cinemómetros fijos (radares de velocidad) de varias provincias argentinas (columna `provincia`), con su
 ubicación y, cuando se conoce, la velocidad máxima del lugar. `official_cameras.py` los suma a la
-base de radares de RutaLink al armar los mapas de Argentina.
+base de radares de Waydash al armar los mapas de Argentina.
 
 ### Fuentes
 
 - Registro de cinemómetros verificados del **INTI** (Instituto Nacional de Tecnología Industrial).
-- **Relevamiento propio de RutaLink.**
+- **Relevamiento propio de Waydash.**
 
 Las fuentes dan una dirección o una ruta y un kilómetro, sin coordenadas. Las posiciones se
 calcularon una sola vez con datos de **© OpenStreetMap contributors**: la altura exacta de la calle
@@ -64,7 +64,7 @@ python -m camera_list --work ~/camera-work \
 Este archivo llevó trabajo de relevamiento y de ubicación. Si lo usás, lo copiás o lo adaptás en
 otro proyecto, una app, un mapa o una publicación, **pedimos que des el crédito**:
 
-> Radares de Argentina: RutaLink (https://github.com/gabigaleano/rutalink), con datos del INTI y
+> Radares de Argentina: Waydash (https://github.com/gabigaleano/waydash), con datos del INTI y
 > de © OpenStreetMap contributors.
 
 Las posiciones salen de OpenStreetMap, así que la base también queda bajo la

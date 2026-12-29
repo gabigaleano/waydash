@@ -27,7 +27,7 @@
     <string name="route_destination_default">Destino</string>
     <string name="route_error_no_route">No se encontró ruta al destino</string>
     <string name="route_error_routing">No se pudo calcular la ruta. Revise la conexión a internet o pruebe con otro destino.</string>
-    <string name="route_error_no_location">No se pudo obtener su ubicación. Active la ubicación del teléfono, permita que RutaLink la use y reintente.</string>
+    <string name="route_error_no_location">No se pudo obtener su ubicación. Active la ubicación del teléfono, permita que Waydash la use y reintente.</string>
     <string name="route_locating">Buscando su ubicación</string>
     <string name="route_stops_title">Paradas</string>
     <string name="route_stop_place">km %1$d, a %2$s</string>

@@ -15,7 +15,7 @@ import java.util.Locale
 object OpenMeteo {
     private const val TAG = "OpenMeteo"
     private const val BASE = "https://api.open-meteo.com/v1/forecast"
-    private const val UA = "RutaLink/1.0 (Android; motorcycle-nav)"
+    private const val UA = "Waydash/1.0 (Android; motorcycle-nav)"
     private const val DAYS = 7
     private const val HOURLY =
         "temperature_2m,precipitation,precipitation_probability,snowfall,weather_code,wind_gusts_10m,visibility"

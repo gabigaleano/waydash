@@ -6,10 +6,10 @@
     <string name="notif_wifi_off_text">Tap to turn it on and reconnect the dash.</string>
     <string name="notif_streaming_channel">Dash streaming</string>
     <string name="notif_streaming_channel_desc">Keeps the map streaming to the Tripper Dash</string>
-    <string name="notif_running_title">RutaLink is running</string>
+    <string name="notif_running_title">Waydash is running</string>
     <string name="notif_running_text">Connected to the dash or looking for it. Screen can stay off.</string>
     <string name="dashmap_gps_lost">GPS lost</string>
     <string name="dashmap_gps_weak">GPS weak</string>
     <string name="dashmap_rerouting">Rerouting…</string>
-    <string name="dashmap_waiting_gps">RutaLink · waiting for GPS</string>
+    <string name="dashmap_waiting_gps">Waydash · waiting for GPS</string>
 </resources>

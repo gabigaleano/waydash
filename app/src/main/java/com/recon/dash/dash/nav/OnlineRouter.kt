@@ -18,7 +18,7 @@ import java.net.URL
 object OnlineRouter {
     private const val TAG = "OnlineRouter"
     private const val VALHALLA = "https://valhalla1.openstreetmap.de/route"
-    private const val UA = "RutaLink/1.0 (Android; motorcycle-nav)"
+    private const val UA = "Waydash/1.0 (Android; motorcycle-nav)"
     private const val TIMEOUT_MS = 10_000
     /** The server's terms: one request a second at most, and an app that says its name. */
     private const val MIN_INTERVAL_MS = 1_000L
@@ -63,7 +63,7 @@ object OnlineRouter {
                 conn.requestMethod = "POST"
                 conn.doOutput = true
                 conn.setRequestProperty("User-Agent", UA)
-                conn.setRequestProperty("X-Client-Id", "RutaLink")
+                conn.setRequestProperty("X-Client-Id", "Waydash")
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.connectTimeout = TIMEOUT_MS
                 conn.readTimeout = TIMEOUT_MS

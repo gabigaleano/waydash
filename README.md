@@ -1,8 +1,8 @@
-# RutaLink
+# Waydash
 
 [English](#english) · [Português](#português)
 
-Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de Royal Enfield** (Guerrilla 450, Himalayan 450 y Bear 650). RutaLink calcula la ruta en el teléfono, sin conexión, y manda al tablero por WiFi el mapa en vivo y las indicaciones giro a giro. El teléfono queda para preparar el viaje; en marcha, la vista está en el tablero.
+Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de Royal Enfield** (Guerrilla 450, Himalayan 450 y Bear 650). Waydash calcula la ruta en el teléfono, sin conexión, y manda al tablero por WiFi el mapa en vivo y las indicaciones giro a giro. El teléfono queda para preparar el viaje; en marcha, la vista está en el tablero.
 
 > Basada en [Recon Dash](https://github.com/dubey44/recon-dash), de sus autores originales, con la misma licencia.
 
@@ -11,14 +11,14 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 ## Funciones
 
 **Navegación**
-- **Sin conexión durante el viaje:** ruteo en el teléfono (Valhalla), mapa vectorial (PMTiles) y búsqueda de direcciones y lugares descargados de antemano. Los mapas de Argentina se bajan desde [rutalink-maps](https://github.com/gabigaleano/rutalink-maps); en otros países, la ruta y los datos se piden por internet.
+- **Sin conexión durante el viaje:** ruteo en el teléfono (Valhalla), mapa vectorial (PMTiles) y búsqueda de direcciones y lugares descargados de antemano. Los mapas de Argentina se bajan desde [waydash-maps](https://github.com/gabigaleano/waydash-maps); en otros países, la ruta y los datos se piden por internet.
 - **Rutas a medida:** modos (más rápida, equilibrada, sin autopistas, explorar, más corta), evitar peajes, rutas alternativas y paradas intermedias. El viaje se retoma si la app se cierra.
 - **Llegada estimada realista:** según el tramo que falta y, si hay clave de Google, el tránsito.
 - **Límites de velocidad y radares:** cartel con la máxima del tramo y aviso de radares y cámaras de semáforo, por voz, en el teléfono y en el tablero.
 - **Combustible:** usa la autonomía que informa el tablero para sugerir paradas en estaciones sobre la ruta.
 - **Clima en ruta:** antes de salir, qué se espera en cada tramo a la hora en que se pasa (lluvia, tormenta, nieve, viento fuerte, niebla), con hora de salida a elección y los tramos afectados pintados en el mapa. Necesita internet; datos de [Open-Meteo.com](https://open-meteo.com/).
 - **Indicaciones por voz**, en español o en inglés.
-- **Compartir desde Google Maps o Waze** para abrir el destino en RutaLink.
+- **Compartir desde Google Maps o Waze** para abrir el destino en Waydash.
 
 **Tablero**
 - **Mapa en vivo** (video H.264 por WiFi) cuando el tablero está en estilo digital, y **flechas de giro** cuando está en analógico; el estilo se detecta solo.
@@ -73,14 +73,14 @@ Los datos de mapas se arman con los scripts de [`tools/region-build`](tools/regi
 
 ## Licencia
 
-[GNU AGPL-3.0](LICENSE).
+[GNU AGPL-3.0](LICENSE). Autores, código heredado y librerías: [NOTICE](NOTICE). Uso, datos y privacidad: [aviso legal](docs/LEGAL_NOTES.md).
 
 ---
 
 ## English
 
-RutaLink is a CarPlay-style motorcycle navigation app for the Royal Enfield Tripper dash (Guerrilla 450, Himalayan 450 and Bear 650). It routes offline on the phone and streams a live map and turn-by-turn directions to the dash over Wi-Fi. It also warns about speed limits and traffic cameras, suggests fuel stops from the dash's range, shows music and calls on the dash, and logs every ride. Offline maps cover Argentina; elsewhere it works online. The app is in Spanish and English. Based on [Recon Dash](https://github.com/dubey44/recon-dash), under the same license (AGPL-3.0). Not affiliated with Royal Enfield.
+Waydash is a CarPlay-style motorcycle navigation app for the Royal Enfield Tripper dash (Guerrilla 450, Himalayan 450 and Bear 650). It routes offline on the phone and streams a live map and turn-by-turn directions to the dash over Wi-Fi. It also warns about speed limits and traffic cameras, suggests fuel stops from the dash's range, shows music and calls on the dash, and logs every ride. Offline maps cover Argentina; elsewhere it works online. The app is in Spanish and English. Based on [Recon Dash](https://github.com/dubey44/recon-dash), under the same license (AGPL-3.0). Not affiliated with Royal Enfield.
 
 ## Português
 
-RutaLink é um app de navegação para moto no estilo CarPlay, feito para o painel Tripper da Royal Enfield (Guerrilla 450, Himalayan 450 e Bear 650). Calcula a rota offline no celular e envia ao painel, por Wi-Fi, o mapa ao vivo e as indicações curva a curva. Também avisa limites de velocidade e radares, sugere paradas para abastecer com base na autonomia do painel, mostra música e chamadas no painel e registra cada viagem. Os mapas offline cobrem a Argentina; em outros países funciona com internet. O app está em espanhol e inglês. Baseado no [Recon Dash](https://github.com/dubey44/recon-dash), com a mesma licença (AGPL-3.0). Sem vínculo com a Royal Enfield.
+Waydash é um app de navegação para moto no estilo CarPlay, feito para o painel Tripper da Royal Enfield (Guerrilla 450, Himalayan 450 e Bear 650). Calcula a rota offline no celular e envia ao painel, por Wi-Fi, o mapa ao vivo e as indicações curva a curva. Também avisa limites de velocidade e radares, sugere paradas para abastecer com base na autonomia do painel, mostra música e chamadas no painel e registra cada viagem. Os mapas offline cobrem a Argentina; em outros países funciona com internet. O app está em espanhol e inglês. Baseado no [Recon Dash](https://github.com/dubey44/recon-dash), com a mesma licença (AGPL-3.0). Sem vínculo com a Royal Enfield.

@@ -48,6 +48,8 @@ object Routes {
     const val GARAGE = "garage"
     const val SAVED_PLACES = "saved_places"
     const val MANAGE_PLACES = "manage_places"
+    const val ABOUT = "about"
+    const val LICENSES = "licenses"
     const val PICK_ON_MAP = "pick_on_map"
 
     /** Route patterns, as registered (also what popBackStack / getBackStackEntry match). */
@@ -107,7 +109,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Location shared from Google Maps / Waze → resolve → route preview (Recon Dash routes it).
+    // Location shared from Google Maps / Waze → resolve → route preview (Waydash routes it).
     val sharedPayload by com.recon.dash.share.ShareInbox.pending.collectAsState()
     var resolvingShare by remember { mutableStateOf(false) }
     LaunchedEffect(sharedPayload) {
@@ -301,9 +303,19 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onBikeTap = { navController.navigate(Routes.BIKE_PICKER) },
                 onRegionTap = { navController.navigate(Routes.REGION_DOWNLOAD) },
                 onManagePlacesTap = { navController.navigate(Routes.MANAGE_PLACES) },
+                onAboutTap = { navController.navigate(Routes.ABOUT) },
                 dashViewModel = dashViewModel,
                 updates = updates,
             )
+        }
+        composable(Routes.ABOUT) {
+            com.recon.dash.ui.settings.AboutScreen(
+                onLicensesTap = { navController.navigate(Routes.LICENSES) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(Routes.LICENSES) {
+            com.recon.dash.ui.settings.LicensesScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.MANAGE_PLACES) {
             ManagePlacesScreen(

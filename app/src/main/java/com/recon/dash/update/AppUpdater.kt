@@ -245,7 +245,7 @@ class AppUpdater @Inject constructor(
     }
 
     private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        setRequestProperty("User-Agent", "RutaLink/1.0 (Android; motorcycle-nav)")
+        setRequestProperty("User-Agent", "Waydash/1.0 (Android; motorcycle-nav)")
         connectTimeout = 10_000
         readTimeout = 20_000
     }

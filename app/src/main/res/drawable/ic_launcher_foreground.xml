@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RutaLink launcher mark: a gold navigation chevron (heading-up arrow), inside the 66dp
+<!-- Waydash launcher mark: a gold navigation chevron (heading-up arrow), inside the 66dp
      adaptive-icon safe zone of the 108dp canvas so no launcher mask clips it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"

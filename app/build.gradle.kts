@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         // The code keeps the com.recon.dash namespace of the project it derives from.
-        applicationId = "io.github.gabigaleano.rutalink"
+        applicationId = "io.github.gabigaleano.waydash"
         minSdk = 26
         targetSdk = 36
         // The one number to raise for a release. Android compares the code: 0.1.0 is 100, 1.2.3 is 10203.
@@ -37,11 +37,11 @@ android {
         // Offline region data (routing + map + search) — see tools/region-build. Override in
         // local.properties, e.g. REGION_MANIFEST_URL=http://127.0.0.1:8765/manifest.json for a local test server.
         val manifestUrl = localProp("REGION_MANIFEST_URL")
-            ?: "https://github.com/gabigaleano/rutalink-maps/releases/latest/download/manifest.json"
+            ?: "https://github.com/gabigaleano/waydash-maps/releases/latest/download/manifest.json"
         buildConfigField("String", "REGION_MANIFEST_URL", "\"$manifestUrl\"")
 
         // Where newer versions of the app are announced; UPDATE_URL in local.properties for a test server.
-        val updateUrl = localProp("UPDATE_URL") ?: "https://api.github.com/repos/gabigaleano/rutalink/releases/latest"
+        val updateUrl = localProp("UPDATE_URL") ?: "https://api.github.com/repos/gabigaleano/waydash/releases/latest"
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
 
         externalNativeBuild {
@@ -130,6 +130,24 @@ android {
         unitTests.isIncludeAndroidResources = true // screens drawn on the PC by Robolectric
     }
 }
+
+/** Puts the notice and license texts of the repository's root in the app, for "Acerca de". */
+abstract class LegalTexts : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val dir = out.get().dir("legal").asFile
+        for (f in texts) f.copyTo(File(dir, "${f.name.removeSuffix(".txt")}.txt"), overwrite = true)
+    }
+}
+
+val legalTexts = tasks.register<LegalTexts>("legalTexts") {
+    texts.from(rootProject.files("NOTICE", "LICENSE", "LICENSES/Apache-2.0.txt", "LICENSES/OFL-1.1.txt"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(legalTexts, LegalTexts::out) }
 
 kotlin {
     compilerOptions {

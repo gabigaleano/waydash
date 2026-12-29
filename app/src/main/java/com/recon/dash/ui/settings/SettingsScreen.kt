@@ -47,6 +47,7 @@ fun SettingsScreen(
     onBikeTap: () -> Unit = {},
     onRegionTap: () -> Unit = {},
     onManagePlacesTap: () -> Unit = {},
+    onAboutTap: () -> Unit = {},
     dashViewModel: com.recon.dash.ui.DashViewModel,
     updates: com.recon.dash.ui.update.AppUpdateViewModel,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -306,31 +307,13 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(Space.xl))
 
-        SectionHeader(stringResource(R.string.settings_section_about))
-        Spacer(Modifier.height(Space.s))
-        val aboutLinks = androidx.compose.ui.platform.LocalUriHandler.current
         val update by updates.state.collectAsStateWithLifecycle()
         SettingsCard {
             VersionRow(update, onTap = updates::onVersionTap, onUpdate = updates::updateNow)
             SettingsRow(
-                title = stringResource(R.string.update_source_code),
-                subtitle = stringResource(R.string.settings_about_independent),
-                onClick = { runCatching { aboutLinks.openUri("https://github.com/gabigaleano/rutalink") } },
-            )
-            SettingsRow(
-                title = stringResource(R.string.settings_about_based_on),
-                subtitle = stringResource(R.string.settings_about_license),
-                onClick = { runCatching { aboutLinks.openUri("https://github.com/dubey44/recon-dash") } },
-            )
-            SettingsRow(
-                title = stringResource(R.string.settings_about_map_data),
-                subtitle = "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
-                onClick = { runCatching { aboutLinks.openUri("https://www.openstreetmap.org/copyright") } },
-            )
-            SettingsRow(
-                title = stringResource(R.string.settings_about_weather_data),
-                subtitle = "Open-Meteo.com · CC BY 4.0",
-                onClick = { runCatching { aboutLinks.openUri("https://open-meteo.com/") } },
+                title = stringResource(R.string.settings_section_about),
+                subtitle = stringResource(R.string.about_row_detail),
+                onClick = onAboutTap,
             )
         }
 

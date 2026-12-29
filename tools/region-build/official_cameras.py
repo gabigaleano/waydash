@@ -15,7 +15,7 @@ OpenStreetMap misses many cameras on Buenos Aires routes and in the City. These 
   ANSV   Radares fijos autorizados en rutas nacionales, Agencia Nacional de Seguridad Vial
          (argentina.gob.ar, CC BY 4.0).
   LISTA  data/cinemometros.csv: fixed speed cameras of several provinces (its `provincia` column),
-         from INTI's verified devices and RutaLink's own survey (see data/README.md, which asks
+         from INTI's verified devices and Waydash's own survey (see data/README.md, which asks
          for credit). The list gives an address or a route and km, not coordinates. Placed by
          camera_list/ and kept in the repository: an address by its house number in OpenStreetMap
          (exact, or interpolated between numbers on the same street, and only where every match
@@ -61,7 +61,7 @@ ANSV_URL = ("https://docs.google.com/spreadsheets/d/1qKy9Ok4BSOkuFpmeTvLMsre6ZkH
             "gviz/tq?tqx=out:csv&sheet=fijo")
 
 ATTRIBUTION = ("Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Transporte PBA, "
-               "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de RutaLink")
+               "ANSV (CC BY 4.0), cinemómetros del INTI y relevamiento propio de Waydash")
 
 
 class SourceError(Exception):
@@ -187,7 +187,7 @@ def fetch(url, cache, parse, label):
         except Exception:
             old, old_n = None, 0
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "rutalink-region-build"})
+        req = urllib.request.Request(url, headers={"User-Agent": "waydash-region-build"})
         with urllib.request.urlopen(req, timeout=120) as r:
             data = r.read()
         n = len(parse(data))

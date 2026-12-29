@@ -27,7 +27,7 @@
     <string name="route_destination_default">Destination</string>
     <string name="route_error_no_route">No route found to destination</string>
     <string name="route_error_routing">The route could not be worked out. Check your internet connection or try another destination.</string>
-    <string name="route_error_no_location">Your location could not be found. Turn on location, allow RutaLink to use it, and try again.</string>
+    <string name="route_error_no_location">Your location could not be found. Turn on location, allow Waydash to use it, and try again.</string>
     <string name="route_locating">Finding your location</string>
     <string name="route_stops_title">Stops</string>
     <string name="route_stop_place">km %1$d, %2$s away</string>
