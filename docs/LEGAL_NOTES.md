@@ -87,7 +87,7 @@ Además:
 
 - **Ubicación:** se obtiene con los servicios de Google Play del teléfono.
 - **Voz:** las indicaciones las lee el motor de voz elegido en Android, que recibe el texto, con nombres de calles.
-- **Google Places y Routes:** solo se usan si quien compiló la app le cargó una clave de Google. En ese caso, Google recibe el texto y la ubicación al buscar, y el origen y el destino para calcular el tránsito.
+- **Google Places y Routes:** la versión publicada no los usa. Solo los consulta una versión de prueba compilada con una clave de Google; en ese caso, Google recibe el texto y la ubicación al buscar, y el origen y el destino para calcular el tránsito y comparar rutas.
 
 ### Permisos
 

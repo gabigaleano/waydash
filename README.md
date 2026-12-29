@@ -13,7 +13,7 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 **Navegación**
 - **Sin conexión durante el viaje:** ruteo en el teléfono (Valhalla), mapa vectorial (PMTiles) y búsqueda de direcciones y lugares descargados de antemano. Los mapas de Argentina se bajan desde [waydash-maps](https://github.com/gabigaleano/waydash-maps); en otros países, la ruta y los datos se piden por internet.
 - **Rutas a medida:** modos (más rápida, equilibrada, sin autopistas, explorar, más corta), evitar peajes, rutas alternativas y paradas intermedias. El viaje se retoma si la app se cierra.
-- **Llegada estimada realista:** según el tramo que falta y, si hay clave de Google, el tránsito.
+- **Llegada estimada realista:** según el tramo que falta. Las versiones de prueba con clave de Google suman el tránsito.
 - **Límites de velocidad y radares:** cartel con la máxima del tramo y aviso de radares y cámaras de semáforo, por voz, en el teléfono y en el tablero.
 - **Combustible:** usa la autonomía que informa el tablero para sugerir paradas en estaciones sobre la ruta.
 - **Clima en ruta:** antes de salir, qué se espera en cada tramo a la hora en que se pasa (lluvia, tormenta, nieve, viento fuerte, niebla), con hora de salida a elección y los tramos afectados pintados en el mapa. Necesita internet; datos de [Open-Meteo.com](https://open-meteo.com/).
