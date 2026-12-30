@@ -33,6 +33,8 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 
 ## Instalar
 
+Guía con imágenes y descarga directa: [gabigaleano.github.io/waydash](https://gabigaleano.github.io/waydash/).
+
 Hace falta Android 8 o posterior y un teléfono de 64 bits (arm64).
 
 1. Desde el teléfono, bajá el APK de la [última versión](https://github.com/gabigaleano/waydash/releases/latest) y abrilo.
