@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // The one number to raise for a release. Android compares the code: 0.1.0 is 100, 1.2.3 is 10203.
-        versionName = "0.1.1"
+        versionName = "0.1.2"
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -43,6 +43,9 @@ android {
         // Where newer versions of the app are announced; UPDATE_URL in local.properties for a test server.
         val updateUrl = localProp("UPDATE_URL") ?: "https://api.github.com/repos/gabigaleano/waydash/releases/latest"
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
+        // Asked when that address refuses. Its installers must be named Waydash-<version>.apk.
+        val releasesPage = localProp("RELEASES_PAGE") ?: "https://github.com/gabigaleano/waydash/releases"
+        buildConfigField("String", "RELEASES_PAGE", "\"$releasesPage\"")
 
         externalNativeBuild {
             cmake { cppFlags += "-std=c++17" }
