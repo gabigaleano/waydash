@@ -67,12 +67,8 @@
     <string name="settings_maps_loading">Loading offline regions…</string>
     <string name="settings_maps_retry">Retry</string>
     <string name="settings_maps_pause">Pause</string>
-    <string name="settings_maps_installed">%1$s installed</string>
-    <string name="settings_maps_update_region">Update %1$s</string>
     <string name="settings_maps_download_all">Download all %1$s · %2$s</string>
     <string name="settings_maps_uses">Uses %1$s on the phone. Interrupted downloads resume.</string>
-    <string name="settings_maps_on_device">%1$s on device</string>
-    <string name="settings_maps_data_version">data %1$s</string>
     <string name="settings_maps_section_map">Map (what you see)</string>
     <string name="settings_maps_map_title">%1$s map</string>
     <string name="settings_maps_map_subtitle">~%1$s · phone and dash map</string>
@@ -99,4 +95,22 @@
 
     <string name="settings_section_about">About</string>
     <string name="settings_about_version">%1$s %2$s</string>
+    <!-- Shown on the dash and at home when the song is not known -->
+    <string name="music_unnamed">Music</string>
+    <string name="settings_maps_on_device">%1$s on the phone</string>
+    <string name="settings_maps_data_version">Data from %1$s</string>
+    <string name="settings_maps_ready">%1$s map ready</string>
+    <string name="settings_maps_ready_detail">Map, routes and search work without signal</string>
+    <string name="settings_maps_waiting">Download waiting</string>
+    <string name="settings_maps_failed">Download failed</string>
+    <string name="settings_maps_missing_map">The map is missing</string>
+    <string name="settings_maps_missing_routing">The routes are missing</string>
+    <string name="settings_maps_missing_search">Search is missing</string>
+    <string name="settings_maps_missing_some">Some of the data is missing</string>
+    <string name="settings_maps_missing_detail">The rest is already installed</string>
+    <string name="settings_maps_outdated">New data for %1$s</string>
+    <string name="settings_maps_outdated_detail">What you have still works without signal</string>
+    <string name="settings_maps_part_map">Map</string>
+    <string name="settings_maps_part_routing">Routes</string>
+    <string name="settings_maps_part_search">Search</string>
 </resources>

@@ -12,6 +12,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,10 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.recon.dash.dash.NavSessionManager.CameraAlert
 import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.DarkBackground
@@ -38,8 +43,10 @@ import com.recon.dash.ui.theme.ErrorContainer
 import com.recon.dash.ui.theme.Error
 import com.recon.dash.ui.theme.AlertContainer
 import com.recon.dash.ui.theme.DarkSurface
+import com.recon.dash.ui.theme.DarkSurfaceElevated
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
+import com.recon.dash.ui.theme.Separator
 
 @Composable
 fun ActiveNavScreen(
@@ -195,113 +202,7 @@ private fun BoxScope.NavOverlays(
                 Spacer(Modifier.height(Space.s))
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (navState.arrived) SuccessContainer.copy(alpha = 0.96f)
-                                     else DarkSurface.copy(alpha = 0.95f),
-                ),
-                shape = RoundedCornerShape(Radius.l),
-            ) {
-                if (navState.arrived) {
-                    // Arrival summary — destination reached. We LINGER here (map stays on the
-                    // destination) instead of blanking out; rider taps End Navigation to leave.
-                    Column(
-                        modifier = Modifier.padding(Space.xl).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(stringResource(R.string.nav_ended), color = Success, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = navState.destinationName,
-                            color = OnSurface,
-                            fontSize = TextSize.body,
-                        )
-                        navState.summary?.let { s ->
-                            Spacer(Modifier.height(Space.l))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                SummaryStat(stringResource(R.string.nav_stat_distance), formatSummaryDistance(s.distanceMeters))
-                                SummaryStat(stringResource(R.string.nav_stat_time), formatSummaryDuration(s.durationSeconds))
-                                SummaryStat(stringResource(R.string.nav_stat_avg_speed), "${s.avgSpeedKmh.toInt()} km/h")
-                                s.fuelLitres?.let { SummaryStat(stringResource(R.string.nav_stat_fuel), com.recon.dash.data.formatLitres(it)) }
-                            }
-                        }
-                    }
-                } else
-                Row(
-                    modifier = Modifier.padding(Space.l).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (navState.rerouting) {
-                            Text(
-                                text = stringResource(R.string.nav_rerouting),
-                                color = GoldAccent,
-                                fontSize = TextSize.headline,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = stringResource(R.string.nav_rerouting_detail),
-                                color = OnSurface.copy(alpha = 0.7f),
-                                fontSize = TextSize.body,
-                            )
-                        } else if (navState.nextInstruction != null) {
-                            Text(
-                                text = navState.distToTurnText,
-                                color = GoldAccent,
-                                fontSize = TextSize.headline,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = navState.nextInstruction ?: "",
-                                color = OnSurface,
-                                fontSize = TextSize.body,
-                            )
-                            if (navState.currentStreet.isNotBlank()) {
-                                Text(
-                                    text = stringResource(R.string.nav_on_street, navState.currentStreet),
-                                    color = OnSurface.copy(alpha = 0.55f),
-                                    fontSize = TextSize.caption,
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = navState.destinationName,
-                                color = OnSurface,
-                                fontSize = TextSize.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        navState.nextStopName?.let {
-                            Text(
-                                text = stringResource(R.string.nav_next_stop, it),
-                                color = com.recon.dash.ui.theme.TileBlue,
-                                fontSize = TextSize.caption,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = navState.etaText,
-                            color = Success,
-                            fontSize = TextSize.display,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = navState.remainingText,
-                            color = OnSurface.copy(alpha = 0.6f),
-                            fontSize = TextSize.small,
-                        )
-                    }
-                }
-            }
-
-            CameraAlertRow(viewModel)
+            if (navState.arrived) ArrivedCard(navState) else TurnCard(navState) { CameraLine(viewModel) }
 
             fuelCard?.takeIf { !navState.arrived }?.let { card ->
                 Spacer(Modifier.height(Space.s))
@@ -309,63 +210,197 @@ private fun BoxScope.NavOverlays(
             }
         }
 
-        // Bottom-left, above End Navigation: posted speed limit + current speed.
-        if (!navState.arrived && (navState.speedLimit != null || navState.currentSpeedKmh != null)) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .navigationBarsPadding()
-                    .padding(start = Space.xl, bottom = 92.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-            ) {
-                navState.speedLimit?.let { SpeedLimitSign(it) }
-                navState.currentSpeedKmh?.let { CurrentSpeed(it, navState.overSpeedLimit) }
-            }
-        }
-
-        MapCredit(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = Space.xl, bottom = 76.dp),
-            link = false,
-        )
-
-        // Bottom: on arrival this dismisses the summary; while navigating it ends the trip.
-        // Green "Done" on arrival (positive completion), red "End Navigation" mid-trip.
-        Button(
-            onClick = { viewModel.onEndTapped(); onStop() },
+        // Bottom: speed, then the trip bar.
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(Space.xl)
-                .height(52.dp),
-            shape = RoundedCornerShape(Radius.m),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (navState.arrived) SuccessContainer else ErrorContainer,
-                contentColor = if (navState.arrived) Success else Error,
-            ),
+                .padding(Space.l),
         ) {
-            Text(
-                if (navState.arrived) stringResource(R.string.common_done) else stringResource(R.string.nav_end),
-                fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold,
-            )
+            Box(Modifier.fillMaxWidth().padding(bottom = Space.sm)) {
+                if (!navState.arrived) SpeedRow(viewModel, navState.currentSpeedKmh, Modifier.align(Alignment.BottomStart))
+                MapCredit(Modifier.align(Alignment.BottomEnd), link = false)
+            }
+            val end = { viewModel.onEndTapped(); onStop() }
+            if (navState.arrived) {
+                Button(
+                    onClick = end,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(Radius.m),
+                    colors = ButtonDefaults.buttonColors(containerColor = SuccessContainer, contentColor = Success),
+                ) {
+                    Text(stringResource(R.string.common_done), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                TripBar(navState, onEnd = end)
+            }
         }
     }
 }
 
-/** The camera coming up; reads its own state, so the distance counting down redraws only this row. */
+/** The limit and the speed, red over the limit. Reads the sign on its own, so only this row is redrawn with it. */
 @Composable
-private fun CameraAlertRow(viewModel: ActiveNavViewModel) {
-    val text = viewModel.cameraAlert.collectAsStateWithLifecycle().value ?: return
-    Spacer(Modifier.height(Space.s))
-    Text(
-        text, color = Warning, fontSize = TextSize.title, fontWeight = FontWeight.Bold,
+private fun SpeedRow(viewModel: ActiveNavViewModel, speedKmh: Int?, modifier: Modifier) {
+    val sign by viewModel.speedSign.collectAsStateWithLifecycle()
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        sign?.let { SpeedLimitSign(it.limit) }
+        speedKmh?.let { CurrentSpeed(it, sign?.over == true) }
+    }
+}
+
+/** Reads its own state, so the camera's distance counting down redraws only this line. */
+@Composable
+private fun CameraLine(viewModel: ActiveNavViewModel) {
+    val camera by viewModel.cameraAlert.collectAsStateWithLifecycle()
+    val near by viewModel.cameraNear.collectAsStateWithLifecycle()
+    val sign by viewModel.speedSign.collectAsStateWithLifecycle()
+    camera?.let { CameraLine(it, near, over = sign?.over == true) }
+}
+
+/** The camera ahead, at the foot of the turn card: a bar fills up to it ([near] 0 to 1); red over the limit. */
+@Composable
+internal fun CameraLine(camera: CameraAlert, near: Float, over: Boolean) {
+    val color = if (over) Error else Warning
+    val name = stringResource(
+        when {
+            camera.red && camera.speed -> R.string.nav_camera_line_both
+            camera.red -> R.string.nav_camera_line_red
+            else -> R.string.nav_camera_line_speed
+        },
+    )
+    Column(Modifier.fillMaxWidth().background(if (over) AlertContainer else DarkSurface)) {
+        if (!over) HorizontalDivider(thickness = 1.dp, color = Separator)
+        Row(
+            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+        ) {
+            Icon(if (camera.red) Icons.Rounded.Traffic else Icons.Rounded.PhotoCamera, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Text(
+                if (over && camera.maxKmh != null) stringResource(R.string.nav_camera_line_max, name, camera.maxKmh) else name,
+                color = color, fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            Text(camera.text, color = color, fontSize = TextSize.title, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).background(Separator)) {
+            Box(Modifier.fillMaxWidth(near.coerceIn(0f, 1f)).fillMaxHeight().background(color))
+        }
+    }
+}
+
+/** Time and distance left, the hour of arrival, and the way out. */
+@Composable
+internal fun TripBar(navState: NavDisplayState, onEnd: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.m))
-            .background(WarningContainer)
-            .padding(horizontal = Space.l, vertical = Space.m),
-    )
+            .clip(RoundedCornerShape(Radius.l))
+            .background(DarkSurface.copy(alpha = 0.95f))
+            .padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(navState.etaText, color = Success, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
+            Text(
+                if (navState.arrivalText.isBlank()) navState.remainingText
+                else stringResource(R.string.nav_left_and_arrival, navState.remainingText, navState.arrivalText),
+                color = OnSurface.copy(alpha = 0.7f), fontSize = TextSize.small,
+            )
+        }
+        Button(
+            onClick = onEnd,
+            modifier = Modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(Radius.m),
+            colors = ButtonDefaults.buttonColors(containerColor = ErrorContainer, contentColor = Error),
+        ) {
+            Text(stringResource(R.string.nav_end), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** The next turn at a glance: arrow, distance, and the street or exit. The full sentence is left to the voice. */
+@Composable
+internal fun TurnCard(navState: NavDisplayState, camera: @Composable () -> Unit = {}) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.l))
+            .background(DarkSurface.copy(alpha = 0.95f)),
+    ) {
+        val turn = navState.turn
+        Row(
+            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+            if (navState.rerouting) {
+                Column {
+                    Text(stringResource(R.string.nav_rerouting), color = GoldAccent, fontSize = TextSize.headline, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.nav_rerouting_detail), color = OnSurface.copy(alpha = 0.7f), fontSize = TextSize.body)
+                }
+            } else if (turn != null) {
+                Icon(turn.arrow, contentDescription = turn.action, tint = GoldAccent, modifier = Modifier.size(56.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(turn.distance, color = OnSurface, fontSize = TextSize.hero, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+                    Text(turn.label, color = OnSurface, fontSize = TextSize.title, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            } else {
+                Text(navState.destinationName, color = OnSurface, fontSize = TextSize.bodyLarge, fontWeight = FontWeight.Medium)
+            }
+        }
+        navState.thenTurn?.takeIf { !navState.rerouting }?.let { then ->
+            Row(
+                modifier = Modifier.fillMaxWidth().background(DarkSurfaceElevated).padding(horizontal = Space.l, vertical = Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                Text(stringResource(R.string.nav_turn_then), color = OnSurface.copy(alpha = 0.7f), fontSize = TextSize.body)
+                Icon(then.arrow, contentDescription = then.action, tint = GoldAccent, modifier = Modifier.size(22.dp))
+                Text(then.label, color = OnSurface, fontSize = TextSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+        }
+        navState.nextStopName?.let {
+            Text(
+                text = stringResource(R.string.nav_next_stop, it),
+                color = com.recon.dash.ui.theme.TileBlue, fontSize = TextSize.small, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
+            )
+        }
+        camera()
+    }
+}
+
+/** Destination reached. We linger here (the map stays on it) until the rider taps Done. */
+@Composable
+private fun ArrivedCard(navState: NavDisplayState) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.l))
+            .background(SuccessContainer.copy(alpha = 0.96f))
+            .padding(Space.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.nav_ended), color = Success, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
+        Text(navState.destinationName, color = OnSurface, fontSize = TextSize.body)
+        navState.summary?.let { s ->
+            Spacer(Modifier.height(Space.l))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                SummaryStat(stringResource(R.string.nav_stat_distance), formatSummaryDistance(s.distanceMeters))
+                SummaryStat(stringResource(R.string.nav_stat_time), formatSummaryDuration(s.durationSeconds))
+                SummaryStat(stringResource(R.string.nav_stat_avg_speed), "${s.avgSpeedKmh.toInt()} km/h")
+                s.fuelLitres?.let { SummaryStat(stringResource(R.string.nav_stat_fuel), com.recon.dash.data.formatLitres(it)) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -400,7 +435,7 @@ private fun SpeedLimitSign(limit: com.recon.dash.speed.SpeedLimit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(56.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(if (limit.estimated) SpeedSignRedEstimated else SpeedSignRed)
                 .padding(Space.xs)

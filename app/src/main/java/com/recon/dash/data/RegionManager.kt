@@ -88,7 +88,8 @@ data class RegionManifest(
 
 sealed class DownloadState {
     object Idle : DownloadState()
-    data class Downloading(val progress: Float, val regionName: String) : DownloadState()
+    /** [progress] is of everything asked for; [kind] is the part being fetched now, null until it is known. */
+    data class Downloading(val progress: Float, val regionName: String, val kind: RegionAsset? = null) : DownloadState()
     /** Until there is a connection it may use; it starts, or goes on, by itself. */
     data class Waiting(val regionName: String) : DownloadState()
     data class Complete(val regionName: String) : DownloadState()
@@ -325,7 +326,7 @@ class RegionManager @Inject constructor(
                 try {
                     onUsableNetwork(waiting = { report(job, DownloadState.Waiting(title)) }) { link ->
                         install(k, info, title, link) { bytes ->
-                            report(job, DownloadState.Downloading(((done + bytes) / total).coerceIn(0f, 1f), title))
+                            report(job, DownloadState.Downloading(((done + bytes) / total).coerceIn(0f, 1f), title, k))
                         }
                     }
                     done += info.bytes

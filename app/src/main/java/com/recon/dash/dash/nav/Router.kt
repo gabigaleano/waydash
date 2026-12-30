@@ -141,7 +141,7 @@ class Router(private val context: Context) {
         /** Pure request builder (JVM-testable). */
         internal fun buildRequest(
             from: GeoPoint, to: GeoPoint, options: RouteOptions, fromHeading: Float?, via: List<Via> = emptyList(),
-            language: String = java.util.Locale.getDefault().language,
+            language: String = java.util.Locale.getDefault().language, turnPenaltyS: Int? = null,
         ): String {
             val root = JSONObject()
             val locations = org.json.JSONArray()
@@ -177,6 +177,8 @@ class Router(private val context: Context) {
                 moto.put("use_curvature", if (options.allowGravel) minOf(mode.useCurvature, MAX_CURVATURE_WITH_GRAVEL) else mode.useCurvature)
             }
             moto.put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
+            // Weighs each change of street in the choice only; the times shown leave it out.
+            if (turnPenaltyS != null) moto.put("maneuver_penalty", turnPenaltyS)
             costingOptions.put("motorcycle", moto)
             root.put("costing_options", costingOptions)
 
@@ -241,6 +243,7 @@ class Router(private val context: Context) {
      *                    the opposite direction of the road and start the new route with a U-turn,
      *                    which the rider rides away from → off-route again → reroute loop.
      * @param via places to pass through on the way, in order (stops, and points of a road to keep to).
+     * @param turnPenaltyS seconds a change of street counts for, to get a route with fewer turns.
      */
     suspend fun route(
         from: GeoPoint,
@@ -248,6 +251,7 @@ class Router(private val context: Context) {
         options: RouteOptions = RouteOptions(),
         fromHeading: Float? = null,
         via: List<Via> = emptyList(),
+        turnPenaltyS: Int? = null,
     ): RouterResult = withContext(Dispatchers.IO) {
         val eng = engine
         if (eng == null || !isReady) {
@@ -257,7 +261,7 @@ class Router(private val context: Context) {
         }
 
         try {
-            val requestJson = buildRequest(from, to, options, fromHeading, via, appLanguage(context))
+            val requestJson = buildRequest(from, to, options, fromHeading, via, appLanguage(context), turnPenaltyS)
             // The native route() call is blocking and cannot be interrupted. We run it in a child
             // coroutine and abandon it via withTimeoutOrNull: the caller is freed after the timeout
             // (no request pile-up), though the orphaned native thread runs to completion in the
@@ -377,7 +381,8 @@ internal object ValhallaTripParser {
         // the haversine cumulative[] array (built below) via the maneuver's shape index.
         data class RawManeuver(val type: ManeuverType, val instruction: String,
                                val beginIdx: Int, val exitCount: Int, val valhallaLengthM: Double,
-                               val streetName: String, val verbalAlert: String, val verbalPre: String)
+                               val streetName: String, val verbalAlert: String, val verbalPre: String,
+                               val sign: String, val isExit: Boolean)
         val raw = ArrayList<RawManeuver>()
         var realisticSeconds = 0.0
         val maneuverStartSeconds = ArrayList<Double>() // realistic elapsed time at each maneuver
@@ -410,7 +415,9 @@ internal object ValhallaTripParser {
                     } ?: ""
                     raw.add(RawManeuver(type, instruction, beginIdx, exitCount, lengthM, streetName,
                         verbalAlert = m.optString("verbal_transition_alert_instruction", ""),
-                        verbalPre = m.optString("verbal_pre_transition_instruction", "")))
+                        verbalPre = m.optString("verbal_pre_transition_instruction", ""),
+                        sign = signText(m.optJSONObject("sign")),
+                        isExit = m.optInt("type") in 20..21))   // kExitRight / kExitLeft
                     maneuverStartSeconds.add(realisticSeconds)
                     val time = m.optDouble("time", 0.0)
                     realisticSeconds += if (!freeFlow) time else EtaModel.segmentSeconds(
@@ -442,6 +449,8 @@ internal object ValhallaTripParser {
                 streetName = rm.streetName,
                 verbalAlert = rm.verbalAlert,
                 verbalPre = rm.verbalPre,
+                sign = rm.sign,
+                isExit = rm.isExit,
             )
         }
 
@@ -472,6 +481,12 @@ internal object ValhallaTripParser {
      *   slight-right group = kSlightRight/kStayRight/kExitRight/kMergeRight
      *   slight-left group  = kSlightLeft/kStayLeft/kExitLeft/kMergeLeft
      */
+    /** The most useful line of a sign: the road it leads to, the exit number, or the place. */
+    internal fun signText(sign: org.json.JSONObject?): String =
+        listOf("exit_branch_elements", "exit_number_elements", "exit_toward_elements").firstNotNullOfOrNull { key ->
+            sign?.optJSONArray(key)?.optJSONObject(0)?.optString("text")?.takeIf { it.isNotBlank() }
+        } ?: ""
+
     private fun mapValhallaType(type: Int): ManeuverType = when (type) {
         1, 2, 3 -> ManeuverType.DEPART                 // kStart / kStartRight / kStartLeft
         4, 5, 6 -> ManeuverType.ARRIVE                 // kDestination variants

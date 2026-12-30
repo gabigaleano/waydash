@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Install status of one region asset, for the UI. */
-data class AssetStatus(val installed: Boolean, val updateAvailable: Boolean)
+data class AssetStatus(val installed: Boolean, val updateAvailable: Boolean, val version: String? = null)
 
 @HiltViewModel
 class RegionDownloadViewModel @Inject constructor(
@@ -60,7 +60,7 @@ class RegionDownloadViewModel @Inject constructor(
     fun delete(kind: RegionAsset) = viewModelScope.launch { regionManager.clear(kind); refresh() }
 
     private fun statusMap() = RegionAsset.entries.associateWith {
-        AssetStatus(regionManager.isInstalled(it), regionManager.updateAvailable(it))
+        AssetStatus(regionManager.isInstalled(it), regionManager.updateAvailable(it), regionManager.installedVersion(it))
     }
 
     private fun refresh() {
