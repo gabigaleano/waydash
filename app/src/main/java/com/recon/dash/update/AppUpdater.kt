@@ -122,10 +122,47 @@ class AppUpdater @Inject constructor(
             return when (val status = conn.responseCode) {
                 200 -> conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
                 404 -> null
-                else -> throw IOException("HTTP $status")
+                else -> {
+                    DebugLog.w(TAG) { "HTTP $status, asking the releases page" }
+                    latestFromPage()
+                }
             }
         } finally {
             conn.disconnect()
+        }
+    }
+
+    /**
+     * GitHub answers 60 anonymous requests an hour per address, and many riders can share one with
+     * their provider's other clients. Its releases page has no such limit: it sends to the latest
+     * version, and the installer's name follows from that.
+     */
+    private fun latestFromPage(): String? {
+        val page = BuildConfig.RELEASES_PAGE
+        val tag = open("$page/latest").run {
+            instanceFollowRedirects = false
+            try {
+                if (responseCode !in 300..399) throw IOException("releases page: HTTP $responseCode")
+                AppRelease.tagIn(getHeaderField("Location"))
+            } finally {
+                disconnect()
+            }
+        } ?: return null
+        val name = AppRelease.apkName(tag, BuildConfig.DEBUG)
+        val url = "$page/download/$tag/$name"
+        return open(url).run {
+            requestMethod = "HEAD"
+            // Compressed, it would come without its size.
+            setRequestProperty("Accept-Encoding", "identity")
+            try {
+                when (responseCode) {
+                    200 -> if (contentLengthLong > 0) AppRelease.json(tag, name, url, contentLengthLong) else throw IOException("no size")
+                    404 -> null
+                    else -> throw IOException("installer: HTTP $responseCode")
+                }
+            } finally {
+                disconnect()
+            }
         }
     }
 

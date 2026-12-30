@@ -44,6 +44,23 @@ data class AppRelease(
             )
         }.getOrNull()
 
+        /** "v0.2.0" from where the releases page sends to for its latest one; null when there is none. */
+        fun tagIn(location: String?): String? =
+            location?.substringAfter("/releases/tag/", "")?.takeIf { TAG.matches(it) }
+
+        /** The installer's name in every release: the releases page is not asked for the list. */
+        fun apkName(tag: String, debug: Boolean): String =
+            "Waydash-${tag.removePrefix("v")}${if (debug) "-debug" else ""}.apk"
+
+        /** What [parse] reads, for a release found without GitHub's own answer: no notes and no checksum. */
+        fun json(tag: String, apkName: String, apkUrl: String, sizeBytes: Long): String = JSONObject()
+            .put("tag_name", tag)
+            .put("assets", org.json.JSONArray().put(JSONObject()
+                .put("name", apkName).put("browser_download_url", apkUrl).put("size", sizeBytes)))
+            .toString()
+
+        private val TAG = Regex("v?[0-9]+(\\.[0-9]+)*")
+
         /** "0.12.1-beta" → 0, 12, 1. */
         private fun numbers(version: String): List<Int> =
             version.substringBefore('-').split('.').map { it.toIntOrNull() ?: return emptyList() }

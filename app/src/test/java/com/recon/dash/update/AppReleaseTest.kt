@@ -37,6 +37,26 @@ class AppReleaseTest {
         assertEquals("Novedades\n• Voz con calles\n• Clima", AppRelease.parse(json(body = body, assets = arrayOf(asset("a.apk"))), false)?.notes)
     }
 
+    @Test fun `the releases page gives the version`() {
+        val base = "https://github.com/gabigaleano/waydash/releases"
+        assertEquals("v0.1.2", AppRelease.tagIn("$base/tag/v0.1.2"))
+        // Where it sends to with nothing published.
+        assertNull(AppRelease.tagIn(base))
+        assertNull(AppRelease.tagIn("https://github.com/login?return_to=x"))
+        assertNull(AppRelease.tagIn("$base/tag/v0.1.2/../../x"))
+        assertNull(AppRelease.tagIn(null))
+    }
+
+    @Test fun `a release found on the page reads like GitHub's`() {
+        for (debug in listOf(false, true)) {
+            val name = AppRelease.apkName("v0.1.2", debug)
+            assertEquals(if (debug) "Waydash-0.1.2-debug.apk" else "Waydash-0.1.2.apk", name)
+            val json = AppRelease.json("v0.1.2", name, "https://example.test/$name", 25_759_460)
+            assertEquals(AppRelease("0.1.2", "", "https://example.test/$name", 25_759_460, null), AppRelease.parse(json, debug))
+            assertNull(AppRelease.parse(json, !debug))
+        }
+    }
+
     @Test fun `versions compare by number`() {
         fun newer(a: String, b: String) = AppRelease(a, "", "", 1, null).isNewerThan(b)
         assertTrue(newer("0.10.0", "0.9.3"))
