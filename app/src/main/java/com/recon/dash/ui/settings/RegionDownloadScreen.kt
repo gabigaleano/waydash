@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,12 +33,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.DownloadState
 import com.recon.dash.data.RegionAsset
 import com.recon.dash.ui.theme.DarkBackground
-import com.recon.dash.ui.theme.Success
 import com.recon.dash.ui.theme.Error
 import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
 import com.recon.dash.ui.theme.OnSurfaceDim
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun RegionDownloadScreen(
@@ -84,45 +88,36 @@ fun RegionDownloadScreen(
         Spacer(Modifier.height(Space.l))
 
         if (manifest == null) {
-            StatusCard(
-                if (manifestError) stringResource(R.string.settings_maps_load_error)
-                else stringResource(R.string.settings_maps_loading),
-                if (manifestError) Error else OnSurfaceDim,
-            )
+            if (manifestError) StateCard(Icons.Rounded.ErrorOutline, Error, stringResource(R.string.settings_maps_load_error))
+            else StateCard(Icons.Rounded.Download, OnSurfaceDim, stringResource(R.string.settings_maps_loading))
             if (manifestError) TextButton(onClick = { viewModel.loadManifest() }) { Text(stringResource(R.string.settings_maps_retry), color = GoldAccent) }
             return@Column
         }
         val m = manifest!!
 
-        // Live download status
-        when (val s = downloadState) {
-            is DownloadState.Downloading -> {
-                DownloadProgressCard(s)
+        val parts = status.filterKeys { m.asset(it) != null }
+        val noneInstalled = parts.values.none { it.installed }
+        val pending = parts.filterValues { !it.installed || it.updateAvailable }.keys
+
+        RegionStateCard(m, status, downloadState, installedSizeMb, allowMobileData, onDownload = { viewModel.downloadMissing() })
+        when (downloadState) {
+            is DownloadState.Downloading ->
                 TextButton(onClick = { viewModel.cancel() }) { Text(stringResource(R.string.settings_maps_pause), color = OnSurface.copy(alpha = 0.6f)) }
-                Spacer(Modifier.height(Space.s))
-            }
-            is DownloadState.Waiting -> {
-                StatusCard(stringResource(if (allowMobileData) R.string.map_update_waiting_any else R.string.map_update_waiting), GoldAccent)
+            is DownloadState.Waiting ->
                 TextButton(onClick = { viewModel.cancel() }) { Text(stringResource(R.string.settings_maps_cancel), color = OnSurface.copy(alpha = 0.6f)) }
-                Spacer(Modifier.height(Space.s))
-            }
-            is DownloadState.Complete -> { StatusCard(stringResource(R.string.settings_maps_installed, s.regionName), Success); Spacer(Modifier.height(Space.l)) }
-            is DownloadState.Failed -> { StatusCard(s.message, Error); Spacer(Modifier.height(Space.l)) }
             else -> {}
         }
+        if (busy || !noneInstalled || downloadState is DownloadState.Failed) Spacer(Modifier.height(Space.s))
 
-        val allInstalled = status.values.all { it.installed }
-        val anyUpdate = status.values.any { it.updateAvailable }
-        if (!allInstalled || anyUpdate) {
-            val neededMb = status.filterValues { !it.installed || it.updateAvailable }.keys.sumOf { m.asset(it)?.sizeMb ?: 0 }
-            Button(
+        if (pending.isNotEmpty()) {
+            // With part of it on the phone, the card above has the button.
+            if (noneInstalled && !busy) Button(
                 onClick = { viewModel.downloadMissing() },
-                enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = GoldAccent, contentColor = Color.Black),
             ) {
                 Text(
-                    if (anyUpdate && allInstalled) stringResource(R.string.settings_maps_update_region, region) else stringResource(R.string.settings_maps_download_all, region, fmtSize(neededMb)),
+                    stringResource(R.string.settings_maps_download_all, region, fmtSize(pending.sumOf { m.asset(it)?.sizeMb ?: 0 })),
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -141,27 +136,13 @@ fun RegionDownloadScreen(
         )
         Spacer(Modifier.height(Space.l))
 
-        // Total installed
-        if (installedSizeMb > 0) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm))
-                    .background(DarkSurface).padding(Space.l),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Weighted: with a large font the version beside it would get what is left.
-                Text(stringResource(R.string.settings_maps_on_device, fmtSize(installedSizeMb)), color = Success, fontSize = TextSize.body, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f).padding(end = Space.s))
-                Text(stringResource(R.string.settings_maps_data_version, m.version), color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
-            }
-            Spacer(Modifier.height(Space.l))
-        }
-
         SectionLabel(stringResource(R.string.settings_maps_section_map))
         AssetCard(
             title = stringResource(R.string.settings_maps_map_title, region),
             subtitle = stringResource(R.string.settings_maps_map_subtitle, fmtSize(m.map.sizeMb)),
             installed = status[RegionAsset.MAP]?.installed == true,
             updateAvailable = status[RegionAsset.MAP]?.updateAvailable == true,
+            version = status[RegionAsset.MAP]?.version,
             busy = busy,
             deleteTitle = stringResource(R.string.settings_maps_delete_map_title, region),
             deleteBody = stringResource(R.string.settings_maps_delete_map_body),
@@ -176,6 +157,7 @@ fun RegionDownloadScreen(
             subtitle = stringResource(R.string.settings_maps_routing_subtitle, fmtSize(m.routing.sizeMb), region),
             installed = status[RegionAsset.ROUTING]?.installed == true,
             updateAvailable = status[RegionAsset.ROUTING]?.updateAvailable == true,
+            version = status[RegionAsset.ROUTING]?.version,
             busy = busy,
             deleteTitle = stringResource(R.string.settings_maps_delete_routing_title, region),
             deleteBody = stringResource(R.string.settings_maps_delete_routing_body),
@@ -190,6 +172,7 @@ fun RegionDownloadScreen(
                 subtitle = stringResource(R.string.settings_maps_search_subtitle, fmtSize(s.sizeMb), fmtSize(s.installedMb)),
                 installed = status[RegionAsset.SEARCH]?.installed == true,
                 updateAvailable = status[RegionAsset.SEARCH]?.updateAvailable == true,
+                version = status[RegionAsset.SEARCH]?.version,
                 busy = busy,
                 deleteTitle = stringResource(R.string.settings_maps_delete_search_title),
                 deleteBody = stringResource(R.string.settings_maps_delete_search_body),
@@ -219,6 +202,7 @@ private fun AssetCard(
     subtitle: String,
     installed: Boolean,
     updateAvailable: Boolean,
+    version: String?,
     busy: Boolean,
     deleteTitle: String,
     deleteBody: String,
@@ -236,6 +220,9 @@ private fun AssetCard(
             // On its own line: beside a long title it was squeezed to one letter per line.
             if (updateAvailable) Text(stringResource(R.string.settings_maps_update_available), color = GoldAccent, fontSize = TextSize.caption)
             Text(subtitle, color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
+            if (installed && version != null) {
+                Text(stringResource(R.string.settings_maps_data_version, dataDate(version)), color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.caption)
+            }
         }
         when {
             busy -> Text("…", color = OnSurface.copy(alpha = 0.4f), fontSize = TextSize.small)
@@ -253,26 +240,7 @@ private fun AssetCard(
     )
 }
 
-@Composable
-private fun DownloadProgressCard(state: DownloadState.Downloading) {
-    Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(DarkSurface).padding(Space.l),
-    ) {
-        Text(stringResource(R.string.settings_maps_downloading, state.regionName), color = OnSurface, fontSize = TextSize.body)
-        Spacer(Modifier.height(Space.s))
-        LinearProgressIndicator(
-            progress = { state.progress },
-            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(Radius.hairline)),
-            color = GoldAccent, trackColor = DarkBackground,
-        )
-        Spacer(Modifier.height(Space.xxs))
-        Text("${(state.progress * 100).toInt()}%", color = OnSurface.copy(alpha = 0.5f), fontSize = TextSize.caption)
-    }
-}
-
-@Composable
-private fun StatusCard(message: String, color: Color) {
-    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(color.copy(alpha = 0.1f)).padding(Space.m)) {
-        Text(message, color = color, fontSize = TextSize.small)
-    }
-}
+/** "20261226" as a date the rider can read; anything else as it comes. */
+internal fun dataDate(version: String, locale: Locale = Locale.getDefault()): String = runCatching {
+    LocalDate.parse(version, DateTimeFormatter.BASIC_ISO_DATE).format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
+}.getOrDefault(version)

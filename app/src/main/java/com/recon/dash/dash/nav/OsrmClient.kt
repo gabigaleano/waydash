@@ -99,6 +99,9 @@ object OsrmClient {
                                 instruction = buildInstruction(type, name),
                                 location = p,
                                 cumulativeMeters = nearestCum(p, geometry, cum),
+                                sign = step.optString("name").ifBlank { step.optString("ref") }
+                                    .ifBlank { step.optString("destinations").substringBefore(':').substringBefore(',') },
+                                isExit = man.optString("type") == "off ramp",
                             )
                         )
                     }

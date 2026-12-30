@@ -73,6 +73,10 @@ data class Maneuver(
     /** Valhalla's spoken cue for the turn itself. When the next turn follows right after, it already
      *  says both ("Gire a la derecha. Luego, gire a la izquierda."). Empty when not from Valhalla. */
     val verbalPre: String = "",
+    /** What the road sign says ("AU7"), for the phone's turn card; empty when there is none on record. */
+    val sign: String = "",
+    /** Leaves a motorway or trunk road. */
+    val isExit: Boolean = false,
 ) {
     /**
      * Dash maneuver glyph byte for the big arrow (05 02), per the rider's calibration table below.

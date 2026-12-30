@@ -2,14 +2,20 @@ package com.recon.dash.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.service.notification.NotificationListenerService
+import com.recon.dash.R
 import com.recon.dash.util.DebugLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 data class NowPlaying(
     val title: String,
@@ -20,7 +26,9 @@ data class NowPlaying(
 
 /**
  * Listens to active media sessions (Spotify, YT Music, any player) via
- * MediaSessionManager. Requires NotificationListenerService permission.
+ * MediaSessionManager. Android asks for notification access for that, which only the test builds
+ * declare. Without it the song is unknown: [nowPlaying] just says that music plays, enough for the
+ * dash to open its Music screen.
  *
  * Exposes [nowPlaying] as a StateFlow that the DashViewModel reads and
  * forwards to the dash's media widget at 1 Hz.
@@ -28,6 +36,9 @@ data class NowPlaying(
 object MediaSessionListener {
 
     private const val TAG = "MediaSessionListener"
+    private const val LISTENER = "com.recon.dash.media.MediaNotificationListener"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var unnamedJob: Job? = null
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     val nowPlaying = _nowPlaying.asStateFlow()
@@ -40,8 +51,13 @@ object MediaSessionListener {
         pickBestController(controllers)
     }
 
+    /** The service that needs notification access, null in the published app: it has none. */
+    fun listener(context: Context): ComponentName? = ComponentName(context, LISTENER)
+        .takeIf { runCatching { context.packageManager.getServiceInfo(it, 0) }.isSuccess }
+
     fun start(context: Context) {
-        val componentName = ComponentName(context, MediaNotificationListener::class.java)
+        unnamedJob?.cancel()
+        val componentName = listener(context) ?: return startUnnamed(context)
         val sm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         sessionManager = sm ?: return
 
@@ -51,10 +67,20 @@ object MediaSessionListener {
             DebugLog.i(TAG) { "Started listening for media sessions" }
         } catch (e: SecurityException) {
             DebugLog.w(TAG) { "NotificationListener permission not granted: ${e.message}" }
+            startUnnamed(context)
+        }
+    }
+
+    private fun startUnnamed(context: Context) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        DebugLog.i(TAG) { "No access to the song: only whether music plays" }
+        unnamedJob = scope.launch {
+            unnamedMusic(audio.musicPlaying(), context.getString(R.string.music_unnamed)).collect { _nowPlaying.value = it }
         }
     }
 
     fun stop() {
+        unnamedJob?.cancel(); unnamedJob = null
         sessionManager?.removeOnActiveSessionsChangedListener(sessionListener)
         detachController()
         sessionManager = null

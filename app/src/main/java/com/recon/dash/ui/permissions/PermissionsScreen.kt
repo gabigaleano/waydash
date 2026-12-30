@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.recon.dash.media.MediaSessionListener
 import com.recon.dash.ui.theme.DarkBackground
 import com.recon.dash.ui.theme.Warning
 import com.recon.dash.ui.theme.Success
@@ -50,7 +51,9 @@ fun PermissionsScreen(
     val context = LocalContext.current
     var locationGranted by remember { mutableStateOf(false) }
     var bgLocationGranted by remember { mutableStateOf(false) }
-    var notifListenerGranted by remember { mutableStateOf(false) }
+    // Only the test builds have the service that needs it.
+    val usesListener = remember { MediaSessionListener.listener(context) != null }
+    var notifListenerGranted by remember { mutableStateOf(!usesListener) }
     var notifPostGranted by remember { mutableStateOf(true) }
     // Phone (call notifications on the dash) is OPTIONAL — it does NOT gate "Continue".
     var phoneGranted by remember { mutableStateOf(false) }
@@ -60,7 +63,7 @@ fun PermissionsScreen(
             android.content.pm.PackageManager.PERMISSION_GRANTED
         bgLocationGranted = context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        notifListenerGranted = Settings.Secure.getString(
+        notifListenerGranted = !usesListener || Settings.Secure.getString(
             context.contentResolver, "enabled_notification_listeners"
         )?.contains(context.packageName) == true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -171,12 +174,14 @@ fun PermissionsScreen(
                 }
             },
         ))
-        add(PermissionItem(
-            title = stringResource(R.string.perm_listener_title),
-            description = stringResource(R.string.perm_listener_desc),
-            granted = notifListenerGranted,
-            action = { openListenerSettings() },
-        ))
+        if (usesListener) {
+            add(PermissionItem(
+                title = stringResource(R.string.perm_listener_title),
+                description = stringResource(R.string.perm_listener_desc),
+                granted = notifListenerGranted,
+                action = { openListenerSettings() },
+            ))
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(PermissionItem(
                 title = stringResource(R.string.perm_notifications_title),
