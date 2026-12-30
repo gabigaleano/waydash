@@ -14,6 +14,8 @@ import java.net.URL
  * tolls ("Exclude flag combination is not supported"), so a rider who avoids them is routed by the
  * public Valhalla of FOSSGIS, with the very request the offline engine gets. If that one doesn't
  * answer, OSRM: a route that may have tolls, and says so ([ChosenRoute.mayHaveUnwantedToll]).
+ * The same when it only gets rid of the tolls by ferry: Buenos Aires to Montevideo came out as
+ * 213 km straight across the river, every bridge into Uruguay having a toll.
  */
 object OnlineRouter {
     private const val TAG = "OnlineRouter"
@@ -47,7 +49,11 @@ object OnlineRouter {
         options: RouteOptions, valhalla: suspend () -> List<Route>, osrm: suspend () -> RouterResult,
     ): RouterResult {
         val routes = if (options.avoidTolls) ChosenRoute.withoutTolls(valhalla(), options) else emptyList()
-        return if (routes.isEmpty()) osrm() else RouterResult.Success(routes.first(), routes.drop(1))
+        val byRoad = routes.filterNot { it.hasFerry }
+        if (byRoad.isNotEmpty()) return RouterResult.Success(byRoad.first(), byRoad.drop(1))
+        val other = osrm()
+        // By ferry is still better than no route.
+        return if (other is RouterResult.Failure && routes.isNotEmpty()) RouterResult.Success(routes.first(), routes.drop(1)) else other
     }
 
     /** Empty when it fails, for whatever reason. */

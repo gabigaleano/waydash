@@ -472,6 +472,7 @@ internal object ValhallaTripParser {
             // Only meaningful when totalSeconds IS the per-maneuver sum (not Valhalla's fallback).
             maneuverStartSeconds = if (realisticSeconds > 0) maneuverStartSeconds.toDoubleArray() else DoubleArray(0),
             hasToll = summary?.takeIf { it.has("has_toll") }?.optBoolean("has_toll"),
+            hasFerry = summary?.optBoolean("has_ferry") == true,
         )
     }
 

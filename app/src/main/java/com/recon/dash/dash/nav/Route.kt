@@ -138,6 +138,8 @@ class Route(
     val maneuverStartSeconds: DoubleArray = DoubleArray(0),
     /** Goes through a toll the map knows of; null when the router doesn't say (online). */
     val hasToll: Boolean? = null,
+    /** It crosses water by ferry; false also when the router doesn't say. */
+    val hasFerry: Boolean = false,
 ) {
     val destination: GeoPoint? get() = geometry.lastOrNull()
 
