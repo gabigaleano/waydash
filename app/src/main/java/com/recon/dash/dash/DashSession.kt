@@ -75,7 +75,6 @@ class DashSession(
     @Volatile private var mediaPlaying = false
     /** Bumped on every media change so the sender pushes it at once instead of waiting. */
     @Volatile private var mediaRevision = 0
-    @Volatile private var callerName: String? = null
 
     fun updateNowPlaying(title: String?, album: String, artist: String, playing: Boolean = true) {
         val t = title?.takeIf { it.isNotBlank() }
@@ -87,12 +86,6 @@ class DashSession(
         mediaAlbum = album
         mediaArtist = artist
         mediaPlaying = playing
-    }
-
-    fun updateCall(caller: String?) {
-        val c = caller?.takeIf { it.isNotBlank() }
-        if (c != callerName) DebugLog.i(TAG) { "CALL → dash: ${if (c != null) "incoming" else "cleared"}" }
-        callerName = c
     }
 
     // Live nav-info pushed to the dash bubble at ~1 Hz (set by NavEngine output).
@@ -534,14 +527,7 @@ class DashSession(
         mediaInfoJob?.cancel()
         sentMediaRevision = -1   // fresh session: push the current track right away
         mediaInfoJob = scope.launch(Dispatchers.IO) {
-            var previousCaller: String? = null
             while (isActive && _state.value == DashState.STREAMING) {
-                val caller = callerName
-                when {
-                    caller != null -> runCatching { socket?.send(DashCommands.callNotify(caller)) }
-                    previousCaller != null -> runCatching { socket?.send(DashCommands.callClear()) }
-                }
-                previousCaller = caller
                 // Same sequence as the official app: 05 17 → 05 0D → 05 58, then 05 17 + 05 19
                 // (play state). Pushed at once on change, refreshed every ~5 s otherwise.
                 val rev = mediaRevision

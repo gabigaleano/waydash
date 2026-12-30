@@ -453,7 +453,6 @@ class DashViewModel @Inject constructor(
         bridge?.stopNavigation()
         bridge = null
         MediaSessionListener.stop()
-        com.recon.dash.media.CallStateListener.stop()
         renderJob?.cancel(); renderJob = null
         stateCollectJob?.cancel(); stateCollectJob = null
         wifiCollectJob?.cancel(); wifiCollectJob = null
@@ -532,7 +531,6 @@ class DashViewModel @Inject constructor(
         val b = NavDashBridge(sess, viewModelScope)
         bridge = b
         MediaSessionListener.start(context)
-        com.recon.dash.media.CallStateListener.start(context)
         b.startMediaForwarding()
         observeNavSession(b)
         sess.startStreaming()

@@ -304,16 +304,6 @@ object DashCommands {
     fun mediaPlayState(playing: Boolean): ByteArray =
         K1GPacket.build(K1GPacket.tlv(0x05, 0x19, if (playing) 0x55 else 0xAA))
 
-    /** 05 22: NUL-terminated caller display name. */
-    fun callNotify(callerName: String): ByteArray =
-        K1GPacket.build(
-            K1GPacket.tlv(0x05, 0x22, mediaField(callerName) + 0x00.toByte()),
-        )
-
-    /** Clears a previously repeated 05 22 call card. */
-    fun callClear(): ByteArray =
-        K1GPacket.build(K1GPacket.tlv(0x05, 0x22, byteArrayOf(0x00)))
-
     private fun indexOf(haystack: ByteArray, needle: ByteArray, fromEnd: Boolean = false): Int {
         val range = if (fromEnd) (haystack.size - needle.size downTo 0) else (0..haystack.size - needle.size)
         outer@ for (i in range) {
