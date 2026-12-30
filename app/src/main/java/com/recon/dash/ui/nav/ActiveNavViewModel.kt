@@ -56,24 +56,22 @@ data class RideSummary(
 data class NavDisplayState(
     val etaText: String = "--",
     val remainingText: String = "",
-    val distToTurnText: String = "",
-    val nextInstruction: String? = null,
+    /** The hour of arrival on the phone's clock; empty until there is a route. */
+    val arrivalText: String = "",
+    val turn: TurnView? = null,
+    /** The turn right after [turn], when there is no time to look twice. */
+    val thenTurn: TurnView? = null,
     val destinationName: String = "",
     /** The next place the rider chose to stop at on the way, null with none left. */
     val nextStopName: String? = null,
-    val currentStreet: String = "",
     val arrived: Boolean = false,
     /** Populated once on arrival so the screen can show a route summary instead of going blank. */
     val summary: RideSummary? = null,
     val offRoute: Boolean = false,
     /** Off-route confirmed and a new route is being computed — the card shows "Rerouting…". */
     val rerouting: Boolean = false,
-    /** Posted limit for the stretch the rider is on (offline OSM data), null when unknown. */
-    val speedLimit: com.recon.dash.speed.SpeedLimit? = null,
     /** Current GPS speed in km/h, null while not moving / no fix. */
     val currentSpeedKmh: Int? = null,
-    /** Riding above [speedLimit] (with a small tolerance). */
-    val overSpeedLimit: Boolean = false,
     /**
      * True when the OS Battery Saver is ON. On Samsung One UI, Battery Saver throttles screen-off
      * GPS delivery to ~20s network-only batches (verified 2026-08-02) — devastating for nav — and
@@ -314,8 +312,12 @@ class ActiveNavViewModel @Inject constructor(
 
     @Volatile private var cameras: RouteCameras? = null
     val cameraPins = navSessionManager.cameraPins
-    private val _cameraAlert = MutableStateFlow<String?>(null)
-    val cameraAlert = _cameraAlert.asStateFlow()
+    val cameraAlert = navSessionManager.cameraAlert
+    /** How much of the warning stretch is behind: 0 as it starts, 1 at the camera. */
+    private val _cameraNear = MutableStateFlow(0f)
+    val cameraNear = _cameraNear.asStateFlow()
+    /** The limit to show, as on the dash: a camera's own while its warning is on. */
+    val speedSign = navSessionManager.speedSign
 
     /** When each camera was last ahead, so a reroute next to it does not repeat the warning. */
     private val cameraSeenMs = HashMap<GeoPoint, Long>()
@@ -354,20 +356,20 @@ class ActiveNavViewModel @Inject constructor(
         val next = list.firstOrNull { it.alongMeters >= traveled }
         val meters = (next?.alongMeters ?: 0.0) - traveled
         val limit = next?.let { c -> speedProfile?.takeIf { it.routeId == r.routeId }?.at(c.alongMeters)?.kmh }
-        if (next == null || meters > com.recon.dash.camera.Cameras.warnMeters(next.camera, limit)) {
+        val warnFrom = next?.let { com.recon.dash.camera.Cameras.warnMeters(it.camera, limit).toDouble() } ?: 0.0
+        if (next == null || meters > warnFrom) {
             clearCameraAlert()
             return
         }
         val cam = next.camera
+        _cameraNear.value = if (warnFrom > 0) (1 - meters / warnFrom).toFloat().coerceIn(0f, 1f) else 1f
         val words = when {
             cam.red && cam.speed -> R.string.nav_camera_both
             cam.red -> R.string.nav_camera_red
             else -> R.string.nav_camera_speed
         }
         val distance = "${Math.round(meters / 10) * 10} m"
-        val max = cam.maxKmh?.let { context.getString(R.string.nav_camera_max, it) } ?: ""
-        _cameraAlert.value = context.getString(words, distance) + max
-        // The dash pill gives the distance only: its limit goes on the sign beside it.
+        // The alert gives the distance only: its limit goes on the sign beside it.
         navSessionManager.setCameraAlert(NavSessionManager.CameraAlert(cam.red, cam.speed, distance, cam.maxKmh))
 
         val now = System.currentTimeMillis()
@@ -380,7 +382,6 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     private fun clearCameraAlert() {
-        _cameraAlert.value = null
         navSessionManager.setCameraAlert(null)
     }
 
@@ -628,9 +629,12 @@ class ActiveNavViewModel @Inject constructor(
         }
     }
 
-    /** [planned]: follow this one instead of asking the router. */
+    private val straightOn = com.recon.dash.dash.nav.StraightOn()
+
+    /** [planned]: follow this one instead of asking the router. [leftRoute]: the rider went another way. */
     private suspend fun computeRoute(
         from: GeoPoint, isReroute: Boolean = false, heading: Float? = null, planned: NavSessionManager.PlannedRoute? = null,
+        leftRoute: Boolean = false,
     ) {
         val to = GeoPoint(destLat, destLng)
         val stops = navSessionManager.stops.value.map { it.location }
@@ -657,12 +661,15 @@ class ActiveNavViewModel @Inject constructor(
             // stops are never dropped behind their back.
             navSessionManager.setStops(navSessionManager.stops.value.filterNot { it.isFuel })
             android.widget.Toast.makeText(context, context.getString(R.string.nav_fuel_stops_failed), android.widget.Toast.LENGTH_LONG).show()
-            return computeRoute(from, isReroute, heading)
+            return computeRoute(from, isReroute, heading, leftRoute = leftRoute)
         }
         if (result is RouterResult.Failure && stops.isNotEmpty()) {
             android.widget.Toast.makeText(context, context.getString(R.string.nav_stops_failed), android.widget.Toast.LENGTH_LONG).show()
         }
-        if (planned == null && chosen != null && result is RouterResult.Success) {
+        // Turns not taken, one after another: the rider is choosing another way than the one picked before.
+        val keepChosen = chosen != null && !(leftRoute && straightOn.ignored > 0)
+        val usual = (result as? RouterResult.Success)?.route
+        if (planned == null && chosen != null && keepChosen && result is RouterResult.Success) {
             val first = result.route
             val found = listOf(first) + result.alternatives
             result = RouterResult.Success(withContext(Dispatchers.Default) {
@@ -675,6 +682,17 @@ class ActiveNavViewModel @Inject constructor(
                     else router.route(from, to, options, fromHeading = heading, via = through)
                 }
             })
+        }
+        // Not when the route picked before takes over: that one is the rider's choice too.
+        if (leftRoute && actualSource == "valhalla" && result is RouterResult.Success && result.route === usual) {
+            val straight = router.route(from, to, options, fromHeading = heading, via = via,
+                turnPenaltyS = com.recon.dash.dash.nav.StraightOn.TURN_PENALTY_S)
+            if (straight is RouterResult.Success) {
+                val pick = straightOn.pick(result.route, straight.route)
+                com.recon.dash.util.NavLog.event("straight_on",
+                    "taken=${pick === straight.route} ignored=${straightOn.ignored} s=${straight.route.totalSeconds.toInt()} usual=${result.route.totalSeconds.toInt()}")
+                result = RouterResult.Success(pick)
+            }
         }
         when (result) {
             is RouterResult.Success -> {
@@ -703,8 +721,10 @@ class ActiveNavViewModel @Inject constructor(
                 _navState.value = NavDisplayState(
                     etaText = formatEta(r.totalSeconds),
                     remainingText = formatDistance(r.totalMeters),
-                    distToTurnText = firstManeuver?.let { formatDistance(it.cumulativeMeters) } ?: "",
-                    nextInstruction = firstManeuver?.instruction,
+                    arrivalText = com.recon.dash.ui.dashEta(context, r.totalSeconds).second,
+                    turn = firstManeuver?.let {
+                        turnView(context, it, it.cumulativeMeters, formatDistance(it.cumulativeMeters), "", destName)
+                    },
                     destinationName = destName,
                 )
                 com.recon.dash.util.NavLog.route(actualSource, r.totalMeters, r.maneuvers.size, reroute = isReroute)
@@ -877,18 +897,20 @@ class ActiveNavViewModel @Inject constructor(
         _navState.value = NavDisplayState(
             etaText = formatEta(progress.etaSeconds),
             remainingText = formatDistance(progress.remainingMeters),
-            distToTurnText = formatDistance(progress.distanceToManeuverM),
-            nextInstruction = progress.nextManeuver?.instruction,
+            arrivalText = com.recon.dash.ui.dashEta(context, progress.etaSeconds).second,
+            turn = progress.nextManeuver?.let {
+                turnView(context, it, progress.distanceToManeuverM, formatDistance(progress.distanceToManeuverM),
+                    progress.currentStreet, destName)
+            },
+            thenTurn = thenView(context, progress.nextManeuver, progress.secondManeuver, progress.distanceToManeuverM,
+                progress.currentStreet, destName),
             destinationName = destName,
             nextStopName = navSessionManager.stops.value.firstOrNull { !it.isFuel }?.name,
-            currentStreet = progress.currentStreet,
             arrived = progress.arrived,
             offRoute = progress.offRoute,
             rerouting = progress.offRoute || rerouteInFlight,
             batterySaverOn = isBatterySaverOn(),
-            speedLimit = limit,
             currentSpeedKmh = if (speedKmh >= 3f) Math.round(speedKmh) else null,
-            overSpeedLimit = over,
         )
 
         // Stay quiet about the OLD route's turns while the rider is off it (suspected or
@@ -1078,9 +1100,10 @@ class ActiveNavViewModel @Inject constructor(
                 lastRerouteAtMs = now
                 com.recon.dash.util.NavLog.reroute(fired = true, reason = "offRoute hdg=${heading?.toInt()}")
                 voiceManager?.announceRerouting()
+                straightOn.onReroute(now, heading)
                 viewModelScope.launch {
                     try {
-                        computeRoute(from, isReroute = true, heading = heading)
+                        computeRoute(from, isReroute = true, heading = heading, leftRoute = true)
                     } finally {
                         rerouteInFlight = false
                     }

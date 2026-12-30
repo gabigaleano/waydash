@@ -65,12 +65,8 @@
     <string name="settings_maps_loading">Cargando regiones sin conexión…</string>
     <string name="settings_maps_retry">Reintentar</string>
     <string name="settings_maps_pause">Pausar</string>
-    <string name="settings_maps_installed">%1$s instalada</string>
-    <string name="settings_maps_update_region">Actualizar %1$s</string>
     <string name="settings_maps_download_all">Descargar todo %1$s · %2$s</string>
     <string name="settings_maps_uses">Usa %1$s en el teléfono. Las descargas interrumpidas se reanudan.</string>
-    <string name="settings_maps_on_device">%1$s en el dispositivo</string>
-    <string name="settings_maps_data_version">datos %1$s</string>
     <string name="settings_maps_section_map">Mapa (lo que ve)</string>
     <string name="settings_maps_map_title">Mapa de %1$s</string>
     <string name="settings_maps_map_subtitle">~%1$s · mapa del teléfono y del tablero</string>
@@ -97,4 +93,22 @@
 
     <string name="settings_section_about">Acerca de</string>
     <string name="settings_about_version">%1$s %2$s</string>
+    <!-- Shown on the dash and at home when the song is not known -->
+    <string name="music_unnamed">Música</string>
+    <string name="settings_maps_on_device">%1$s en el teléfono</string>
+    <string name="settings_maps_data_version">Datos del %1$s</string>
+    <string name="settings_maps_ready">Mapa de %1$s listo</string>
+    <string name="settings_maps_ready_detail">Mapa, rutas y búsqueda funcionan sin señal</string>
+    <string name="settings_maps_waiting">Descarga en espera</string>
+    <string name="settings_maps_failed">No se pudo descargar</string>
+    <string name="settings_maps_missing_map">Falta el mapa</string>
+    <string name="settings_maps_missing_routing">Faltan las rutas</string>
+    <string name="settings_maps_missing_search">Falta la búsqueda</string>
+    <string name="settings_maps_missing_some">Falta parte de los datos</string>
+    <string name="settings_maps_missing_detail">Lo demás ya está instalado</string>
+    <string name="settings_maps_outdated">Hay datos nuevos de %1$s</string>
+    <string name="settings_maps_outdated_detail">Los que tiene siguen funcionando sin señal</string>
+    <string name="settings_maps_part_map">Mapa</string>
+    <string name="settings_maps_part_routing">Rutas</string>
+    <string name="settings_maps_part_search">Búsqueda</string>
 </resources>

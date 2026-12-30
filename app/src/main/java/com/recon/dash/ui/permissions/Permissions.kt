@@ -20,8 +20,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.recon.dash.R
+import com.recon.dash.media.MediaSessionListener
 
-/** What the rider has granted. The ones this Android version does not ask for count as granted. */
+/** What the rider has granted. The ones this Android version or this build does not ask for count as granted. */
 internal data class GrantedPermissions(
     val location: Boolean,
     val bgLocation: Boolean,
@@ -36,7 +37,8 @@ internal fun grantedPermissions(context: Context): GrantedPermissions {
     return GrantedPermissions(
         location = has(Manifest.permission.ACCESS_FINE_LOCATION),
         bgLocation = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || has(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
-        listener = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
+        listener = MediaSessionListener.listener(context) == null ||
+            context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
         notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || has(Manifest.permission.POST_NOTIFICATIONS),
     )
 }
@@ -65,7 +67,7 @@ internal fun openListenerSettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 }
 
-/** The permissions this Android version has, each with the way to grant it. */
+/** The permissions this Android version and this build have, each with the way to grant it. */
 @Composable
 internal fun permissionItems(granted: GrantedPermissions): List<PermissionItem> {
     val context = LocalContext.current
@@ -86,12 +88,15 @@ internal fun permissionItems(granted: GrantedPermissions): List<PermissionItem> 
                 action = { ask(if (granted.location) listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else LOCATION) },
             ))
         }
-        add(PermissionItem(
-            title = stringResource(R.string.perm_listener_title),
-            description = stringResource(R.string.perm_listener_desc),
-            granted = granted.listener,
-            action = { openListenerSettings(context) },
-        ))
+        // Only the test builds have the service that needs it.
+        if (MediaSessionListener.listener(context) != null) {
+            add(PermissionItem(
+                title = stringResource(R.string.perm_listener_title),
+                description = stringResource(R.string.perm_listener_desc),
+                granted = granted.listener,
+                action = { openListenerSettings(context) },
+            ))
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(PermissionItem(
                 title = stringResource(R.string.perm_notifications_title),

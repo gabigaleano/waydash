@@ -67,7 +67,7 @@ Si la copia de seguridad de Android está activada, puede incluir datos de la ap
 
 ### Lo que va al tablero
 
-Por el WiFi de la moto se mandan el mapa, las indicaciones y la canción que suena.
+Por el WiFi de la moto se mandan el mapa, las indicaciones y si suena música. Las versiones de prueba también mandan el nombre de la canción.
 
 ### Lo que sale a internet
 
@@ -95,7 +95,7 @@ Además:
 |---|---|
 | Ubicación, también en segundo plano | Navegar y grabar viajes con la pantalla apagada |
 | WiFi y dispositivos cercanos | Encontrar el tablero y conectarse |
-| Acceso a notificaciones | Android lo exige para saber qué música suena y controlarla. Waydash no lee el contenido de las notificaciones |
+| Acceso a notificaciones, solo en las versiones de prueba | Android lo exige para saber qué canción suena. Waydash no lee el contenido de las notificaciones |
 | Mostrar notificaciones | Avisar que la navegación o la conexión con el tablero siguen activas |
 | Instalar aplicaciones | Instalar las versiones nuevas de Waydash que aceptes |
 

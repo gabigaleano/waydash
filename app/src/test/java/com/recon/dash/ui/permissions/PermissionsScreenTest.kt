@@ -156,6 +156,15 @@ class PermissionsScreenTest {
         assertTrue(grantedPermissions(app).listener)
     }
 
+    @Test fun `the published version has no notification access to ask for`() {
+        shadowOf(app.packageManager).removeService(ComponentName(app, "com.recon.dash.media.MediaNotificationListener"))
+        shadowOf(app).grantPermissions(*required)
+        assertTrue(grantedPermissions(app).all)
+        showPage()
+        compose.onAllNodesWithText("Otorgado").assertCountEquals(3)
+        compose.onAllNodesWithText("Acceso a notificaciones").assertCountEquals(0)
+    }
+
     @Test @Config(sdk = [28])
     fun `Android 9 has no background location to ask for`() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)

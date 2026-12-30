@@ -19,6 +19,8 @@
     <!-- Updating the app from its own releases; Android asks the rider each time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- The name is written here, not as a resource: before the app is installed, Play Protect
+         cannot read the resources and showed the name of the class below instead. -->
     <application
         android:localeConfig="@xml/locales_config"
         android:largeHeap="true"
@@ -26,7 +28,7 @@
         android:name=".ReconDashApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="Waydash"
         android:supportsRtl="true"
         android:theme="@style/Theme.ReconDash">
 
@@ -59,15 +61,6 @@
             android:name=".dash.DashKeepAliveService"
             android:foregroundServiceType="connectedDevice|location"
             android:exported="false" />
-
-        <service
-            android:name=".media.MediaNotificationListener"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
 
         <receiver
             android:name=".update.UpdateInstallReceiver"
