@@ -16,6 +16,7 @@ import java.net.URL
 object OsrmClient {
     private const val TAG = "OsrmClient"
     private const val BASE = "https://router.project-osrm.org/route/v1/driving"
+    private const val TABLE = "https://router.project-osrm.org/table/v1/driving"
     private const val UA = "Waydash/1.0 (Android; motorcycle-nav)"
 
     /** @param fromHeading rider's travel heading (degrees) at [from]; [via] places to pass through, in order;
@@ -40,6 +41,36 @@ object OsrmClient {
         } catch (e: Exception) {
             DebugLog.w(TAG) { "OSRM route failed: ${e.message}" }
             RouterResult.Failure(RouterError.RoutingFailed(e))
+        }
+    }
+
+    /** Metres by road from [from] to each of [to], in one request; null where it knows no way, or doesn't answer. */
+    suspend fun distances(from: GeoPoint, to: List<GeoPoint>): List<Double?> = withContext(Dispatchers.IO) {
+        val places = (listOf(from) + to).joinToString(";") { "${it.lng},${it.lat}" }
+        try {
+            val conn = (URL("$TABLE/$places?sources=0&annotations=distance").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("User-Agent", UA)
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            conn.disconnect()
+            parseDistances(body, to.size)
+        } catch (e: Exception) {
+            DebugLog.w(TAG) { "OSRM distances failed: ${e.message}" }
+            to.map { null }
+        }
+    }
+
+    /** A place it had to move further than [OFF_GRAPH_GAP_M] to reach a road has no distance to show. */
+    internal fun parseDistances(json: String, count: Int): List<Double?> {
+        val root = JSONObject(json)
+        val row = root.optJSONArray("distances")?.optJSONArray(0)
+        val moved = root.optJSONArray("destinations")
+        // The first one is the origin itself.
+        return (1..count).map { i ->
+            if (row == null || row.isNull(i) || (moved?.optJSONObject(i)?.optDouble("distance", 0.0) ?: 0.0) > OFF_GRAPH_GAP_M) null
+            else row.optDouble(i).takeIf { it.isFinite() }
         }
     }
 

@@ -30,12 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.recon.dash.R
 import com.recon.dash.ui.places.displayName
-import com.recon.dash.dash.nav.GeoPoint
-import com.recon.dash.util.LocationHelper
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.search.SearchResult
@@ -56,8 +53,7 @@ fun SearchScreen(
     val saveSlot = viewModel.saveToSlot
 
     val focusRequester = remember { FocusRequester() }
-    val context = LocalContext.current
-    val here = remember { LocationHelper.getLastKnown(context)?.let { GeoPoint(it.lat, it.lng) } }
+    val distances by viewModel.distances.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -171,7 +167,7 @@ fun SearchScreen(
                         result = result,
                         saveMode = saveSlot != null,
                         recent = showRecents,
-                        distance = here?.let { formatDistance(GeoPoint.distMeters(it, result.location)) },
+                        distance = distances[result.location]?.let(::formatDistance),
                         onClick = {
                             if (saveSlot != null) {
                                 viewModel.saveAsFavorite(result, saveSlot)
@@ -298,7 +294,7 @@ private fun ResultRow(result: SearchResult, saveMode: Boolean, recent: Boolean =
     }
 }
 
-/** "350 m", "1.3 km", "24 km" — straight-line distance from the rider. */
+/** "350 m", "1.3 km", "24 km": by road from the rider. */
 private fun formatDistance(m: Double): String = when {
     m < 1000 -> "${(Math.round(m / 10) * 10)} m"
     m < 10_000 -> String.format(java.util.Locale.US, "%.1f km", m / 1000)

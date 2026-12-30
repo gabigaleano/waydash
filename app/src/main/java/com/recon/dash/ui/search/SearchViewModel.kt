@@ -5,12 +5,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recon.dash.R
+import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.dash.nav.OsrmClient
+import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.search.OfflineSearch
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.RecentSearchStore
+import com.recon.dash.search.RoadDistances
 import com.recon.dash.search.SearchError
 import com.recon.dash.search.SearchOutcome
 import com.recon.dash.search.SearchResult
@@ -21,6 +25,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -29,6 +36,8 @@ class SearchViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val favoriteRepo: FavoriteRepository,
     private val savedStateHandle: SavedStateHandle,
+    private val router: com.recon.dash.dash.nav.Router,
+    private val plan: com.recon.dash.data.TripPlanPrefs,
 ) : ViewModel() {
 
     val saveToSlot: FavoriteSlot? = savedStateHandle.get<String>("saveSlot")
@@ -68,6 +77,25 @@ class SearchViewModel @Inject constructor(
     val error = _error.asStateFlow()
 
     private var searchJob: Job? = null
+
+    /** Metres by road from here to the places listed, as they become known. */
+    private val _distances = MutableStateFlow<Map<GeoPoint, Double>>(emptyMap())
+    val distances = _distances.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val here = LocationHelper.getLastKnown(context) ?: return@launch
+            // The same roads the preview starts with.
+            val options = RouteOptions(avoidTolls = plan.avoidTolls)
+            val byRoad = RoadDistances(
+                onPhone = { if (router.graphExists() && router.load().isSuccess) router.distances(here, it, options) else it.map { null } },
+                online = { if (OfflineSearch.hasInternet()) OsrmClient.distances(here, it) else it.map { null } },
+            )
+            combine(query, results, recents) { q, found, past -> (if (q.isBlank()) past else found).map { it.location } }
+                .distinctUntilChanged()
+                .collectLatest { places -> byRoad.find(places) { _distances.value = it } }
+        }
+    }
 
     fun updateQuery(value: String) {
         _query.value = value

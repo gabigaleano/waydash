@@ -7,6 +7,7 @@ import com.valhalla.valhalla.ValhallaActor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -163,8 +164,41 @@ class Router(private val context: Context) {
             locations.put(JSONObject().put("lat", to.lat).put("lon", to.lng))
             root.put("locations", locations)
             root.put("costing", "motorcycle")
+            root.put("costing_options", costingOptions(options, turnPenaltyS))
 
-            val costingOptions = JSONObject()
+            root.put("units", "kilometers")
+            // Turn instructions (shown and spoken) in the app language, Spanish or English.
+            root.put("language", if (language == "es") "es-ES" else "en-US")
+            if (options.alternativeRoutes && via.isEmpty()) root.put("alternates", 2)
+            return root.toString()
+        }
+
+        /** Asks how far each of [to] is, by the roads [buildRequest] would take. */
+        internal fun buildMatrixRequest(from: GeoPoint, to: List<GeoPoint>, options: RouteOptions): String {
+            // No road that near: the place is past the map, and its distance would be the border's.
+            fun place(p: GeoPoint) = JSONObject().put("lat", p.lat).put("lon", p.lng).put("search_cutoff", OFF_GRAPH_GAP_M.toInt())
+            return JSONObject()
+                .put("sources", org.json.JSONArray().put(place(from)))
+                .put("targets", org.json.JSONArray().apply { to.forEach { put(place(it)) } })
+                .put("costing", "motorcycle")
+                .put("costing_options", costingOptions(options, null))
+                .put("units", "kilometers")
+                .toString()
+        }
+
+        /** Metres to each of the [count] places asked for; null for all when the engine refused. */
+        internal fun parseMatrix(json: String, count: Int): List<Double?>? {
+            val row = runCatching { JSONObject(json).optJSONArray("sources_to_targets")?.optJSONArray(0) }.getOrNull() ?: return null
+            val found = arrayOfNulls<Double>(count)
+            for (i in 0 until row.length()) {
+                val cell = row.optJSONObject(i) ?: continue
+                val at = cell.optInt("to_index", i)
+                if (at in found.indices && !cell.isNull("distance")) found[at] = cell.getDouble("distance") * 1000
+            }
+            return found.toList()
+        }
+
+        private fun costingOptions(options: RouteOptions, turnPenaltyS: Int?): JSONObject {
             val moto = JSONObject()
             val mode = options.mode
             moto.put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
@@ -179,14 +213,7 @@ class Router(private val context: Context) {
             moto.put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
             // Weighs each change of street in the choice only; the times shown leave it out.
             if (turnPenaltyS != null) moto.put("maneuver_penalty", turnPenaltyS)
-            costingOptions.put("motorcycle", moto)
-            root.put("costing_options", costingOptions)
-
-            root.put("units", "kilometers")
-            // Turn instructions (shown and spoken) in the app language, Spanish or English.
-            root.put("language", if (language == "es") "es-ES" else "en-US")
-            if (options.alternativeRoutes && via.isEmpty()) root.put("alternates", 2)
-            return root.toString()
+            return JSONObject().put("motorcycle", moto)
         }
     }
 
@@ -296,6 +323,31 @@ class Router(private val context: Context) {
         } catch (e: Exception) {
             DebugLog.e(TAG, { "Routing exception: ${e.message}" }, e)
             RouterResult.Failure(RouterError.RoutingFailed(e))
+        }
+    }
+
+    /** Metres by road from [from] to each of [to]; null where the downloaded map has no way there. */
+    suspend fun distances(from: GeoPoint, to: List<GeoPoint>, options: RouteOptions): List<Double?> = withContext(Dispatchers.IO) {
+        val eng = engine
+        if (eng == null || !isReady || to.isEmpty()) return@withContext to.map { null }
+        fun ask(places: List<GeoPoint>): List<Double?>? = try {
+            val startedAt = System.currentTimeMillis()
+            parseMatrix(eng.matrix(buildMatrixRequest(from, places, options)), places.size).also {
+                DebugLog.d(TAG) { "Distances to ${places.size} in ${System.currentTimeMillis() - startedAt} ms: ${it?.map { m -> m?.toInt() }}" }
+            }
+        } catch (e: Exception) {
+            DebugLog.w(TAG) { "Distances failed: ${e.message}" }
+            null
+        }
+        // It gives up on places some 1000 km away, though it can route there.
+        suspend fun far(place: GeoPoint): Double? =
+            (route(from, place, options.copy(alternativeRoutes = false)) as? RouterResult.Success)?.route?.totalMeters
+        // One place past the map and the engine refuses them all: then one by one.
+        val together = ask(to)
+        to.mapIndexed { i, place ->
+            kotlin.coroutines.coroutineContext.ensureActive()
+            val answer = if (together != null) listOf(together[i]) else if (to.size == 1) null else ask(listOf(place))
+            if (answer == null) null else answer.first() ?: far(place)
         }
     }
 
