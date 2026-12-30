@@ -201,6 +201,8 @@ class ActiveNavViewModel @Inject constructor(
 
     init {
         _navState.value = NavDisplayState(destinationName = destName)
+        // The map opens here, not at the destination, while the route is worked out.
+        _riderPosition.value = planned?.from ?: com.recon.dash.util.LocationHelper.getLastKnown(context)
         observeDashStatus()
         startNavigation()
     }
@@ -266,7 +268,7 @@ class ActiveNavViewModel @Inject constructor(
                 router.load()
             }
 
-            val origin = getLastKnownLocation()
+            val origin = com.recon.dash.util.LocationHelper.getLastKnown(context)
             if (planned != null && (origin == null || GeoPoint.distMeters(origin, planned.from) <= PLANNED_START_M)) {
                 computeRoute(planned.from, planned = planned)
             } else if (origin != null) {
@@ -622,7 +624,7 @@ class ActiveNavViewModel @Inject constructor(
     private fun recomputeRoute() {
         viewModelScope.launch {
             while (rerouteInFlight) kotlinx.coroutines.delay(100)
-            val from = lastRawPos ?: getLastKnownLocation() ?: return@launch
+            val from = lastRawPos ?: com.recon.dash.util.LocationHelper.getLastKnown(context) ?: return@launch
             rerouteInFlight = true
             lastRerouteAtMs = System.currentTimeMillis()
             try { computeRoute(from, isReroute = true, heading = lastHeading) } finally { rerouteInFlight = false }
@@ -630,6 +632,10 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     private val straightOn = com.recon.dash.dash.nav.StraightOn()
+    private val startCheck = com.recon.dash.dash.nav.StartCheck()
+
+    private fun ageMs(fix: Location): Long =
+        (android.os.SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos) / 1_000_000
 
     /** [planned]: follow this one instead of asking the router. [leftRoute]: the rider went another way. */
     private suspend fun computeRoute(
@@ -748,17 +754,14 @@ class ActiveNavViewModel @Inject constructor(
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
         // Seed the map immediately with the last-known fix so the dash shows the map right away.
-        try {
-            @Suppress("MissingPermission")
-            val seed = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
-            if (seed != null) {
-                DebugLog.i(TAG) { "Seeding position from last-known fix" }
-                onLocationUpdate(seed)
+        com.recon.dash.util.LocationHelper.lastFix(context)?.let { seed ->
+            DebugLog.i(TAG) { "Seeding position from last-known fix" }
+            // How fast and which way the phone was going back then says nothing of now.
+            if (ageMs(seed) > com.recon.dash.dash.nav.StartCheck.FRESH_MS) {
+                seed.removeSpeed()
+                seed.removeBearing()
             }
-        } catch (e: SecurityException) {
-            DebugLog.w(TAG) { "Location permission not granted (seed): ${e.message}" }
+            onLocationUpdate(seed)
         }
 
         if (startFusedUpdates()) return       // primary path
@@ -942,6 +945,9 @@ class ActiveNavViewModel @Inject constructor(
             // Pass the travel heading so the new route continues the way the rider is going
             // (no heading → Valhalla routed U-turns → rider rode away → reroute loop).
             maybeReroute(rawPos, accuracy, headingForRouting(location))
+        } else if (startCheck.startsElsewhere(ageMs(location), accuracy, progress.snapDistanceM)) {
+            com.recon.dash.util.NavLog.event("start_elsewhere", "m=${progress.snapDistanceM.toInt()} acc=${accuracy.toInt()}")
+            recomputeRoute()
         }
     }
 
@@ -1020,7 +1026,7 @@ class ActiveNavViewModel @Inject constructor(
         trafficTickJob = viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(5_000) // let the first GPS fixes land on the route
             while (true) {
-                val here = _riderPosition.value ?: getLastKnownLocation()
+                val here = _riderPosition.value ?: com.recon.dash.util.LocationHelper.getLastKnown(context)
                 val p = navSessionManager.progress.value
                 if (here != null && route != null && p?.arrived != true &&
                     navSessionManager.stops.value.isEmpty() &&   // Google would time the route without them
@@ -1070,7 +1076,7 @@ class ActiveNavViewModel @Inject constructor(
                 kotlinx.coroutines.delay(com.recon.dash.dash.nav.DivergenceCapture.PERIODIC_INTERVAL_MS)
                 val current = route ?: continue
                 if (navSessionManager.stops.value.isNotEmpty()) continue
-                val here = _riderPosition.value ?: getLastKnownLocation() ?: continue
+                val here = _riderPosition.value ?: com.recon.dash.util.LocationHelper.getLastKnown(context) ?: continue
                 runCatching {
                     divergenceCapture.capture(current, here, GeoPoint(destLat, destLng), "periodic", System.currentTimeMillis())
                 }.onFailure { DebugLog.w(TAG) { "Periodic divergence threw: ${it.message}" } }
@@ -1109,19 +1115,6 @@ class ActiveNavViewModel @Inject constructor(
                     }
                 }
             }
-        }
-    }
-
-    private fun getLastKnownLocation(): GeoPoint? {
-        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        return try {
-            @Suppress("MissingPermission")
-            val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            loc?.let { GeoPoint(it.latitude, it.longitude) }
-        } catch (e: SecurityException) {
-            DebugLog.w(TAG) { "getLastKnownLocation: permission denied: ${e.message}" }
-            null
         }
     }
 

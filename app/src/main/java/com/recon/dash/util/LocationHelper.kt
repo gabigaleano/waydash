@@ -16,7 +16,10 @@ object LocationHelper {
      * (e.g. where the last ride ended), while the network / fused fix knew where the phone is now;
      * search ranked "nearest" from that stale point.
      */
-    fun getLastKnown(context: Context): GeoPoint? {
+    fun getLastKnown(context: Context): GeoPoint? = lastFix(context)?.let { GeoPoint(it.latitude, it.longitude) }
+
+    /** [getLastKnown] with all Android keeps of it: how old it is, its accuracy. */
+    fun lastFix(context: Context): Location? {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         return try {
             val providers = buildList {
@@ -26,10 +29,9 @@ object LocationHelper {
                 add(LocationManager.PASSIVE_PROVIDER)
             }
             @Suppress("MissingPermission")
-            val best: Location? = providers
+            providers
                 .mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
                 .maxByOrNull { it.time }
-            best?.let { GeoPoint(it.latitude, it.longitude) }
         } catch (e: SecurityException) {
             DebugLog.w("LocationHelper") { "Location permission denied: ${e.message}" }
             null

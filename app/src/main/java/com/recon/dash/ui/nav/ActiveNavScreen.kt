@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,10 +110,12 @@ private fun NavMapLayer(viewModel: ActiveNavViewModel) {
     val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
     val stopPins by viewModel.stops.collectAsStateWithLifecycle()
     val cameraPins by viewModel.cameraPins.collectAsStateWithLifecycle()
+    // Only where the map opens: from then on it follows the rider.
+    val opensAt = remember { riderPosition ?: viewModel.destination }
     MapViewComposable(
         modifier = Modifier.fillMaxSize(),
-        centerLat = viewModel.destination.lat,
-        centerLng = viewModel.destination.lng,
+        centerLat = opensAt.lat,
+        centerLng = opensAt.lng,
         zoom = 12.0,
         routeGeometry = routeGeometry,
         traveledFraction = traveledFraction,

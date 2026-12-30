@@ -58,6 +58,14 @@ class LocationHelperTest {
         assertEquals(GeoPoint(-41.1, -71.3), ask().getCompleted())
     }
 
+    @Test fun `an old GPS fix loses to where the network saw the phone later`() {
+        lm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        lm.simulateLocation(fix(-34.6037, -58.3816).apply { time -= 3 * 3_600_000L })
+        lm.simulateLocation(fix(-34.6098, -58.3925).apply { provider = LocationManager.NETWORK_PROVIDER; accuracy = 180f })
+        assertEquals(GeoPoint(-34.6098, -58.3925), LocationHelper.getLastKnown(app))
+        assertEquals(180f, LocationHelper.lastFix(app)!!.accuracy)
+    }
+
     @Test fun `with location off it gives up at once`() {
         lm.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
         assertNull(ask().getCompleted())
