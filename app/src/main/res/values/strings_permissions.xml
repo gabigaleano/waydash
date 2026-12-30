@@ -8,11 +8,16 @@
     <string name="perm_listener_desc">Read music metadata from Spotify, YT Music</string>
     <string name="perm_notifications_title">Notifications</string>
     <string name="perm_notifications_desc">Show streaming status while riding</string>
-    <string name="perm_phone_title">Phone (optional)</string>
-    <string name="perm_phone_desc">Show incoming calls on the dash</string>
     <string name="perm_heading">Permissions needed to ride</string>
     <string name="perm_continue">Continue</string>
     <string name="perm_grant_all">Grant all permissions</string>
     <string name="perm_granted">Granted</string>
     <string name="perm_grant">Grant</string>
+    <string name="perm_section">Permissions</string>
+    <string name="perm_row_all">All granted</string>
+    <string name="perm_row_all_detail">Tap to see what each one is for</string>
+    <plurals name="perm_row_missing">
+        <item quantity="one">%d permission missing</item>
+        <item quantity="other">%d permissions missing</item>
+    </plurals>
 </resources>

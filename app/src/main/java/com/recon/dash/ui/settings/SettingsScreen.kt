@@ -1,6 +1,7 @@
 package com.recon.dash.ui.settings
 
 import com.recon.dash.R
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
 import com.recon.dash.ui.theme.Space
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.ui.DashPairingCard
+import com.recon.dash.ui.permissions.permissionItems
+import com.recon.dash.ui.permissions.rememberGrantedPermissions
 import com.recon.dash.ui.riderLabel
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.data.presetName
@@ -47,6 +50,7 @@ fun SettingsScreen(
     onBikeTap: () -> Unit = {},
     onRegionTap: () -> Unit = {},
     onManagePlacesTap: () -> Unit = {},
+    onPermissionsTap: () -> Unit = {},
     onAboutTap: () -> Unit = {},
     dashViewModel: com.recon.dash.ui.DashViewModel,
     updates: com.recon.dash.ui.update.AppUpdateViewModel,
@@ -291,6 +295,12 @@ fun SettingsScreen(
             Spacer(Modifier.height(Space.xl))
         }
 
+        SectionHeader(stringResource(R.string.perm_section))
+        Spacer(Modifier.height(Space.s))
+        PermissionsRow(onPermissionsTap)
+
+        Spacer(Modifier.height(Space.xl))
+
         SectionHeader(stringResource(R.string.settings_section_data))
         Spacer(Modifier.height(Space.s))
         SettingsCard {
@@ -318,6 +328,21 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(Space.xxxl))
+    }
+}
+
+/** Says which permissions are missing, if any, and opens the list. */
+@Composable
+internal fun PermissionsRow(onTap: () -> Unit) {
+    val missing = permissionItems(rememberGrantedPermissions()).filter { !it.granted }
+    SettingsCard {
+        SettingsRow(
+            title = if (missing.isEmpty()) stringResource(R.string.perm_row_all)
+                    else pluralStringResource(R.plurals.perm_row_missing, missing.size, missing.size),
+            subtitle = if (missing.isEmpty()) stringResource(R.string.perm_row_all_detail) else missing.joinToString { it.title },
+            onClick = onTap,
+            highlight = missing.isNotEmpty(),
+        )
     }
 }
 

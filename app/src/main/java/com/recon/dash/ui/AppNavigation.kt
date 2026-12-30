@@ -26,7 +26,7 @@ import com.recon.dash.ui.history.RideDetailScreen
 import com.recon.dash.ui.history.RideHistoryScreen
 import com.recon.dash.ui.home.HomeScreen
 import com.recon.dash.ui.nav.ActiveNavScreen
-import com.recon.dash.ui.permissions.PermissionsScreen
+import com.recon.dash.ui.permissions.PermissionsSettingsScreen
 import com.recon.dash.ui.route.RoutePreviewScreen
 import com.recon.dash.ui.search.SearchScreen
 import com.recon.dash.ui.settings.RegionDownloadScreen
@@ -160,13 +160,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         popExitTransition = { slideOutToRight() },
     ) {
         composable(Routes.PERMISSIONS) {
-            PermissionsScreen(
-                onAllGranted = {
-                    navController.navigate(Routes.HOME) {
-                        popUpTo(Routes.PERMISSIONS) { inclusive = true }
-                    }
-                },
-            )
+            PermissionsSettingsScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.HOME) {
             HomeScreen(
@@ -303,6 +297,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 onBikeTap = { navController.navigate(Routes.BIKE_PICKER) },
                 onRegionTap = { navController.navigate(Routes.REGION_DOWNLOAD) },
                 onManagePlacesTap = { navController.navigate(Routes.MANAGE_PLACES) },
+                onPermissionsTap = { navController.navigate(Routes.PERMISSIONS) },
                 onAboutTap = { navController.navigate(Routes.ABOUT) },
                 dashViewModel = dashViewModel,
                 updates = updates,

@@ -8,11 +8,16 @@
     <string name="perm_listener_desc">Leer los datos de música de Spotify, YT Music</string>
     <string name="perm_notifications_title">Notificaciones</string>
     <string name="perm_notifications_desc">Mostrar el estado de la transmisión al manejar</string>
-    <string name="perm_phone_title">Teléfono (opcional)</string>
-    <string name="perm_phone_desc">Mostrar llamadas entrantes en el tablero</string>
     <string name="perm_heading">Permisos necesarios para manejar</string>
     <string name="perm_continue">Continuar</string>
     <string name="perm_grant_all">Otorgar todos los permisos</string>
     <string name="perm_granted">Otorgado</string>
     <string name="perm_grant">Otorgar</string>
+    <string name="perm_section">Permisos</string>
+    <string name="perm_row_all">Todos otorgados</string>
+    <string name="perm_row_all_detail">Toque para ver para qué sirve cada uno</string>
+    <plurals name="perm_row_missing">
+        <item quantity="one">Falta %d permiso</item>
+        <item quantity="other">Faltan %d permisos</item>
+    </plurals>
 </resources>
