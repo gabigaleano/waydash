@@ -8,7 +8,10 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -81,11 +84,17 @@ private const val CAMERA_ICON = "traffic-camera"
 private const val STOP_SOURCE = "stop-source"
 private const val STOP_LAYER = "stop-layer"
 private const val STOP_ICON = "trip-stop"
+private const val PLACE_SOURCE = "place-source"
+private const val PLACE_LAYER = "place-layer"
+private const val PLACE_ICON = "found-place"
 private const val WEATHER_SOURCE = "weather-source"
 private const val WEATHER_LAYER = "weather-layer"
 private const val TRACK_SOURCE = "track-source"
 private const val TRACK_LAYER = "track-layer"
 private const val TRACK_EDGE_LAYER = "track-edge-layer"
+
+/** A place of a list, on the map with the [number] it has there. */
+data class NumberedPlace(val number: Int, val location: GeoPoint)
 
 /**
  * MapLibre map wrapper. The MapView + style are created ONCE and reused; the
@@ -135,6 +144,15 @@ fun MapViewComposable(
     rideTrack: List<GeoPoint> = emptyList(),
     /** False for a still picture of the map: it can't be panned or zoomed. */
     interactive: Boolean = true,
+    rideTrackColor: androidx.compose.ui.graphics.Color = GoldAccent,
+    /** Places of a list, as numbered pins the rider can tap. [selectedPlace] is the number standing out. */
+    places: List<NumberedPlace> = emptyList(),
+    selectedPlace: Int? = null,
+    onPlaceTap: ((Int) -> Unit)? = null,
+    /** Kept in view, north up, clear of [fitTop] and [fitBottom] (what covers the map). A new list or cover fits again. */
+    fitPoints: List<GeoPoint> = emptyList(),
+    fitTop: Dp = 0.dp,
+    fitBottom: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     // Texture mode: the default SurfaceView is a separate window layer that ignores fades, clips and
@@ -155,6 +173,11 @@ fun MapViewComposable(
     val weather = rememberUpdatedState(weatherStretches)
     val track = rememberUpdatedState(rideTrack)
     val gestures = rememberUpdatedState(interactive)
+    val placesShown = rememberUpdatedState(places)
+    val placeTap = rememberUpdatedState(onPlaceTap)
+    var styleReady by remember { mutableStateOf(false) }
+    // Size of the map once laid out: fitting before that has nothing to fit into.
+    var mapSize by remember { mutableStateOf(0 to 0) }
     // MapLibre's default compass margin ignores the status bar, so the compass sat on top of the
     // clock/battery icons (edge-to-edge app). Push it below the status bar — but only when the
     // map actually reaches under it (a caller that already pads for the status bar would get
@@ -201,6 +224,17 @@ fun MapViewComposable(
                 map.uiSettings.isLogoEnabled = false
                 map.uiSettings.isAttributionEnabled = false
                 map.uiSettings.setCompassMargins(0, compassTopPx.value, compassMarginPx, 0)
+                mapSize = mapView.width to mapView.height
+                mapView.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> mapSize = (r - l) to (b - t) }
+                map.addOnMapClickListener { ll ->
+                    val cb = placeTap.value ?: return@addOnMapClickListener false
+                    val at = map.projection.toScreenLocation(ll)
+                    val pins = placesShown.value.map { p ->
+                        // The number is above the point it marks.
+                        map.projection.toScreenLocation(LatLng(p.location.lat, p.location.lng)).let { Triple(p.number, it.x, it.y - PLACE_HEAD_DP * density.density) }
+                    }
+                    nearestPin(pins, at.x, at.y, 30 * density.density)?.let { cb(it); true } ?: false
+                }
                 style.addImage(DEST_ICON, buildPinBitmap())
                 style.addImage(ORIGIN_ICON, buildOriginBitmap())
                 style.addImage(RIDER_ICON, buildRiderArrowBitmap())
@@ -218,10 +252,10 @@ fun MapViewComposable(
                 setWeatherLines(style, weather.value)
                 map.uiSettings.setAllGesturesEnabled(gestures.value)
                 if (track.value.isNotEmpty()) {
-                    setRideTrack(style, track.value)
-                    fitTrack(map, track.value, density.density, statusBar.value)
+                    setRideTrack(style, track.value, rideTrackColor.toArgb())
+                    if (fitPoints.isEmpty()) fitTrack(map, track.value, density.density, statusBar.value)
                     mapView.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
-                        if (r - l != oldR - oldL || b - t != oldB - oldT) fitTrack(map, track.value, density.density, statusBar.value)
+                        if (fitPoints.isEmpty() && (r - l != oldR - oldL || b - t != oldB - oldT)) fitTrack(map, track.value, density.density, statusBar.value)
                     }
                 }
                 map.addOnMapLongClickListener { ll ->
@@ -232,6 +266,7 @@ fun MapViewComposable(
                     val t = map.cameraPosition.target ?: return@addOnCameraIdleListener
                     cameraIdle.value?.invoke(GeoPoint(t.latitude, t.longitude))
                 }
+                styleReady = true
                 onMapReady?.invoke(map)
             }
         }
@@ -253,6 +288,40 @@ fun MapViewComposable(
             applyRoute(map, style, routeGeometry, travelledGeometry, aheadGeometry,
                 followRider, destination, riderLocation, traveledFraction)
         }
+    }
+
+    // A track that comes after the map: the ride, once the rider has arrived.
+    LaunchedEffect(rideTrack, styleReady) {
+        val style = styleRef[0] ?: return@LaunchedEffect
+        if (style.isFullyLoaded && rideTrack.isNotEmpty()) {
+            // The line followed until now gives way to the one ridden.
+            if (!followRider) {
+                style.getSourceAs<GeoJsonSource>(PROGRESS_SOURCE)?.setGeoJson(LineString.fromLngLats(emptyList()))
+                // Where the last reroute began, which is not where the ride did.
+                style.getSourceAs<GeoJsonSource>(ORIGIN_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+            }
+            setRideTrack(style, rideTrack, rideTrackColor.toArgb())
+        }
+    }
+
+    LaunchedEffect(places, selectedPlace, styleReady) {
+        val style = styleRef[0] ?: return@LaunchedEffect
+        if (style.isFullyLoaded) setPlacePins(style, places, selectedPlace, density.density)
+    }
+
+    // Keyed on the size too: with a panel opening over it, what fitted no longer does.
+    LaunchedEffect(fitPoints, fitTop, fitBottom, mapSize, styleReady) {
+        val map = mapRef[0]
+        if (map == null || !styleReady || fitPoints.isEmpty()) return@LaunchedEffect
+        fitAll(map, fitPoints, density.density, with(density) { fitTop.roundToPx() }, with(density) { fitBottom.roundToPx() })
+    }
+
+    // The one chosen in the list may be out of view, or under the panel.
+    LaunchedEffect(selectedPlace, styleReady) {
+        val map = mapRef[0]
+        val chosen = places.firstOrNull { it.number == selectedPlace }
+        if (map == null || !styleReady || chosen == null) return@LaunchedEffect
+        bringIntoView(map, chosen.location, mapSize, density.density, with(density) { fitTop.roundToPx() }, with(density) { fitBottom.roundToPx() })
     }
 
     // Live nav: moving the grey/blue split is a single property change.
@@ -330,7 +399,9 @@ fun MapViewComposable(
             riderLayer?.setProperties(PropertyFactory.iconRotate(brg))
             runCatching {
                 map.moveCamera(CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder().target(LatLng(lat, lng)).zoom(16.5).bearing(brg.toDouble()).build()
+                    CameraPosition.Builder().target(LatLng(lat, lng)).zoom(16.5).bearing(brg.toDouble())
+                        .padding(0.0, 0.0, 0.0, 0.0)   // those a panel left when it was open
+                        .build()
                 ))
             }
             shownLat[0] = lat; shownLng[0] = lng; shownBearing[0] = brg
@@ -738,10 +809,17 @@ private fun setLine(
 }
 
 /** A ridden track in gold over a dark edge, with the ride list's own marks: a ring where it began, a dot where it ended. */
-private fun setRideTrack(style: Style, points: List<GeoPoint>) {
+private fun setRideTrack(style: Style, points: List<GeoPoint>, color: Int) {
     if (points.size < 2) return
+    val drawn = style.getSourceAs<GeoJsonSource>(TRACK_SOURCE)
+    if (drawn != null) {
+        drawn.setGeoJson(LineString.fromLngLats(points.map { Point.fromLngLat(it.lng, it.lat) }))
+        style.getSourceAs<GeoJsonSource>("track-start")?.setGeoJson(points.first().let { Point.fromLngLat(it.lng, it.lat) })
+        style.getSourceAs<GeoJsonSource>("track-end")?.setGeoJson(points.last().let { Point.fromLngLat(it.lng, it.lat) })
+        return
+    }
     style.addSource(GeoJsonSource(TRACK_SOURCE, LineString.fromLngLats(points.map { Point.fromLngLat(it.lng, it.lat) })))
-    for ((id, color, width) in listOf(Triple(TRACK_EDGE_LAYER, Color.BLACK, 7.5f), Triple(TRACK_LAYER, GoldAccent.toArgb(), 4.5f))) {
+    for ((id, color, width) in listOf(Triple(TRACK_EDGE_LAYER, Color.BLACK, 7.5f), Triple(TRACK_LAYER, color, 4.5f))) {
         style.addLayer(
             LineLayer(id, TRACK_SOURCE).withProperties(
                 PropertyFactory.lineColor(color),
@@ -758,7 +836,7 @@ private fun setRideTrack(style: Style, points: List<GeoPoint>) {
             PropertyFactory.circleColor(DarkSurface.toArgb()), PropertyFactory.circleRadius(4.5f),
             PropertyFactory.circleStrokeColor(OnSurface.toArgb()), PropertyFactory.circleStrokeWidth(3f))),
         Triple("track-end", points.last(), arrayOf(
-            PropertyFactory.circleColor(GoldAccent.toArgb()), PropertyFactory.circleRadius(7f))),
+            PropertyFactory.circleColor(color), PropertyFactory.circleRadius(7f))),
     )
     for ((id, p, look) in marks) {
         style.addSource(GeoJsonSource(id, Point.fromLngLat(p.lng, p.lat)))
@@ -777,6 +855,92 @@ private fun fitTrack(map: MapLibreMap, points: List<GeoPoint>, density: Float, s
         map.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 0.0, 0.0, side, statusBarPx + (48 * density).toInt(), side, side))
         if (map.cameraPosition.zoom > 16.0) map.moveCamera(CameraUpdateFactory.zoomTo(16.0))
     }
+}
+
+/** Every one of [points] in view, north up, between what covers the map above and below. */
+private fun fitAll(map: MapLibreMap, points: List<GeoPoint>, density: Float, topPx: Int, bottomPx: Int) {
+    val side = (36 * density).toInt()
+    val north = topPx + (52 * density).toInt()   // a pin stands above its point
+    runCatching {
+        if (points.distinct().size < 2) {
+            map.moveCamera(CameraUpdateFactory.newLatLngBounds(around(points.first()), 0.0, 0.0, side, north, side, bottomPx + side))
+        } else {
+            val b = LatLngBounds.Builder()
+            points.forEach { b.include(LatLng(it.lat, it.lng)) }
+            map.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 0.0, 0.0, side, north, side, bottomPx + side))
+        }
+        if (map.cameraPosition.zoom > 16.0) map.moveCamera(CameraUpdateFactory.zoomTo(16.0))
+    }
+}
+
+/** Some 500 m to each side: bounds of a single point have no size to fit. */
+private fun around(p: GeoPoint): LatLngBounds = LatLngBounds.Builder()
+    .include(LatLng(p.lat - 0.0045, p.lng - 0.0045)).include(LatLng(p.lat + 0.0045, p.lng + 0.0045)).build()
+
+private fun bringIntoView(map: MapLibreMap, p: GeoPoint, size: Pair<Int, Int>, density: Float, topPx: Int, bottomPx: Int) {
+    val (w, h) = size
+    if (w == 0 || h == 0) return
+    val at = map.projection.toScreenLocation(LatLng(p.lat, p.lng))
+    val edge = 40 * density
+    if (at.x in edge..(w - edge) && at.y in (topPx + edge * 1.5f)..(h - bottomPx - edge / 2)) return
+    // From where the camera points now, which is not the middle of the screen once [fitAll] has left its margins.
+    val now = map.projection.toScreenLocation(map.cameraPosition.target ?: return)
+    // The centre that leaves the place in the middle of what can be seen.
+    val centre = android.graphics.PointF(now.x + at.x - w / 2f, now.y + at.y - (topPx + h - bottomPx) / 2f)
+    map.animateCamera(CameraUpdateFactory.newLatLng(map.projection.fromScreenLocation(centre)), 350)
+}
+
+/** The number of the pin nearest to a tap, or null if none is within [reach]. Each is number, x, y. */
+internal fun nearestPin(pins: List<Triple<Int, Float, Float>>, x: Float, y: Float, reach: Float): Int? =
+    pins.map { (n, px, py) -> n to kotlin.math.hypot(px - x, py - y) }.filter { it.second <= reach }.minByOrNull { it.second }?.first
+
+/** How far above its point the middle of a numbered pin is. */
+private const val PLACE_HEAD_DP = 24f
+
+/** Numbered pins: a gold ring, or a full gold pin for the one [selected], which goes on top. */
+private fun setPlacePins(style: Style, places: List<NumberedPlace>, selected: Int?, density: Float) {
+    val features = places.sortedBy { it.number == selected }.map { p ->
+        val on = p.number == selected
+        val icon = "$PLACE_ICON-${p.number}-$on"
+        if (style.getImage(icon) == null) style.addImage(icon, buildPlaceBitmap(p.number, on, density))
+        Feature.fromGeometry(Point.fromLngLat(p.location.lng, p.location.lat)).also { it.addStringProperty("icon", icon) }
+    }
+    val geo = FeatureCollection.fromFeatures(features)
+    val existing = style.getSourceAs<GeoJsonSource>(PLACE_SOURCE)
+    if (existing != null) { existing.setGeoJson(geo); return }
+    if (features.isEmpty()) return
+    style.addSource(GeoJsonSource(PLACE_SOURCE, geo))
+    style.addLayer(
+        SymbolLayer(PLACE_LAYER, PLACE_SOURCE).withProperties(
+            PropertyFactory.iconImage(Expression.get("icon")),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        ),
+    )
+}
+
+private fun buildPlaceBitmap(number: Int, selected: Boolean, density: Float): Bitmap {
+    val r = (if (selected) 18 else 15) * density
+    val tail = 8 * density
+    val edge = 2.5f * density
+    val w = (r * 2 + 4 * density).toInt()
+    val bmp = Bitmap.createBitmap(w, (r * 2 + tail + 2 * density).toInt(), Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val cx = w / 2f
+    val cy = r + density
+    fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    val gold = paint(GoldAccent.toArgb())
+    c.drawPath(android.graphics.Path().apply {
+        moveTo(cx - r * 0.45f, cy + r * 0.8f); lineTo(cx, cy + r + tail); lineTo(cx + r * 0.45f, cy + r * 0.8f); close()
+    }, gold)
+    c.drawCircle(cx, cy, r, if (selected) paint(Color.WHITE) else gold)
+    c.drawCircle(cx, cy, r - edge, if (selected) gold else paint(DarkSurface.toArgb()))
+    val text = paint(if (selected) Color.BLACK else GoldAccent.toArgb()).apply {
+        textSize = (if (number > 9) 13 else 15) * density; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER
+    }
+    c.drawText(number.toString(), cx, cy - (text.descent() + text.ascent()) / 2f, text)
+    return bmp
 }
 
 /** The weather over the route line and under the pins: one source, the colour on each feature. */

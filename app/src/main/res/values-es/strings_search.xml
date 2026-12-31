@@ -13,4 +13,15 @@
     <string name="search_change_stop">Elija un nuevo lugar para esta parada</string>
     <!-- A place from Overture Maps, not in OpenStreetMap: it may be closed or misplaced -->
     <string name="search_unverified">Sin verificar</string>
+    <string name="search_no_results_hint">Revise cómo está escrito o marque el lugar en el mapa.</string>
+    <string name="search_error_hint">Puede marcar el lugar en el mapa.</string>
+    <!-- Typed for the rider by the shortcut and by "Todas": it has to be one of the words in FuelQuery -->
+    <string name="search_fuel_word">nafta</string>
+    <string name="search_stations_near">Estaciones de servicio cerca</string>
+    <string name="search_stations_near_hint">Véalas en el mapa, con su distancia</string>
+    <string name="search_stations_nearest">Las más cercanas</string>
+    <string name="search_stations_on_map">Ver las estaciones en el mapa</string>
+    <string name="search_other_places">Otros lugares</string>
+    <string name="search_all_brands">Todas</string>
+    <!-- What the station was called until it changed brand -->
 </resources>

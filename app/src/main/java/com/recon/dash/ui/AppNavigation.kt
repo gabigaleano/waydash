@@ -1,6 +1,8 @@
 package com.recon.dash.ui
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,15 +11,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.recon.dash.ui.common.AppMessageHost
+import com.recon.dash.ui.common.AppMessages
+import com.recon.dash.ui.common.AppProgressDialog
+import com.recon.dash.ui.common.NoticeKind
 import com.recon.dash.ui.theme.*
 import com.recon.dash.ui.garage.GarageScreen
 import com.recon.dash.ui.places.SavedPlacesScreen
@@ -124,18 +134,11 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 launchSingleTop = true
             }
         } else {
-            android.widget.Toast.makeText(
-                context, context.getString(com.recon.dash.R.string.share_not_found), android.widget.Toast.LENGTH_LONG,
-            ).show()
+            AppMessages.show(context.getString(com.recon.dash.R.string.share_not_found), NoticeKind.WARNING)
         }
     }
     if (resolvingShare) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {},
-            confirmButton = {},
-            title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.recon.dash.R.string.share_opening)) },
-            text = { androidx.compose.material3.LinearProgressIndicator() },
-        )
+        AppProgressDialog(androidx.compose.ui.res.stringResource(com.recon.dash.R.string.share_opening))
     }
 
     val updateShown by updates.showDialog.collectAsState()
@@ -151,6 +154,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         com.recon.dash.ui.update.MapUpdateDialog(it, mapStep, mobileData, mapUpdates::setMobileData, onInstall = mapUpdates::install, onCancel = mapUpdates::cancel, onClose = mapUpdates::close)
     }
 
+    Box(Modifier.fillMaxSize()) {
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
@@ -280,9 +284,18 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 navArgument("destLng") { type = NavType.StringType },
                 navArgument("options") { type = NavType.StringType; defaultValue = "" },
             ),
-        ) {
+        ) { entry ->
+            val stopPick by entry.savedStateHandle
+                .getStateFlow<String?>(com.recon.dash.ui.route.STOP_PICK_KEY, null).collectAsState()
             ActiveNavScreen(
                 onStop = { navController.popBackStack() },
+                // Arrived: the preview underneath is of the place the rider is already at.
+                onDone = { navController.popBackStack(Routes.HOME, inclusive = false) },
+                onOpenRide = { rideId -> navController.navigate("${Routes.RIDE_DETAIL}/$rideId") { popUpTo(Routes.HOME) } },
+                stopPick = stopPick,
+                onStopPickHandled = { entry.savedStateHandle[com.recon.dash.ui.route.STOP_PICK_KEY] = null },
+                onSearchStop = { navController.navigate("${Routes.SEARCH}?stopIndex=-1") },
+                onPickStopOnMap = { navController.navigate("${Routes.PICK_ON_MAP}?stopIndex=-1") },
                 // Auto-cast to the dash when nav starts (like the RE app): connect the
                 // activity-scoped session if it isn't already up. connect() is idempotent —
                 // a no-op when already connecting/streaming — so this is safe to call on entry.
@@ -369,15 +382,22 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             )
         }
     }
+    // While riding, clear of the trip bar, the speed and its limit.
+    val screen by navController.currentBackStackEntryAsState()
+    AppMessageHost(Modifier.align(Alignment.BottomCenter), bottom = if (screen?.destination?.route == Routes.ACTIVE_NAV_PATTERN) 196.dp else 20.dp)
+    }
 }
 
 /**
- * Leaves the place chosen for a stop on the route preview's entry (read by RoutePreviewViewModel)
- * and goes back to it, closing search and the map on top. The preview, and its stops, stay.
+ * Leaves the place chosen for a stop on the entry of the screen that asked for it (the trip under way,
+ * or else the route preview) and goes back to it, closing search and the map on top. That screen stays,
+ * and with it the trip: the preview may be there too, under a trip that started from it.
  */
 private fun deliverStop(navController: NavHostController, index: Int, name: String, location: com.recon.dash.dash.nav.GeoPoint) {
-    val preview = runCatching { navController.getBackStackEntry(Routes.ROUTE_PREVIEW_PATTERN) }.getOrNull() ?: return
-    preview.savedStateHandle[com.recon.dash.ui.route.STOP_PICK_KEY] =
+    val (asked, entry) = listOf(Routes.ACTIVE_NAV_PATTERN, Routes.ROUTE_PREVIEW_PATTERN).firstNotNullOfOrNull { route ->
+        runCatching { navController.getBackStackEntry(route) }.getOrNull()?.let { route to it }
+    } ?: return
+    entry.savedStateHandle[com.recon.dash.ui.route.STOP_PICK_KEY] =
         com.recon.dash.ui.route.encodeStopPick(index, name, location)
-    navController.popBackStack(Routes.ROUTE_PREVIEW_PATTERN, inclusive = false)
+    navController.popBackStack(asked, inclusive = false)
 }

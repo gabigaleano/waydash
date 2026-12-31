@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_title">See and make calls</string>
+    <string name="calls_subtitle">Caller and contacts</string>
+    <string name="calls_missing">Still to allow: %1$s</string>
+    <string name="calls_permission_phone">Phone</string>
+    <string name="calls_permission_log">Call log</string>
+    <string name="calls_permission_contacts">Contacts</string>
+    <!-- On the dash, up to 19 letters. -->
+    <string name="calls_unknown">Unknown</string>
+    <string name="perm_calls_title">Calls and contacts</string>
+    <string name="perm_calls_desc">Show who is calling and call from the dash</string>
+</resources>

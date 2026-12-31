@@ -1,5 +1,6 @@
 package com.recon.dash.ui.history
 
+import com.recon.dash.ui.common.AppDialog
 import com.recon.dash.R
 import androidx.compose.ui.res.stringResource
 
@@ -275,12 +276,14 @@ private fun RideFigures(r: RideRecord, ends: RideEnds?) {
 @Composable
 private fun RideActions(ends: RideEnds?, onNavigateAgain: (Double, Double, String) -> Unit, onDelete: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text(stringResource(R.string.history_delete_title)) },
-        text = { Text(stringResource(R.string.history_delete_body)) },
-        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text(stringResource(R.string.history_delete_confirm), color = Error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.history_delete_cancel)) } },
+    if (confirm) AppDialog(
+        title = stringResource(R.string.history_delete_title),
+        body = stringResource(R.string.history_delete_body),
+        confirm = stringResource(R.string.history_delete_confirm),
+        dismiss = stringResource(R.string.history_delete_cancel),
+        onConfirm = { confirm = false; onDelete() },
+        onDismiss = { confirm = false },
+        danger = true,
     )
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(Space.m))

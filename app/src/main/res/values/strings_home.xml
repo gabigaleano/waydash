@@ -19,6 +19,8 @@
     <string name="home_resume_trip">Continue trip to %1$s</string>
     <string name="home_resume_no_stops">No stops left</string>
     <string name="home_resume_discard">Forget this trip</string>
+    <string name="home_trip_discarded">Trip discarded</string>
+    <string name="home_undo">Undo</string>
     <plurals name="home_resume_stops">
         <item quantity="one">%1$d stop left</item>
         <item quantity="other">%1$d stops left</item>

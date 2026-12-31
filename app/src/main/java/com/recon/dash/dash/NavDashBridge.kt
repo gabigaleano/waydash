@@ -1,15 +1,23 @@
 package com.recon.dash.dash
 
+import com.recon.dash.calls.CallList
+import com.recon.dash.calls.CallState
+import com.recon.dash.calls.Contact
+import com.recon.dash.calls.PhoneCalls
+import com.recon.dash.calls.PhoneScreenEvent
 import com.recon.dash.dash.nav.Route
 import com.recon.dash.dash.protocol.DashCommands
 import com.recon.dash.media.MediaSessionListener
 import com.recon.dash.util.DebugLog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Bridges navigation progress and media state into [DashSession] commands.
@@ -17,6 +25,7 @@ import kotlinx.coroutines.launch
  * Responsibilities:
  * - Pushes live nav data (maneuver, distance, ETA) into the session's updateNavInfo
  * - Pushes now-playing (title, artist, album) into the session's updateNowPlaying
+ * - Shows the phone's calls and lists of people, if the rider turned that on
  * - Updates the route card destination name
  * - Manages the dash's nav chrome state (enable/disable based on active route)
  *
@@ -28,9 +37,12 @@ class NavDashBridge(
 ) {
     companion object {
         private const val TAG = "NavDashBridge"
+        /** Android says that it rings first without the number and at once again with it. */
+        private const val NUMBER_WAIT_MS = 300L
     }
 
     private var mediaJob: Job? = null
+    private var callsJob: Job? = null
     private var currentRoute: Route? = null
 
     fun startMediaForwarding() {
@@ -39,7 +51,7 @@ class NavDashBridge(
             MediaSessionListener.nowPlaying.collectLatest { np ->
                 // Keep the track on the dash while paused (official app sends 05 19 AA, not a clear).
                 if (np != null && np.title.isNotBlank()) {
-                    session.updateNowPlaying(np.title, np.album, np.artist, np.isPlaying)
+                    session.updateNowPlaying(np.title, np.album, np.artist, np.isPlaying, np.cover)
                 } else {
                     session.updateNowPlaying(null, "", "", false)
                 }
@@ -50,6 +62,55 @@ class NavDashBridge(
     fun stopMediaForwarding() {
         mediaJob?.cancel(); mediaJob = null
         session.updateNowPlaying(null, "", "")
+    }
+
+    /** Follows the switch in Settings: nothing of the phone is read while it is off. */
+    fun startCallForwarding(calls: PhoneCalls, unknownCaller: String) {
+        callsJob?.cancel()
+        callsJob = scope.launch(Dispatchers.IO) {
+            calls.enabled.collectLatest { on ->
+                if (!on) return@collectLatest
+                try {
+                    launch { answerPhoneScreen(calls) }
+                    calls.current.collectLatest { call ->
+                        if (call != null && call.number == null) delay(NUMBER_WAIT_MS)
+                        val name = call?.let { DashText.readable(it.number?.let(calls::nameOf), it.number, unknownCaller) }
+                        session.showCall(call?.state ?: CallState.NONE, name.orEmpty())
+                    }
+                } finally {
+                    // Turned off in the middle of a call: the dash must not keep it.
+                    withContext(NonCancellable) { session.showCall(CallState.NONE, "") }
+                }
+            }
+        }
+    }
+
+    /** One at a time: the dash asks for several lists in a row, and tells them apart by what closes each. */
+    private suspend fun answerPhoneScreen(calls: PhoneCalls) {
+        val asked = Channel<PhoneScreenEvent>(Channel.UNLIMITED)
+        session.onPhoneScreen = { value -> PhoneScreenEvent.of(value)?.let(asked::trySend) }
+        // What the dash shows: calling the third must call the one the rider reads in third place.
+        val shown = mutableMapOf<CallList, List<Contact>>()
+        try {
+            for (event in asked) when (event) {
+                is PhoneScreenEvent.Show -> {
+                    val people = calls.contacts(event.list)
+                    shown[event.list] = people
+                    DebugLog.i(TAG) { "Phone screen: ${event.list}, ${people.size} people" }
+                    session.showPeople(event.list.code, List(CallList.SIZE) { i ->
+                        people.getOrNull(i)?.let { DashText.readable(it.name, it.number) }.orEmpty()
+                    })
+                    if (event.list == CallList.MISSED) session.showMissed(calls.newMissed())
+                }
+                is PhoneScreenEvent.Call -> shown[event.list]?.getOrNull(event.entry)?.let { calls.dial(it.number) }
+            }
+        } finally {
+            session.onPhoneScreen = null
+        }
+    }
+
+    fun stopCallForwarding() {
+        callsJob?.cancel(); callsJob = null
     }
 
     fun startNavigation(route: Route, destinationName: String) {

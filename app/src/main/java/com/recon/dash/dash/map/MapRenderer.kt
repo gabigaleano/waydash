@@ -218,7 +218,7 @@ class MapRenderer(private val tiles: TileProvider) {
         }
 
         // ── Cameras on the route, upright whatever the heading ──
-        for (cam in f.cameras) {
+        if (f.zoom >= NEARBY_ZOOM) for (cam in f.cameras) {
             val x = sx(cam.location.lng); val y = sy(cam.location.lat)
             if (Math.abs(x - w / 2f) > w || Math.abs(y - pivotY) > w) continue
             if (rotate) { canvas.save(); canvas.rotate(f.heading, x, y) }
@@ -270,7 +270,7 @@ class MapRenderer(private val tiles: TileProvider) {
         if (rotate) canvas.restore()
 
         // ── Street names, upright whatever the heading (tilted view: skipped) ──
-        if (!tilt && f.riderLat != null && f.riderLng != null) {
+        if (!tilt && f.zoom >= NEARBY_ZOOM && f.riderLat != null && f.riderLng != null) {
             drawStreetNames(canvas, f, w, h, left, top, pivotY)
         }
 
@@ -612,5 +612,8 @@ private const val WEATHER_TOP = 170f
 
 /** Radius (px) of the camera icons on the map. */
 private const val CAMERA_PIN_R = 15f
+
+/** Zoomed further out than this, street names and camera pins would pile up over the route. */
+private const val NEARBY_ZOOM = 15
 // Below the top of the round bezel, where the pill sat too high (ride of 2026-12-20).
 private const val CAMERA_PILL_TOP = 24f

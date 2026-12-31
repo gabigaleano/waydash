@@ -13,30 +13,41 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.recon.dash.dash.NavSessionManager.CameraAlert
+import com.recon.dash.dash.nav.GeoPoint
+import com.recon.dash.ui.common.AppButton
+import com.recon.dash.ui.common.ButtonKind
 import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
+import com.recon.dash.ui.map.NumberedPlace
 import com.recon.dash.ui.theme.DarkBackground
-import com.recon.dash.ui.theme.WarningContainer
 import com.recon.dash.ui.theme.Warning
-import com.recon.dash.ui.theme.SuccessContainer
 import com.recon.dash.ui.theme.Success
 import com.recon.dash.ui.theme.SpeedSignRedEstimated
 import com.recon.dash.ui.theme.SpeedSignRed
@@ -47,62 +58,138 @@ import com.recon.dash.ui.theme.DarkSurface
 import com.recon.dash.ui.theme.DarkSurfaceElevated
 import com.recon.dash.ui.theme.GoldAccent
 import com.recon.dash.ui.theme.OnSurface
+import com.recon.dash.ui.theme.RouteBlue
 import com.recon.dash.ui.theme.Separator
+import kotlinx.coroutines.delay
+
+/** The question in the trip bar goes away by itself after this: the rider may have tapped it by accident. */
+private const val ASK_END_MS = 8_000L
+/** The turn card and what is above it, left clear when the map is fitted under them. */
+private val CARDS_HEIGHT = 130.dp
 
 @Composable
 fun ActiveNavScreen(
     onStop: () -> Unit,
+    /** Arrived and finished with: away from the trip and its preview. */
+    onDone: () -> Unit = onStop,
+    onOpenRide: (rideId: String) -> Unit = {},
+    /** A stop chosen in search or on the map (see decodeStopPick), until [onStopPickHandled]. */
+    stopPick: String? = null,
+    onStopPickHandled: () -> Unit = {},
+    onSearchStop: () -> Unit = {},
+    onPickStopOnMap: () -> Unit = {},
     onAutoCast: () -> Unit = {},
     wifiOff: Boolean = false,
     onTurnWifiOn: () -> Unit = {},
     viewModel: ActiveNavViewModel = hiltViewModel(),
 ) {
-    // Auto-cast to the dash once when this screen appears (RE-app behavior: start nav = show
-    // map on the dash). Idempotent on the dash side, so a no-op if already connected.
-    androidx.compose.runtime.LaunchedEffect(Unit) { onAutoCast() }
+    // Auto-cast to the dash once when the trip starts (RE-app behavior: start nav = show map on the
+    // dash). Not again each time the rider comes back from search: they may have disconnected it.
+    LaunchedEffect(Unit) { if (viewModel.takeAutoCast()) onAutoCast() }
+    LaunchedEffect(stopPick) {
+        stopPick ?: return@LaunchedEffect
+        viewModel.onStopPicked(stopPick)
+        onStopPickHandled()
+    }
 
-    // This root reads no per-fix state: the map, the alert border and the cards each read their own,
+    // This root reads no per-fix state: the map, the cards and the trip bar each read their own,
     // so a GPS fix recomposes only what it changes (it used to recompose the whole screen).
+    val arrival by viewModel.arrival.collectAsStateWithLifecycle()
+    val panel by viewModel.stopPanel.collectAsStateWithLifecycle()
 
-    // Back no longer ends the trip by accident: ask first (once arrived there is nothing to lose).
-    var confirmEnd by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // The way out is taken once: a second tap would close the screen underneath too.
+    var left by remember { mutableStateOf(false) }
+    val leave = { to: () -> Unit ->
+        if (!left) {
+            left = true
+            viewModel.onEndTapped()
+            to()
+        }
+    }
+    // Neither the button nor back ends the trip by accident: the trip bar asks first.
+    var asking by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(asking) {
+        if (asking) {
+            delay(ASK_END_MS)
+            asking = false
+        }
+    }
     androidx.activity.compose.BackHandler {
-        if (viewModel.navState.value.arrived) { viewModel.onEndTapped(); onStop() } else confirmEnd = true
-    }
-    if (confirmEnd) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmEnd = false },
-            title = { Text(stringResource(R.string.nav_end_confirm_title)) },
-            text = { Text(stringResource(R.string.nav_end_confirm_body)) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmEnd = false; viewModel.onEndTapped(); onStop() }) {
-                    Text(stringResource(R.string.nav_end_confirm_end), color = Error)
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmEnd = false }) {
-                    Text(stringResource(R.string.nav_end_confirm_keep), color = GoldAccent)
-                }
-            },
-            containerColor = com.recon.dash.ui.theme.DarkSurface,
-            titleContentColor = com.recon.dash.ui.theme.OnSurface,
-            textContentColor = com.recon.dash.ui.theme.OnSurface.copy(alpha = 0.8f),
-        )
+        when {
+            // Nothing to lose any more.
+            viewModel.navState.value.arrived -> leave(onDone)
+            viewModel.panelBack() -> {}
+            else -> asking = !asking
+        }
     }
 
+    /** What the panel at the bottom takes from the map. */
+    var covered by remember { mutableStateOf(0.dp) }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DarkBackground),
     ) {
-        NavMapLayer(viewModel)
-        NavOverlays(viewModel, wifiOff, onTurnWifiOn, onStop)
+        NavMapLayer(viewModel, arrival, panel, covered)
+        val reached = arrival
+        val open = panel
+        if (reached == null) {
+            NavCards(viewModel, wifiOff, onTurnWifiOn, onReconnect = onAutoCast, room = if (open == null) 2 else 1)
+        }
+        when {
+            reached != null -> OverMap({ covered = it }) {
+                val saved by viewModel.rideSaved.collectAsStateWithLifecycle()
+                ArrivalPanel(
+                    viewModel.destinationName, reached.summary, saved,
+                    onOpenRide = { id -> leave { onOpenRide(id.toString()) } },
+                    onDone = { leave(onDone) },
+                )
+            }
+            open != null -> OverMap({ covered = it }) { StopPanelLayer(viewModel, open, onSearchStop, onPickStopOnMap) }
+            else -> TripLayer(viewModel, asking, onAsk = { asking = it }, onEnd = { leave(onStop) })
+        }
     }
 }
 
+/** A panel at the bottom edge with the map's credit on top of it. [onHeight]: how much of the map it covers. */
+@Composable
+private fun BoxScope.OverMap(onHeight: (Dp) -> Unit, panel: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        MapCredit(Modifier.align(Alignment.End).padding(horizontal = Space.l, vertical = Space.s), link = false)
+        Box(Modifier.onSizeChanged { onHeight(with(density) { it.height.toDp() }) }) { panel() }
+    }
+}
+
+@Composable
+private fun StopPanelLayer(viewModel: ActiveNavViewModel, panel: StopPanel, onSearch: () -> Unit, onMap: () -> Unit) {
+    val fuel by viewModel.fuelAhead.collectAsStateWithLifecycle()
+    val stops by viewModel.stopsAhead.collectAsStateWithLifecycle()
+    val places by viewModel.savedPlaces.collectAsStateWithLifecycle()
+    val busy by viewModel.changingStops.collectAsStateWithLifecycle()
+    val navState by viewModel.navState.collectAsStateWithLifecycle()
+    StopPanelView(
+        panel, fuel, stops, places, navState.destinationName, navState.arrivalText, busy,
+        StopPanelActions(
+            onClose = viewModel::closePanel,
+            onBack = { viewModel.panelBack() },
+            onOpen = viewModel::openPanel,
+            onFuel = viewModel::chooseFuel,
+            onSearch = onSearch,
+            onMap = onMap,
+            onPlace = { viewModel.chooseStop(it) },
+            onAccept = viewModel::acceptStop,
+            onRemove = viewModel::removeStop,
+        ),
+    )
+}
+
+/** The line and split last given to the map while it followed the rider. */
+private class FollowedLine(var points: List<GeoPoint> = emptyList(), var fraction: Float = 0f)
+
 /** The map, recomposed by the rider's moves only. */
 @Composable
-private fun NavMapLayer(viewModel: ActiveNavViewModel) {
+private fun NavMapLayer(viewModel: ActiveNavViewModel, arrival: Arrival?, panel: StopPanel?, covered: Dp) {
     val riderPosition by viewModel.riderPosition.collectAsStateWithLifecycle()
     val riderBearing by viewModel.riderBearing.collectAsStateWithLifecycle()
     val routeGeometry by viewModel.routeGeometry.collectAsStateWithLifecycle()
@@ -110,135 +197,151 @@ private fun NavMapLayer(viewModel: ActiveNavViewModel) {
     val fuelPins by viewModel.fuelPins.collectAsStateWithLifecycle()
     val stopPins by viewModel.stops.collectAsStateWithLifecycle()
     val cameraPins by viewModel.cameraPins.collectAsStateWithLifecycle()
+    val fuelAhead by viewModel.fuelAhead.collectAsStateWithLifecycle()
     // Only where the map opens: from then on it follows the rider.
     val opensAt = remember { riderPosition ?: viewModel.destination }
+
+    // The camera follows the rider until there is something to see whole: the places in the panel, or
+    // the way ridden. Not before the map is ready, as it decides then how the route is drawn.
+    var ready by remember { mutableStateOf(false) }
+    val following = !ready || (arrival == null && panel == null)
+    // Without following, a new route would be drawn as another line that stays there for good: it
+    // waits until the panel is closed.
+    val line = remember { FollowedLine() }
+    if (following) {
+        line.points = routeGeometry
+        line.fraction = traveledFraction
+    }
+
+    val places = when (panel) {
+        StopPanel.Pick -> fuelAhead.orEmpty().mapIndexed { i, f -> NumberedPlace(i + 1, f.station.location) }
+        is StopPanel.Confirm -> listOf(NumberedPlace(panel.number, panel.stop.location))
+        else -> emptyList()
+    }.takeIf { arrival == null }.orEmpty()
+    val ridden = arrival?.track?.takeIf { ready && it.size >= 2 }.orEmpty()
+    // Fitted when what is to be seen changes, and not at each move of the rider.
+    val toSee = remember(following, arrival, places, stopPins.takeIf { panel == StopPanel.Trip }) {
+        when {
+            following -> emptyList()
+            arrival != null -> arrival.track + listOfNotNull(riderPosition, viewModel.destination)
+            panel == StopPanel.Trip -> listOfNotNull(riderPosition) + stopPins.map { it.location }
+            else -> listOfNotNull(riderPosition) + places.map { it.location }
+        }
+    }
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
     MapViewComposable(
         modifier = Modifier.fillMaxSize(),
         centerLat = opensAt.lat,
         centerLng = opensAt.lng,
         zoom = 12.0,
-        routeGeometry = routeGeometry,
-        traveledFraction = traveledFraction,
-        followRider = true,
+        routeGeometry = if (ridden.isEmpty()) line.points else emptyList(),
+        traveledFraction = line.fraction,
+        followRider = following,
         compassTop = 4.dp,   // beside the dash badge, above the turn card
         destination = viewModel.destination,
         fuelStops = fuelPins,
         stops = stopPins,
-        cameras = cameraPins,
+        cameras = if (arrival == null) cameraPins else emptyList(),
         riderLocation = riderPosition,
         riderBearing = riderBearing,
+        onMapReady = { ready = true },
+        rideTrack = ridden,
+        rideTrackColor = RouteBlue,
+        places = places,
+        selectedPlace = (panel as? StopPanel.Confirm)?.number,
+        onPlaceTap = { number -> if (viewModel.stopPanel.value == StopPanel.Pick) viewModel.chooseFuel(number) },
+        fitPoints = toSee,
+        fitTop = if (arrival == null) statusBar + CARDS_HEIGHT else statusBar,
+        fitBottom = covered,
     )
 }
 
-/** Cards and controls over the map; they change with the nav state (about once a second). */
+/** The turn and what the rider should know, at the top; they change with the nav state (about once a second). */
 @Composable
-private fun BoxScope.NavOverlays(
+private fun BoxScope.NavCards(
     viewModel: ActiveNavViewModel,
     wifiOff: Boolean,
     onTurnWifiOn: () -> Unit,
-    onStop: () -> Unit,
+    onReconnect: () -> Unit,
+    /** How many notices fit. */
+    room: Int,
 ) {
     val navState by viewModel.navState.collectAsStateWithLifecycle()
     val dashState by viewModel.dashStatus.collectAsStateWithLifecycle()
     val fuelCard by viewModel.fuelCard.collectAsStateWithLifecycle()
-    run {
-        // Top overlay: maneuver / ETA
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(Space.l),
-        ) {
-            DashStatusBadge(dashState)
-            Spacer(Modifier.height(Space.s))
+    val stops by viewModel.stops.collectAsStateWithLifecycle()
+    val trouble by viewModel.routeTrouble.collectAsStateWithLifecycle()
+    val gps by viewModel.gps.collectAsStateWithLifecycle()
+    val dashLost by viewModel.dashLost.collectAsStateWithLifecycle()
+    val notAnswering by com.recon.dash.dash.DashConnectionState.notAnswering.collectAsStateWithLifecycle()
+    val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
+    val dashUp = dashState == "Streaming"
+    val notices = noticesToShow(
+        trouble, gps, wifiOff, dashBusy = heldByOtherApp && !dashUp, dashSilent = notAnswering,
+        dashLost = dashLost, batterySaver = navState.batterySaverOn, room = room,
+    )
+    Column(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(Space.l),
+        verticalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        // Its place is kept when a notice already tells about the dash: the turn card must not jump.
+        Box(Modifier.alpha(if (notices.any { it.isDash }) 0f else 1f)) { DashStatusBadge(dashUp) }
 
-            // Battery Saver throttles screen-off GPS to ~20s gaps on Samsung — nav becomes useless
-            // with the screen locked. Warn the rider prominently to turn it off.
-            if (navState.batterySaverOn) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radius.s))
-                        .background(WarningContainer)
-                        .padding(horizontal = Space.m, vertical = Space.s),
-                ) {
-                    Text(
-                        stringResource(R.string.nav_battery_saver_warning),
-                        color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
-                    )
-                }
-                Spacer(Modifier.height(Space.s))
-            }
+        TurnCard(navState, onStops = { viewModel.openPanel(StopPanel.Trip) }) { CameraLine(viewModel) }
 
-            if (wifiOff) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radius.s))
-                        .background(WarningContainer)
-                        .clickable(onClick = onTurnWifiOn)
-                        .padding(horizontal = Space.m, vertical = Space.s),
-                ) {
-                    Text(
-                        stringResource(R.string.nav_wifi_off_warning),
-                        color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
-                    )
-                }
-                Spacer(Modifier.height(Space.s))
-            }
+        notices.forEach { NavNoticeBar(it, stops.isNotEmpty(), viewModel::retryRoute, onTurnWifiOn, onReconnect) }
 
-            val notAnswering by com.recon.dash.dash.DashConnectionState.notAnswering.collectAsStateWithLifecycle()
-            if (notAnswering && !wifiOff) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radius.s))
-                        .background(WarningContainer)
-                        .padding(horizontal = Space.m, vertical = Space.s),
-                ) {
-                    Text(
-                        stringResource(R.string.dash_not_answering),
-                        color = Warning, fontSize = TextSize.caption, fontWeight = FontWeight.Medium,
-                    )
-                }
-                Spacer(Modifier.height(Space.s))
-            }
+        // The stop already added is on the turn card.
+        fuelCard?.takeIf { room > 1 && !it.isStop }?.let { FuelRow(it, onAdd = viewModel::addFuelStop) }
+    }
+}
 
-            if (navState.arrived) ArrivedCard(navState) else TurnCard(navState) { CameraLine(viewModel) }
-
-            fuelCard?.takeIf { !navState.arrived }?.let { card ->
-                Spacer(Modifier.height(Space.s))
-                FuelRow(card, onAdd = viewModel::addFuelStop, onRemove = viewModel::removeFuelStop)
+/** At the bottom while riding: the speed, the way to add a stop, and the trip bar. */
+@Composable
+private fun BoxScope.TripLayer(viewModel: ActiveNavViewModel, asking: Boolean, onAsk: (Boolean) -> Unit, onEnd: () -> Unit) {
+    val navState by viewModel.navState.collectAsStateWithLifecycle()
+    val routeGeometry by viewModel.routeGeometry.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(Space.l),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+            SpeedRow(viewModel, navState.currentSpeedKmh, Modifier)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                MapCredit(link = false)
+                // Without a route there is nothing to add it to.
+                if (routeGeometry.isNotEmpty()) AddStopPill { viewModel.openPanel(StopPanel.Pick) }
             }
         }
+        TripBar(navState, asking, onKeep = { onAsk(false) }, onConfirmEnd = onEnd) { onAsk(true) }
+    }
+}
 
-        // Bottom: speed, then the trip bar.
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(Space.l),
-        ) {
-            Box(Modifier.fillMaxWidth().padding(bottom = Space.sm)) {
-                if (!navState.arrived) SpeedRow(viewModel, navState.currentSpeedKmh, Modifier.align(Alignment.BottomStart))
-                MapCredit(Modifier.align(Alignment.BottomEnd), link = false)
-            }
-            val end = { viewModel.onEndTapped(); onStop() }
-            if (navState.arrived) {
-                Button(
-                    onClick = end,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(Radius.m),
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessContainer, contentColor = Success),
-                ) {
-                    Text(stringResource(R.string.common_done), fontSize = TextSize.bodyLarge, fontWeight = FontWeight.SemiBold)
-                }
-            } else {
-                TripBar(navState, onEnd = end)
-            }
-        }
+@Composable
+internal fun AddStopPill(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Radius.pill)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(DarkSurface.copy(alpha = 0.95f))
+            .border(1.dp, Separator, shape)
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(start = Space.l, end = Space.xl),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
+    ) {
+        Icon(Icons.Rounded.Add, contentDescription = null, tint = GoldAccent, modifier = Modifier.size(22.dp))
+        Text(stringResource(R.string.nav_stop_pill), color = GoldAccent, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -297,9 +400,32 @@ internal fun CameraLine(camera: CameraAlert, near: Float, over: Boolean) {
     }
 }
 
-/** Time and distance left, the hour of arrival, and the way out. */
+/**
+ * Time and distance left, the hour of arrival, and the way out. [asking]: that way was taken, and the
+ * bar asks whether it is meant, so the next turn stays in sight.
+ */
 @Composable
-internal fun TripBar(navState: NavDisplayState, onEnd: () -> Unit) {
+internal fun TripBar(
+    navState: NavDisplayState, asking: Boolean = false, onKeep: () -> Unit = {}, onConfirmEnd: () -> Unit = {}, onEnd: () -> Unit,
+) {
+    if (asking) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Radius.l))
+                .background(DarkSurface.copy(alpha = 0.95f))
+                .padding(Space.l),
+            verticalArrangement = Arrangement.spacedBy(Space.m),
+        ) {
+            Text(stringResource(R.string.nav_end_ask), color = OnSurface, fontSize = TextSize.button, fontWeight = FontWeight.SemiBold)
+            // "Keep going" where the button was: tapping twice does no harm.
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                AppButton(stringResource(R.string.nav_end_yes), onConfirmEnd, Modifier.weight(1f), ButtonKind.DANGER)
+                AppButton(stringResource(R.string.nav_end_keep), onKeep, Modifier.weight(1f))
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -330,7 +456,12 @@ internal fun TripBar(navState: NavDisplayState, onEnd: () -> Unit) {
 
 /** The next turn at a glance: arrow, distance, and the street or exit. The full sentence is left to the voice. */
 @Composable
-internal fun TurnCard(navState: NavDisplayState, camera: @Composable () -> Unit = {}) {
+internal fun TurnCard(
+    navState: NavDisplayState,
+    /** The line with the next stop opens the list of them. */
+    onStops: (() -> Unit)? = null,
+    camera: @Composable () -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -370,44 +501,29 @@ internal fun TurnCard(navState: NavDisplayState, camera: @Composable () -> Unit 
             }
         }
         navState.nextStopName?.let {
-            Text(
-                text = stringResource(R.string.nav_next_stop, it),
-                color = com.recon.dash.ui.theme.TileBlue, fontSize = TextSize.small, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().background(DarkSurfaceElevated)
+                    .then(if (onStops != null) Modifier.clickable(onClick = onStops).heightIn(min = 48.dp) else Modifier)
+                    .padding(horizontal = Space.l, vertical = Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.nav_next_stop, it),
+                    color = com.recon.dash.ui.theme.TileTeal, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                if (onStops != null) Icon(
+                    Icons.Rounded.ChevronRight, contentDescription = stringResource(R.string.nav_trip_see),
+                    tint = com.recon.dash.ui.theme.TileTeal, modifier = Modifier.size(22.dp),
+                )
+            }
         }
         camera()
     }
 }
 
-/** Destination reached. We linger here (the map stays on it) until the rider taps Done. */
 @Composable
-private fun ArrivedCard(navState: NavDisplayState) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.l))
-            .background(SuccessContainer.copy(alpha = 0.96f))
-            .padding(Space.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.nav_ended), color = Success, fontSize = TextSize.display, fontWeight = FontWeight.Bold)
-        Text(navState.destinationName, color = OnSurface, fontSize = TextSize.body)
-        navState.summary?.let { s ->
-            Spacer(Modifier.height(Space.l))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                SummaryStat(stringResource(R.string.nav_stat_distance), formatSummaryDistance(s.distanceMeters))
-                SummaryStat(stringResource(R.string.nav_stat_time), formatSummaryDuration(s.durationSeconds))
-                SummaryStat(stringResource(R.string.nav_stat_avg_speed), "${s.avgSpeedKmh.toInt()} km/h")
-                s.fuelLitres?.let { SummaryStat(stringResource(R.string.nav_stat_fuel), com.recon.dash.data.formatLitres(it)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FuelRow(card: FuelCard, onAdd: (com.recon.dash.fuel.FuelStation) -> Unit, onRemove: () -> Unit) {
+private fun FuelRow(card: FuelCard, onAdd: (com.recon.dash.fuel.FuelStation) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,8 +540,8 @@ private fun FuelRow(card: FuelCard, onAdd: (com.recon.dash.fuel.FuelStation) -> 
             modifier = Modifier.weight(1f),
         )
         card.station?.let { station ->
-            TextButton(onClick = { if (card.isStop) onRemove() else onAdd(station) }) {
-                Text(if (card.isStop) stringResource(R.string.common_remove) else stringResource(R.string.nav_fuel_add_stop), color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { onAdd(station) }) {
+                Text(stringResource(R.string.nav_fuel_add_stop), color = GoldAccent, fontSize = TextSize.body, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -476,30 +592,7 @@ private fun CurrentSpeed(kmh: Int, over: Boolean) {
 }
 
 @Composable
-private fun SummaryStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = GoldAccent, fontSize = TextSize.title, fontWeight = FontWeight.Bold)
-        Text(label, color = OnSurface.copy(alpha = 0.6f), fontSize = TextSize.caption)
-    }
-}
-
-private fun formatSummaryDistance(meters: Double): String =
-    if (meters >= 1000) "%.1f km".format(meters / 1000.0) else "${meters.toInt()} m"
-
-private fun formatSummaryDuration(seconds: Long): String {
-    val m = seconds / 60
-    val s = seconds % 60
-    return when {
-        m >= 60 -> "${m / 60}h ${m % 60}m"
-        m > 0 -> "${m}m ${s}s"
-        else -> "${s}s"
-    }
-}
-
-@Composable
-private fun DashStatusBadge(status: String) {
-    val isConnected = status == "Streaming"
-    val heldByOtherApp by com.recon.dash.dash.DashConnectionState.heldByOtherApp.collectAsStateWithLifecycle()
+private fun DashStatusBadge(isConnected: Boolean) {
     val color = if (isConnected) Success else OnSurface.copy(alpha = 0.4f)
     Box(
         modifier = Modifier
@@ -508,11 +601,7 @@ private fun DashStatusBadge(status: String) {
             .padding(horizontal = Space.sm, vertical = Space.xxs),
     ) {
         Text(
-            text = when {
-                isConnected -> stringResource(R.string.nav_dash_connected)
-                heldByOtherApp -> stringResource(R.string.nav_close_re_app)
-                else -> stringResource(R.string.nav_dash_not_connected)
-            },
+            text = stringResource(if (isConnected) R.string.nav_dash_connected else R.string.nav_dash_not_connected),
             color = color,
             fontSize = TextSize.caption,
             fontWeight = FontWeight.Medium,

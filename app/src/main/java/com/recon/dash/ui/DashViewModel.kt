@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.recon.dash.R
+import com.recon.dash.calls.PhoneCalls
 import com.recon.dash.dash.*
 import com.recon.dash.dash.map.MapRenderer
 import com.recon.dash.dash.protocol.DashCommands
@@ -450,6 +452,7 @@ class DashViewModel @Inject constructor(
         navObserveJob?.cancel(); navObserveJob = null
         dashModeJob?.cancel(); dashModeJob = null
         bridge?.stopMediaForwarding()
+        bridge?.stopCallForwarding()
         bridge?.stopNavigation()
         bridge = null
         MediaSessionListener.stop()
@@ -528,10 +531,13 @@ class DashViewModel @Inject constructor(
 
     private fun onSessionReady(sess: DashSession) {
         followDashMode(sess)
+        // After losing the link the one before is still there.
+        bridge?.stopCallForwarding()
         val b = NavDashBridge(sess, viewModelScope)
         bridge = b
         MediaSessionListener.start(context)
         b.startMediaForwarding()
+        b.startCallForwarding(PhoneCalls.get(context), context.getString(R.string.calls_unknown))
         observeNavSession(b)
         sess.startStreaming()
     }
@@ -643,7 +649,7 @@ class DashViewModel @Inject constructor(
                         renderer.draw(canvas, MapRenderer.Frame(
                             centerLat = marker.lat,
                             centerLng = marker.lng,
-                            zoom = 17,
+                            zoom = sess.zoom.level,
                             headingUp = true,
                             heading = progress.markerBearing.toFloat(),
                             riderLat = marker.lat,

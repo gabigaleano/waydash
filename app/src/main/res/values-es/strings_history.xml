@@ -6,7 +6,8 @@
     <string name="history_total">Total</string>
     <string name="history_average">Promedio</string>
     <string name="history_rated">Homologado</string>
-    <string name="history_empty">Aún no hay viajes registrados</string>
+    <string name="history_empty_body">Se guardan solos cuando navega o anda con el tablero conectado.</string>
+    <string name="history_empty_title">Todavía no hay viajes</string>
     <string name="history_km_avg">%1$s km/h prom.</string>
     <string name="history_km_max">%1$s km/h máx.</string>
     <string name="history_start_unknown">Origen desconocido</string>

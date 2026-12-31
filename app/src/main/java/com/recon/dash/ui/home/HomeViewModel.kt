@@ -45,7 +45,14 @@ class HomeViewModel @Inject constructor(
         return t
     }
 
-    fun discardTrip() = tripStore.clear()
+    /** Returns what was discarded, for [restoreTrip]. */
+    fun discardTrip(): com.recon.dash.trip.SavedTrip? = tripStore.trip.value.also { tripStore.clear() }
+
+    /** Undo of [discardTrip]; does nothing if another trip has started meanwhile. */
+    fun restoreTrip(t: com.recon.dash.trip.SavedTrip) {
+        if (tripStore.trip.value != null || navSessionManager.isNavigating.value) return
+        tripStore.save(t.destName, t.destination, t.stops, t.options, t.chosenShape, t.chosenByRider)
+    }
 
     /** The rider's bike and its headlight glow, decoded off the main thread. */
     val bikeImages = bikeArt.look

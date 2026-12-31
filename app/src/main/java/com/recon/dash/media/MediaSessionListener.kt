@@ -13,8 +13,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class NowPlaying(
@@ -22,13 +26,15 @@ data class NowPlaying(
     val artist: String,
     val album: String,
     val isPlaying: Boolean,
+    val cover: SongCover? = null,
 )
 
 /**
- * Listens to active media sessions (Spotify, YT Music, any player) via
- * MediaSessionManager. Android asks for notification access for that, which only the test builds
- * declare. Without it the song is unknown: [nowPlaying] just says that music plays, enough for the
- * dash to open its Music screen.
+ * Knows the song that plays, for the dash. Three ways, the first that is there:
+ * - the widgets of the players the rider turned on in Settings ([SongWidgets]);
+ * - the active media sessions of any player, through MediaSessionManager. Android asks for
+ *   notification access for that, which only the test builds declare;
+ * - otherwise [nowPlaying] just says that music plays, enough for the dash to open its Music screen.
  *
  * Exposes [nowPlaying] as a StateFlow that the DashViewModel reads and
  * forwards to the dash's media widget at 1 Hz.
@@ -37,8 +43,8 @@ object MediaSessionListener {
 
     private const val TAG = "MediaSessionListener"
     private const val LISTENER = "com.recon.dash.media.MediaNotificationListener"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var unnamedJob: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var job: Job? = null
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     val nowPlaying = _nowPlaying.asStateFlow()
@@ -46,6 +52,7 @@ object MediaSessionListener {
     private var sessionManager: MediaSessionManager? = null
     private var activeController: MediaController? = null
     private var callback: MediaController.Callback? = null
+    private var cover: SongCover? = null
 
     private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
         pickBestController(controllers)
@@ -56,35 +63,50 @@ object MediaSessionListener {
         .takeIf { runCatching { context.packageManager.getServiceInfo(it, 0) }.isSuccess }
 
     fun start(context: Context) {
-        unnamedJob?.cancel()
-        val componentName = listener(context) ?: return startUnnamed(context)
-        val sm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
-        sessionManager = sm ?: return
+        job?.cancel()
+        job = scope.launch {
+            val widgets = SongWidgets.get(context)
+            // Turning a player on or off in Settings counts at once, without connecting again.
+            widgets.enabled.map { it.isNotEmpty() }.distinctUntilChanged().collectLatest { chosen ->
+                try {
+                    if (!chosen && startSessions(context)) awaitCancellation()
+                    val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return@collectLatest
+                    DebugLog.i(TAG) { if (chosen) "Song from the players' widgets" else "No access to the song: only whether music plays" }
+                    shownMusic(playingSong(widgets.songs), audio.musicPlaying(), context.getString(R.string.music_unnamed))
+                        .collect { _nowPlaying.value = it }
+                } finally {
+                    stopSessions()
+                }
+            }
+        }
+    }
 
-        try {
+    /** False when this build, or the rider, gives no access to the sessions. */
+    private fun startSessions(context: Context): Boolean {
+        val componentName = listener(context) ?: return false
+        val sm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return false
+        return try {
             sm.addOnActiveSessionsChangedListener(sessionListener, componentName)
+            sessionManager = sm
             pickBestController(sm.getActiveSessions(componentName))
             DebugLog.i(TAG) { "Started listening for media sessions" }
+            true
         } catch (e: SecurityException) {
             DebugLog.w(TAG) { "NotificationListener permission not granted: ${e.message}" }
-            startUnnamed(context)
+            false
         }
     }
 
-    private fun startUnnamed(context: Context) {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        DebugLog.i(TAG) { "No access to the song: only whether music plays" }
-        unnamedJob = scope.launch {
-            unnamedMusic(audio.musicPlaying(), context.getString(R.string.music_unnamed)).collect { _nowPlaying.value = it }
-        }
-    }
-
-    fun stop() {
-        unnamedJob?.cancel(); unnamedJob = null
+    private fun stopSessions() {
         sessionManager?.removeOnActiveSessionsChangedListener(sessionListener)
         detachController()
         sessionManager = null
         _nowPlaying.value = null
+    }
+
+    fun stop() {
+        job?.cancel(); job = null
+        stopSessions()
     }
 
     private fun pickBestController(controllers: List<MediaController>?) {
@@ -101,6 +123,7 @@ object MediaSessionListener {
 
         val cb = object : MediaController.Callback() {
             override fun onMetadataChanged(metadata: MediaMetadata?) {
+                cover = metadata?.cover()
                 updateFromController(playing)
             }
             override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -110,8 +133,12 @@ object MediaSessionListener {
         playing.registerCallback(cb)
         activeController = playing
         callback = cb
+        cover = playing.metadata?.cover()
         updateFromController(playing)
     }
+
+    private fun MediaMetadata.cover(): SongCover? =
+        (getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: getBitmap(MediaMetadata.METADATA_KEY_ART))?.let(SongCover::of)
 
     private fun updateFromController(controller: MediaController) {
         val meta = controller.metadata
@@ -127,6 +154,7 @@ object MediaSessionListener {
             artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
             album = meta.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
             isPlaying = state?.state == PlaybackState.STATE_PLAYING,
+            cover = cover,
         )
     }
 

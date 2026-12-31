@@ -1,5 +1,7 @@
 package com.recon.dash.ui.history
 
+import androidx.compose.material.icons.rounded.Route
+import com.recon.dash.ui.common.EmptyState
 import com.recon.dash.R
 import androidx.compose.ui.res.stringResource
 
@@ -109,16 +111,11 @@ fun RideHistoryScreen(
         Spacer(Modifier.height(Space.xl))
 
         if (rides.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(top = Space.huge),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.history_empty),
-                    color = OnSurface.copy(alpha = 0.3f),
-                    fontSize = TextSize.body,
-                )
-            }
+            EmptyState(
+                icon = Icons.Rounded.Route,
+                title = stringResource(R.string.history_empty_title),
+                body = stringResource(R.string.history_empty_body),
+            )
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 items(rides, key = { it.id }) { ride ->

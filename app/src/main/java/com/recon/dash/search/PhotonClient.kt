@@ -16,6 +16,8 @@ data class SearchResult(
     val type: String,
     /** From the extra places ([OfflineSearch.searchExtra]): it may be closed or misplaced, and is shown saying so. */
     val unverified: Boolean = false,
+    /** Of a petrol station, when the index knows it: several with the same name are told apart by it. */
+    val street: String? = null,
 )
 
 sealed class SearchError {

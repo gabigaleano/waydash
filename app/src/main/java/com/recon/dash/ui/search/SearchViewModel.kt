@@ -11,6 +11,11 @@ import com.recon.dash.dash.nav.RouteOptions
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.fuel.FuelBrands
+import com.recon.dash.fuel.FuelQuery
+import com.recon.dash.fuel.FuelStations
+import com.recon.dash.fuel.NumberedStation
+import com.recon.dash.fuel.StationSearch
 import com.recon.dash.search.OfflineSearch
 import com.recon.dash.search.PhotonClient
 import com.recon.dash.search.RecentSearchStore
@@ -21,6 +26,7 @@ import com.recon.dash.search.SearchResult
 import com.recon.dash.util.LocationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +34,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+
+/** The petrol stations on the map and in the list under it, both from [list]. */
+data class StationsShown(
+    /** Where the rider is: what the distances are from. */
+    val here: GeoPoint,
+    val list: List<NumberedStation>,
+    /** To choose from; [brand] is the one the list is limited to. */
+    val brands: List<String>,
+    val brand: String?,
+    val loading: Boolean = false,
+)
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
@@ -82,35 +102,100 @@ class SearchViewModel @Inject constructor(
     private val _distances = MutableStateFlow<Map<GeoPoint, Double>>(emptyMap())
     val distances = _distances.asStateFlow()
 
+    // ── Petrol stations, on a map ──
+
+    /** Null while the search is about anything else. */
+    private val _stations = MutableStateFlow<StationsShown?>(null)
+    val stations = _stations.asStateFlow()
+
+    /** The one the rider picked, by its place: its number may change with the brand. */
+    private val _chosen = MutableStateFlow<GeoPoint?>(null)
+    val chosen = _chosen.asStateFlow()
+
+    /** The rider wanted the usual list for a search that looks like one for stations. */
+    private val _asPlaces = MutableStateFlow(false)
+    val asPlaces = _asPlaces.asStateFlow()
+
+    /** There are stations on this phone to look for, and it knows where it is. */
+    private val _hasStations = MutableStateFlow(false)
+    val hasStations = _hasStations.asStateFlow()
+
+    /** Picked from the brands, not typed. */
+    private var onlyBrand: String? = null
+    /** The stations whose distance is wanted, before they are listed. */
+    private val measured = MutableStateFlow<List<GeoPoint>>(emptyList())
+    private var from: GeoPoint? = null
+
     init {
         viewModelScope.launch {
-            val here = LocationHelper.getLastKnown(context) ?: return@launch
+            val here = LocationHelper.await(context) ?: return@launch
+            from = here
+            // Typed before the phone knew where it was.
+            if (_stations.value == null && FuelQuery.of(_query.value) != null) start(_query.value, 0)
+            launch { _hasStations.value = FuelStations.known().isNotEmpty() }
             // The same roads the preview starts with.
             val options = RouteOptions(avoidTolls = plan.avoidTolls)
             val byRoad = RoadDistances(
                 onPhone = { if (router.graphExists() && router.load().isSuccess) router.distances(here, it, options) else it.map { null } },
                 online = { if (OfflineSearch.hasInternet()) OsrmClient.distances(here, it) else it.map { null } },
             )
-            combine(query, results, recents) { q, found, past -> (if (q.isBlank()) past else found).map { it.location } }
+            combine(query, results, recents, measured) { q, found, past, stations ->
+                stations.ifEmpty { (if (q.isBlank()) past else found).map { it.location } }
+            }
                 .distinctUntilChanged()
                 .collectLatest { places -> byRoad.find(places) { _distances.value = it } }
         }
     }
 
     fun updateQuery(value: String) {
+        onlyBrand = null
+        start(value, DEBOUNCE_MS)
+    }
+
+    /** The petrol stations around, without typing. */
+    fun nearbyStations() {
+        onlyBrand = null
+        start(context.getString(R.string.search_fuel_word), 0)
+    }
+
+    /** Null for all of them. The search says so too, and keeps the street or town typed. */
+    fun selectBrand(brand: String?) {
+        val rest = FuelQuery.of(_query.value)?.rest.orEmpty()
+        val word = brand?.takeIf { FuelBrands.asked(it) != null } ?: context.getString(R.string.search_fuel_word)
+        onlyBrand = brand
+        start("$word $rest".trim(), 0)
+    }
+
+    fun choose(station: NumberedStation) { _chosen.value = station.info.station.location }
+
+    /** The usual list for what is typed, or the map of stations again. */
+    fun showAsPlaces(places: Boolean) {
+        _asPlaces.value = places
+        start(_query.value, 0)
+    }
+
+    private fun start(value: String, waitMs: Long) {
         _query.value = value
         _error.value = null
         searchJob?.cancel()
+        if (FuelQuery.of(value) == null) _asPlaces.value = false
 
         if (value.trim().length < 2) {
+            leaveStations()
             _results.value = emptyList()
             _isLoading.value = false
             return
         }
 
+        // Already while waiting: until there is an answer, an empty list doesn't mean "no results".
+        _isLoading.value = true
         searchJob = viewModelScope.launch {
-            delay(300) // debounce
-            _isLoading.value = true
+            delay(waitMs)
+            if (showStations(value)) {
+                _isLoading.value = false
+                return@launch
+            }
+            leaveStations()
             val loc = LocationHelper.getLastKnown(context)
 
             // Phase 1 — offline index: ~20 ms, shown right away. Before, search waited on Photon
@@ -144,5 +229,35 @@ class SearchViewModel @Inject constructor(
             }
             _isLoading.value = false
         }
+    }
+
+    private fun leaveStations() {
+        _stations.value = null
+        _chosen.value = null
+        measured.value = emptyList()
+    }
+
+    /** False when [value] doesn't ask for stations, or there are none on this phone to show. */
+    private suspend fun showStations(value: String): Boolean {
+        val here = from ?: return false
+        val asked = (if (_asPlaces.value) null else FuelQuery.of(value)) ?: return false
+        val all = FuelStations.known()
+        val found = withContext(Dispatchers.Default) { StationSearch.find(all, asked, onlyBrand, here) }
+        if (found.stations.isEmpty()) return false
+        _results.value = emptyList()
+        // The list there was stays until the new one is in order; the map is there from the start.
+        val before = _stations.value
+        _stations.value = StationsShown(here, before?.list.orEmpty(), found.brands, found.brand, loading = before == null || before.loading)
+        val places = found.stations.map { it.station.location }
+        measured.value = places
+        // A moment for the distances: numbered once, the list doesn't move when the rest of them come.
+        val road = withTimeoutOrNull(ORDER_WAIT_MS) { distances.first { known -> places.all { it in known } } }
+        _stations.value = StationsShown(here, StationSearch.number(found.stations, road.orEmpty()), found.brands, found.brand)
+        return true
+    }
+
+    private companion object {
+        const val DEBOUNCE_MS = 300L
+        const val ORDER_WAIT_MS = 1_000L
     }
 }

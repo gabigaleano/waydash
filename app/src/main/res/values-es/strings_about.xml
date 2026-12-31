@@ -15,6 +15,7 @@
     <string name="about_recon_dash_link">Recon Dash en GitHub</string>
     <string name="about_data_title">Datos que usa la app</string>
     <string name="about_data_map">Mapa, rutas, direcciones, velocidades y estaciones: © colaboradores de OpenStreetMap, con licencia ODbL. Esquema del mapa: © OpenMapTiles, CC BY 4.0. Mapa en línea: OpenFreeMap.</string>
+    <string name="about_data_fuel">Estaciones de servicio: Secretaría de Energía de la Nación (CC BY) y Overture Maps Foundation (CDLA Permissive 2.0).</string>
     <string name="about_data_unverified">Lugares \"Sin verificar\": Overture Maps Foundation, con datos de Meta, Microsoft, Uberall, OpenTravel Alliance y PinMeTo (CDLA Permissive 2.0) y de AllThePlaces (CC0).</string>
     <string name="about_data_weather">Clima: Open-Meteo.com, CC BY 4.0.</string>
     <string name="about_data_cameras">Radares: OpenStreetMap, Gobierno de la Ciudad de Buenos Aires (CC BY 2.5 AR), Ministerio de Transporte de la Provincia de Buenos Aires, Agencia Nacional de Seguridad Vial (CC BY 4.0), registro del INTI y relevamiento propio.</string>

@@ -57,7 +57,7 @@ internal fun AboutScreen(onLicensesTap: () -> Unit, onBack: () -> Unit) {
         Link(R.string.about_licenses_link, onLicensesTap)
         WebLink(R.string.update_source_code, REPO)
         WebLink(R.string.about_recon_dash_link, "https://github.com/dubey44/recon-dash")
-        Topic(R.string.about_data_title, R.string.about_data_map, R.string.about_data_unverified, R.string.about_data_weather, R.string.about_data_cameras, R.string.about_data_adapted)
+        Topic(R.string.about_data_title, R.string.about_data_map, R.string.about_data_fuel, R.string.about_data_unverified, R.string.about_data_weather, R.string.about_data_cameras, R.string.about_data_adapted)
         WebLink(R.string.about_osm_link, "https://www.openstreetmap.org/copyright")
         WebLink(R.string.about_overture_link, "https://docs.overturemaps.org/attribution/")
         WebLink(R.string.about_weather_link, "https://open-meteo.com/")

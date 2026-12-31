@@ -22,7 +22,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import com.recon.dash.calls.PhoneCalls
+import com.recon.dash.ui.settings.CallSettings
 import com.recon.dash.ui.settings.PermissionsRow
+import com.recon.dash.ui.settings.SettingsCard
 import com.recon.dash.ui.theme.ReconDashTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,6 +56,8 @@ class PermissionsScreenTest {
             shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
             // Android's library keeps the last list it read, also between tests.
             Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "")
+            // One for the whole app: what a test turned on would stay for the next.
+            PhoneCalls.get(app).setEnabled(false)
         }
     }
 
@@ -172,5 +177,75 @@ class PermissionsScreenTest {
         assertTrue(grantedPermissions(app).all)
         showPage()
         compose.onAllNodesWithText("Ubicación en segundo plano").assertCountEquals(0)
+    }
+
+    // ── Calls on the dash: a choice of the rider's, asked for only when turned on ──
+
+    private val calls get() = PhoneCalls.get(app)
+
+    /** Answers with what [allows] says, like the rider in front of Android's questions. */
+    private fun showCallSettings(allows: (String) -> Boolean) {
+        val rider = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                    @Suppress("UNCHECKED_CAST") val names = (input as Array<String>).toList()
+                    asked += names
+                    names.filter(allows).forEach { shadowOf(app).grantPermissions(it) }
+                    names.filterNot(allows).forEach { shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(it, true) }
+                    dispatchResult(requestCode, names.associateWith(allows))
+                }
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides rider) {
+                ReconDashTheme { Column { SettingsCard { CallSettings() }; PermissionsRow { } } }
+            }
+        }
+    }
+
+    private fun tapCalls() { compose.onNodeWithText("Ver y hacer llamadas").performClick(); compose.waitForIdle() }
+
+    @Test fun `calls ask for nothing until turned on, and turn off again`() {
+        shadowOf(app).grantPermissions(*required)
+        allowListener(app.packageName)
+        showCallSettings { true }
+        assertEquals(emptyList<Any>(), asked)
+        assertFalse(calls.enabled.value)
+        compose.onNodeWithText("Todos otorgados").assertIsDisplayed()
+        save("llamadas")
+        tapCalls()
+        assertEquals(listOf(PhoneCalls.PERMISSIONS), asked)
+        assertTrue(calls.enabled.value)
+        tapCalls()
+        assertFalse(calls.enabled.value)
+        tapCalls()
+        assertEquals("already granted: no second question", 1, asked.size)
+        assertTrue(calls.enabled.value)
+    }
+
+    @Test fun `without all of its permissions calls stay off and say which is missing`() {
+        shadowOf(app).grantPermissions(*required)
+        allowListener(app.packageName)
+        showCallSettings { it != Manifest.permission.READ_CONTACTS }
+        tapCalls()
+        assertFalse(calls.enabled.value)
+        compose.onNodeWithText("Falta permitir: Contactos").assertIsDisplayed()
+        save("llamadas-falta")
+        assertNull(shadowOf(compose.activity).nextStartedActivity)
+        tapCalls()
+        assertEquals(listOf(Manifest.permission.READ_CONTACTS), asked.last())
+        compose.onNodeWithText("Todos otorgados").assertIsDisplayed()
+    }
+
+    @Test fun `the list of permissions has the calls only while they are on`() {
+        shadowOf(app).grantPermissions(*required)
+        allowListener(app.packageName)
+        showPage()
+        compose.onAllNodesWithText("Llamadas y contactos").assertCountEquals(0)
+        calls.setEnabled(true)
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Llamadas y contactos").assertIsDisplayed()
+        compose.onAllNodesWithText("Otorgar").assertCountEquals(1)
+        assertTrue("not needed to ride", grantedPermissions(app).all)
     }
 }
