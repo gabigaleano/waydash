@@ -8,8 +8,32 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
-data class RangeReading(val km: Int, val atMs: Long)
+/** [barPercent]: percent left inside the current bar of the dash's fuel gauge; null until it comes. See [FuelLevel]. */
+data class RangeReading(val km: Int, val atMs: Long, val barPercent: Int? = null)
+
+/** Joins the range and the bar percent, which the dash repeats every ~5 s in separate messages. */
+internal class RangePairing(private var reading: RangeReading?) {
+    private var bar = 0
+    private var barAtMs: Long? = null
+
+    fun onRange(km: Int, atMs: Long): RangeReading =
+        RangeReading(km, atMs, bar.takeIf { together(barAtMs, atMs) }).also { reading = it }
+
+    fun onBar(percent: Int, atMs: Long): RangeReading? {
+        bar = percent
+        barAtMs = atMs
+        val r = reading ?: return null
+        return (if (together(r.atMs, atMs)) r.copy(barPercent = percent) else r).also { reading = it }
+    }
+
+    private fun together(a: Long?, b: Long) = a != null && abs(a - b) <= TOGETHER_MS
+
+    private companion object {
+        const val TOGETHER_MS = 12_000L     // two dash cycles, in case a message is lost
+    }
+}
 
 /** Last range (km) the dash reported, kept on disk so a trip can be planned with the bike off. */
 object FuelRange {
@@ -24,23 +48,34 @@ object FuelRange {
 
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences("fuel_range", Context.MODE_PRIVATE)
-        if (prefs.contains("km")) _last.value = RangeReading(prefs.getInt("km", 0), prefs.getLong("at", 0))
+        if (prefs.contains("km")) _last.value = RangeReading(
+            prefs.getInt("km", 0), prefs.getLong("at", 0), prefs.getInt("bar", -1).takeIf { it >= 0 },
+        )
         highestKm = maxOf(prefs.getInt("highest_km", 0), _last.value?.km ?: 0).takeIf { it > 0 }
         scope.launch {
             var saved = _last.value
+            val pairing = RangePairing(saved)
             TelemetryBus.packets.collect { p ->
-                if (p.type != 0x0C || p.sub != 0x07 || p.raw.size != 2) return@collect
-                val km = (p.raw[0].toInt() and 0xFF) * 256 + (p.raw[1].toInt() and 0xFF)
-                if (km !in 1..999) return@collect
-                val r = RangeReading(km, p.timestampMs)
-                _last.value = r
-                if (km > (highestKm ?: 0)) {
-                    highestKm = km
-                    prefs.edit().putInt("highest_km", km).apply()
+                if (p.type != 0x0C) return@collect
+                val bytes = p.raw.map { it.toInt() and 0xFF }
+                val r = when {
+                    p.sub == 0x07 && bytes.size == 2 -> {
+                        val km = bytes[0] * 256 + bytes[1]
+                        if (km !in 1..999) return@collect
+                        if (km > (highestKm ?: 0)) {
+                            highestKm = km
+                            prefs.edit().putInt("highest_km", km).apply()
+                        }
+                        pairing.onRange(km, p.timestampMs)
+                    }
+                    p.sub == 0x25 && bytes.size == 1 -> pairing.onBar(bytes[0], p.timestampMs) ?: return@collect
+                    else -> return@collect
                 }
-                if (saved?.km != km || r.atMs - (saved?.atMs ?: 0) >= SAVE_EVERY_MS) {
+                _last.value = r
+                val s = saved
+                if (s?.km != r.km || s.barPercent != r.barPercent || r.atMs - s.atMs >= SAVE_EVERY_MS) {
                     saved = r
-                    prefs.edit().putInt("km", km).putLong("at", r.atMs).apply()
+                    prefs.edit().putInt("km", r.km).putLong("at", r.atMs).putInt("bar", r.barPercent ?: -1).apply()
                 }
             }
         }

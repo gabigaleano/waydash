@@ -14,6 +14,9 @@
     <string name="home_dash_disconnected">Tablero desconectado</string>
     <string name="home_range">Autonomía</string>
     <string name="home_last_range">Última autonomía</string>
+    <string name="home_fuel_level">Nafta: %1$d %%</string>
+    <string name="home_fuel_adjust">Ajustar medidor</string>
+    <string name="home_fuel_pick">Elija la que marca el tablero</string>
     <string name="home_search_destination">Buscar destino</string>
     <string name="home_open_map">Abrir mapa</string>
     <string name="home_resume_trip">Continuar viaje a %1$s</string>

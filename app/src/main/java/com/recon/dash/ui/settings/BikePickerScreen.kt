@@ -51,17 +51,20 @@ class BikePickerViewModel @Inject constructor(
 ) : ViewModel() {
     val models = store.models
     val look = store.chosen
+    val showOnHome = store.showOnHome
 
     fun choose(look: BikeLook) = store.choose(look)
+    fun toggleOnHome() = store.setShowOnHome(!store.showOnHome.value)
 
     suspend fun thumbnail(look: BikeLook): Bitmap? =
         withContext(Dispatchers.IO) { store.loadAsset(look.imageAsset, sampleSize = 4) }
 }
 
-/** Choose the model and colour shown on the home screen. */
+/** The rider's bike, model and colour, and whether the home screen shows it. */
 @Composable
 fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltViewModel()) {
     val selected by viewModel.look.collectAsStateWithLifecycle()
+    val onHome by viewModel.showOnHome.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -90,6 +93,17 @@ fun BikePickerScreen(onBack: () -> Unit, viewModel: BikePickerViewModel = hiltVi
             color = OnSurface.copy(alpha = 0.4f),
             fontSize = TextSize.small,
         )
+        Spacer(Modifier.height(Space.l))
+        val missing = onHome && selected == null
+        SettingsCard {
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_bike_on_home),
+                subtitle = stringResource(if (missing) R.string.settings_bike_on_home_missing else R.string.settings_bike_on_home_subtitle),
+                checked = onHome,
+                onToggle = viewModel::toggleOnHome,
+                subtitleColor = if (missing) GoldAccent else OnSurface.copy(alpha = 0.45f),
+            )
+        }
 
         for (model in viewModel.models) {
             Spacer(Modifier.height(Space.xxl))

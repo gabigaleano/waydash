@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // The one number to raise for a release. Android compares the code: 0.1.0 is 100, 1.2.3 is 10203.
-        versionName = "0.1.2"
+        versionName = "0.1.3"
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

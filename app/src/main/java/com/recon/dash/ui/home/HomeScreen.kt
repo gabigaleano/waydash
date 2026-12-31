@@ -20,25 +20,28 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.recon.dash.ui.places.displayLabel
 import com.recon.dash.ui.places.displayName
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -47,15 +50,17 @@ import com.recon.dash.R
 import com.recon.dash.dash.DashState
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.fuel.FuelLevel
+import com.recon.dash.fuel.RangeReading
 import com.recon.dash.ui.map.MapCredit
 import com.recon.dash.ui.map.MapViewComposable
 import com.recon.dash.ui.theme.*
 import com.recon.dash.util.LocationHelper
 
 /**
- * Home: header (Waydash + dash link pill) → bike with its range → search → Casa / Oficina cards with offline ETA →
+ * Home: header (Waydash + dash link pill) → bike with its range, if the rider wants it there → search → Casa / Oficina cards with offline ETA →
  * live mini-map that opens the full map → 4 compact secondary buttons → music mini-player.
- * Fits one screen; flat surfaces (no glow/colored shadows).
+ * Fits one screen: without the bike, the map and the buttons take its room. Flat surfaces (no glow/colored shadows).
  */
 @Composable
 fun HomeScreen(
@@ -78,6 +83,19 @@ fun HomeScreen(
     val musicApp by viewModel.musicAppPackage.collectAsStateWithLifecycle()
     val dashState by viewModel.dashState.collectAsStateWithLifecycle()
     val range by viewModel.range.collectAsStateWithLifecycle()
+    val fuelPercent by viewModel.fuelPercent.collectAsStateWithLifecycle()
+    val fuelToAdjust by viewModel.fuelToAdjust.collectAsStateWithLifecycle()
+    // The reading of when it was opened: the options must not move while the rider looks at the dash.
+    var adjusting by remember { mutableStateOf<RangeReading?>(null) }
+    adjusting?.let { reading ->
+        AdjustGaugeDialog(
+            options = FuelLevel.options(reading),
+            onPick = { viewModel.adjustFuel(reading, it); adjusting = null },
+            onClose = { adjusting = null },
+        )
+    }
+    val onAdjust = fuelToAdjust?.let { reading -> { adjusting = reading } }
+    val showBike = viewModel.bikeOnHome.collectAsStateWithLifecycle().value != null
     val bikeImages by viewModel.bikeImages.collectAsStateWithLifecycle()
     val etas by viewModel.etaMinutes.collectAsStateWithLifecycle()
     val savedTrip by viewModel.savedTrip.collectAsStateWithLifecycle()
@@ -100,11 +118,16 @@ fun HomeScreen(
         ) {
             Spacer(Modifier.height(Space.m))
             HomeHeader(dashState, wifiOff, onTurnWifiOn)
-            BikeHero(
-                images = bikeImages,
-                connected = dashState == DashState.READY || dashState == DashState.STREAMING,
-                rangeKm = range?.km,
-            )
+            val connected = dashState == DashState.READY || dashState == DashState.STREAMING
+            if (showBike) {
+                BikeHero(bikeImages, connected, range?.km, fuelPercent, onAdjust)
+            } else {
+                Spacer(Modifier.height(Space.xl))
+                range?.km?.let {
+                    RangeLine(it, fuelPercent, connected, onAdjust)
+                    Spacer(Modifier.height(Space.m))
+                }
+            }
             val discardedText = stringResource(R.string.home_trip_discarded)
             val undoText = stringResource(R.string.home_undo)
             savedTrip?.let { trip ->
@@ -119,7 +142,7 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(Space.m))
             }
-            SearchPill(onClick = onSearchTap)
+            SearchPill(height = if (showBike) 52.dp else 56.dp, onClick = onSearchTap)
             Spacer(Modifier.height(Space.l))
 
             Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
@@ -140,6 +163,7 @@ fun HomeScreen(
                         subtitle = subtitle,
                         icon = icon,
                         color = color,
+                        minHeight = if (showBike) 104.dp else 128.dp,
                         modifier = Modifier.weight(1f),
                         onClick = { place?.let(onFavoriteTap) ?: onFavoriteSlotTap(slot) },
                     )
@@ -158,10 +182,11 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SecondaryButton(stringResource(R.string.home_rides), Icons.Rounded.Route, TileOrange, onRidesTap)
-                SecondaryButton(stringResource(R.string.home_garage), Icons.Rounded.Build, OnSurfaceDim, onGarageTap)
-                SecondaryButton(stringResource(R.string.home_places), Icons.Rounded.Bookmarks, TileTeal, onPlacesTap)
-                SecondaryButton(stringResource(R.string.home_settings), Icons.Rounded.Settings, OnSurfaceDim, onSettingsTap)
+                val side = if (showBike) 64.dp else 72.dp
+                SecondaryButton(stringResource(R.string.home_rides), Icons.Rounded.Route, TileOrange, side, onRidesTap)
+                SecondaryButton(stringResource(R.string.home_garage), Icons.Rounded.Build, OnSurfaceDim, side, onGarageTap)
+                SecondaryButton(stringResource(R.string.home_places), Icons.Rounded.Bookmarks, TileTeal, side, onPlacesTap)
+                SecondaryButton(stringResource(R.string.home_settings), Icons.Rounded.Settings, OnSurfaceDim, side, onSettingsTap)
             }
             Spacer(Modifier.height(Space.l))
         }
@@ -235,12 +260,89 @@ private fun HomeHeader(dashState: DashState, wifiOff: Boolean, onTurnWifiOn: () 
     }
 }
 
-/** The bike on black: grey with its light off until the dash connects, then in colour with the light on. */
+/** The range the dash sent and its fuel gauge, for a home without the bike. */
+@Composable
+private fun RangeLine(km: Int, fuelPercent: Int?, connected: Boolean, onAdjust: (() -> Unit)?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.fillMaxWidth()) {
+        Text("$km km", color = OnSurface, fontSize = TextSize.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline())
+        Text(
+            stringResource(if (connected) R.string.home_range else R.string.home_last_range),
+            color = OnSurfaceDim,
+            fontSize = TextSize.small,
+            modifier = Modifier.alignByBaseline(),
+        )
+        FuelSlot(fuelPercent, onAdjust, Modifier.weight(1f).padding(start = Space.s).align(Alignment.CenterVertically))
+    }
+}
+
+/** The gauge, or the way to set it up when this bike's is not known. With the dash on, a tap corrects it. */
+@Composable
+private fun FuelSlot(percent: Int?, onAdjust: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val adjustText = stringResource(R.string.home_fuel_adjust)
+    val tap = if (onAdjust == null) Modifier else Modifier.clickable(onClickLabel = adjustText, onClick = onAdjust)
+    when {
+        percent != null -> FuelGauge(percent, modifier.then(tap))
+        onAdjust != null -> Text(adjustText, color = GoldAccent, fontSize = TextSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.then(tap))
+    }
+}
+
+/** The four levels the last reading may stand for, drawn like the dash does: the rider picks the one it shows. */
+@Composable
+private fun AdjustGaugeDialog(options: List<Int>, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = DarkSurface,
+        title = { Text(stringResource(R.string.home_fuel_pick), color = OnSurface) },
+        text = {
+            Column {
+                for (percent in options.asReversed()) {
+                    FuelGauge(
+                        percent,
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.s)).clickable { onPick(percent) }.padding(vertical = Space.l),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.common_cancel), color = OnSurfaceDim) } },
+    )
+}
+
+/** The dash's gauge, straight: four bars that empty from the right. */
+@Composable
+private fun FuelGauge(percent: Int, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.home_fuel_level, percent)
+    Row(
+        modifier = modifier.semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.LocalGasStation, null, tint = OnSurface, modifier = Modifier.size(18.dp))
+        for (full in FuelLevel.bars(percent)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(Radius.hairline))
+                    .background(OnSurfaceDim.copy(alpha = 0.35f)),
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(full).background(OnSurface))
+            }
+        }
+    }
+}
+
+/** The gauge under the range: about as wide as the number, so the bike keeps its room. */
+private val FUEL_UNDER_RANGE = 112.dp
+
+/** The bike on black, always in colour: with the phone on the bike, the screen is hardly seen once connected. Its light tells the dash is. */
 @Composable
 private fun BikeHero(
     images: Pair<android.graphics.Bitmap, android.graphics.Bitmap?>?,
     connected: Boolean,
     rangeKm: Int?,
+    fuelPercent: Int?,
+    onAdjust: (() -> Unit)?,
 ) {
     val on by animateFloatAsState(if (connected) 1f else 0f, tween(900), label = "bikeLight")
     // Range on the left, the bike beside it: on a narrow phone the bike shrinks instead of overlapping.
@@ -254,6 +356,7 @@ private fun BikeHero(
                     color = OnSurfaceDim,
                     fontSize = TextSize.small,
                 )
+                FuelSlot(fuelPercent, onAdjust, Modifier.padding(top = Space.sm).width(FUEL_UNDER_RANGE))
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
@@ -267,8 +370,6 @@ private fun BikeHero(
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.CenterEnd,
-                    alpha = 0.6f + 0.4f * on,
-                    colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(on) }),
                     modifier = bikeModifier,
                 )
             }
@@ -298,12 +399,12 @@ private fun pressScale(source: MutableInteractionSource, pressed: Float): Float 
 }
 
 @Composable
-private fun SearchPill(onClick: () -> Unit) {
+private fun SearchPill(height: Dp, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(height)
             .scale(pressScale(source, 0.97f))
             .clip(RoundedCornerShape(Radius.l))
             .background(Color.White.copy(alpha = 0.08f))
@@ -323,18 +424,20 @@ private fun DestinationCard(
     subtitle: String,
     icon: ImageVector,
     color: Color,
+    minHeight: Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .heightIn(min = 104.dp)
+            .heightIn(min = minHeight)
             .scale(pressScale(source, 0.95f))
             .clip(RoundedCornerShape(Radius.tile))
             .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.78f))))
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(Space.l),
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
         Spacer(Modifier.height(Space.sm))
@@ -412,7 +515,7 @@ private fun MapCard(
 }
 
 @Composable
-private fun SecondaryButton(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
+private fun SecondaryButton(label: String, icon: ImageVector, tint: Color, side: Dp, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -422,7 +525,7 @@ private fun SecondaryButton(label: String, icon: ImageVector, tint: Color, onCli
     ) {
         Box(
             Modifier
-                .size(64.dp)
+                .size(side)
                 .clip(RoundedCornerShape(Radius.tile))
                 .background(DarkSurface),
             contentAlignment = Alignment.Center,
