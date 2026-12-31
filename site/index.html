@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Waydash: navegación en el tablero de tu Royal Enfield</title>
-<meta name="description" content="App gratuita para Android que muestra el mapa y los giros en el tablero Tripper. Funciona sin señal en toda la Argentina. Descarga y guía de instalación.">
+<title>Waydash: una mejor forma de conectarte con tu Tripper Dash</title>
+<meta name="description" content="App gratuita para Android que conecta el teléfono con el tablero Tripper. Navega sin señal en toda la Argentina y gasta menos batería que la app oficial.">
 <meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://gabigaleano.github.io/waydash/">
 <link rel="icon" href="img/icono.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_AR">
-<meta property="og:title" content="Waydash: navegación en el tablero de tu Royal Enfield">
-<meta property="og:description" content="El mapa y los giros en el tablero Tripper, también sin señal. Gratis, para Android.">
+<meta property="og:title" content="Waydash: una mejor forma de conectarte con tu Tripper Dash">
+<meta property="og:description" content="Navegación completa sin señal, clima y nafta del camino, y avisos de radares en el tablero. Gratis, para Android.">
 <meta property="og:url" content="https://gabigaleano.github.io/waydash/">
 <meta property="og:image" content="https://gabigaleano.github.io/waydash/img/compartir.jpg">
 <meta property="og:image:width" content="1200">
@@ -23,96 +23,87 @@
 </head>
 <body>
 <a class="saltar" href="#instalar">Ir a la instalación</a>
-
 <header class="barra">
   <a class="marca" href="#inicio"><svg viewBox="37 32 34 42" width="24" height="30" aria-hidden="true"><path fill="#D4A55A" d="M54 33 70 73 54 64 38 73Z"/><path fill="#F0CB84" d="M54 33V64L38 73Z"/></svg>Waydash</a>
-  <nav aria-label="Secciones">
-    <a href="#funciones">Qué hace</a>
-    <a href="#motos">Motos</a>
-    <a href="#instalar">Instalar</a>
-  </nav>
+  <nav aria-label="Secciones"><a href="#funciones">Funciones</a><a href="#motos">Motos</a><a href="#instalar">Instalar</a></nav>
 </header>
-
 <main id="inicio">
-
 <section class="portada">
   <div class="presentacion">
-    <h1>El mapa va en el tablero. El teléfono, en el bolsillo.</h1>
-    <p>Waydash es una app de navegación para las Royal Enfield con tablero Tripper. Calcula la ruta en tu teléfono, también sin señal, y muestra el mapa y los giros en la moto.</p>
-    <p class="accion">
-      <a class="descarga" data-apk href="https://github.com/gabigaleano/waydash/releases/download/v0.1.3/Waydash-0.1.3.apk">Descargar para Android</a>
-      <span class="ficha">Gratis. Versión <span data-version>0.1.3</span>, <span data-peso>26</span> MB.<br>Android 8 o posterior.</span>
-    </p>
-    <p class="nota-iphone" hidden>Estás en un iPhone o iPad. Waydash funciona solo en Android.</p>
+    <h1>Una mejor forma de conectarte con tu Tripper Dash</h1>
+    <p>Navegación completa sin señal en toda la Argentina, con tu música y tus llamadas en el tablero. Está mejor optimizada y gasta menos batería que la app oficial.</p>
+    <ul class="puntos" aria-label="Motos con Tripper Dash"><li>Guerrilla 450</li><li>Himalayan 450</li><li>Bear 650</li></ul>
+    <p class="accion"><a class="descarga" data-apk href="https://github.com/gabigaleano/waydash/releases/download/v0.1.3/Waydash-0.1.3.apk">Descargar para Android</a>
+<span class="ficha">Gratis. Versión <span data-version>0.1.3</span>, <span data-peso>26</span> MB.<br>Android 8 o posterior.</span></p>
+<p class="nota-iphone" hidden>Estás en un iPhone o iPad. Waydash funciona solo en Android.</p>
     <div class="qr">
       <img src="img/qr.svg" alt="Código QR que abre esta página" width="92" height="92">
       <p>¿Estás en la computadora? Escaneá el código para abrir esta página en el teléfono y descargarla ahí.</p>
     </div>
   </div>
+  <figure class="tablero"><div class="dial"><img src="img/tablero.svg" width="900" height="900" alt="Tablero redondo con el mapa de Waydash: la ruta en azul, un giro a la izquierda a 95 metros, máxima de 40, lluvia por 12 kilómetros más y 41 minutos hasta el destino."></div>
+<figcaption>Recreación del tablero de una Guerrilla 450 navegando por Mar del Plata.</figcaption></figure>
+</section>
 
-  <figure class="tablero">
-    <div class="dial">
-      <img src="img/tablero.svg" width="900" height="900" fetchpriority="high" alt="Tablero redondo con el mapa de Waydash: la ruta en azul, un giro a la izquierda a 95 metros, máxima de 40, lluvia por 12 kilómetros más y 41 minutos hasta el destino.">
-      <span class="marca-dial" style="left:13.4%;top:39.5%" aria-hidden="true">1</span>
-      <span class="marca-dial" style="left:40%;top:29%" aria-hidden="true">2</span>
-      <span class="marca-dial" style="left:41%;top:47%" aria-hidden="true">3</span>
-      <span class="marca-dial" style="left:73%;top:26.5%" aria-hidden="true">4</span>
-      <span class="marca-dial" style="left:84.5%;top:38.5%" aria-hidden="true">5</span>
+<section class="trayecto" id="funciones">
+<ol class="viaje">
+  <li><div class="etapa">
+    <div class="texto"><h2>Buscás el destino</h2>
+    <p class="bajada">Direcciones y lugares de todo el país, sin señal: descargás la Argentina una sola vez, 1,4 GB.</p>
+    <p class="bajada">También podés compartir un lugar desde Google Maps o Waze.</p></div>
+    <div class="fila"><figure class="toma "><img src="img/buscar.webp" width="720" height="1200" loading="lazy" alt="Búsqueda de Cafayate con cinco resultados y su distancia."><figcaption><strong>Buscás</strong> Con la distancia por ruta.</figcaption></figure><figure class="toma "><img src="img/mapas.webp" width="720" height="1200" loading="lazy" alt="Pantalla de mapas sin conexión con la Argentina descargada."><figcaption><strong>Sin señal</strong> Mapa, rutas y búsqueda en el teléfono.</figcaption></figure></div>
+  </div></li>
+  <li><div class="etapa tres">
+    <div class="texto"><h2>Mirás el clima y elegís la hora</h2>
+    <p class="bajada">El pronóstico de cada tramo para la hora en que vas a pasar: lluvia, viento, tormenta, nieve y niebla. Para esto hace falta internet.</p></div>
+    <figure class="visor"><img src="img/dash-viento.svg" width="704" height="440" loading="lazy" alt="Tablero con el aviso de viento a 8 kilómetros, por la ruta 3 junto al mar."><figcaption><strong>Y en el tablero</strong> Cuánto falta para el viento o la lluvia. Acá, por la ruta 3.</figcaption></figure>
+    <div class="fila"><figure class="toma "><img src="img/sol.webp" width="720" height="1200" loading="lazy" alt="Ruta de Salta a Cafayate saliendo el sábado a las 11: buen clima en el camino, 19 a 29 grados."><figcaption><strong>A las 11, buen clima</strong> De Salta a Cafayate, un sábado.</figcaption></figure><figure class="toma "><img src="img/lluvia.webp" width="720" height="1200" loading="lazy" alt="La misma ruta saliendo a las 15: posible lluvia y tormenta, con los tramos pintados en el mapa."><figcaption><strong>A las 15, puede llover</strong> La misma ruta, el mismo día.</figcaption></figure><figure class="toma "><img src="img/viento.webp" width="720" height="1200" loading="lazy" alt="Ruta de Río Gallegos a El Calafate con viento fuerte en los primeros 200 kilómetros, ráfagas de hasta 73 km/h."><figcaption><strong>Viento en la Patagonia</strong> 200 km con ráfagas de hasta 73 km/h.</figcaption></figure></div>
+  </div></li>
+  <li><div class="etapa">
+    <div class="texto"><h2>Ves dónde cargar nafta</h2>
+    <p class="bajada">Con la autonomía que informa el tablero, te sugiere en qué estación parar y con cuánto llegás.</p>
+    <p class="bajada">Si querés otra, ves todas en el mapa, por marca.</p>
+    <figure class="visor"><img src="img/dash-nafta.svg" width="606" height="462" loading="lazy" alt="Tablero con el aviso de nafta en 1,8 kilómetros, llegando a Tilcara."><figcaption><strong>Y en el tablero</strong> A cuánto está la estación donde te conviene cargar. Acá, llegando a Tilcara.</figcaption></figure></div>
+    <div class="fila"><figure class="toma "><img src="img/nafta.webp" width="720" height="1200" loading="lazy" alt="Ruta de Córdoba a Mendoza con dos paradas de nafta sugeridas, en los kilómetros 291 y 572."><figcaption><strong>Paradas sugeridas</strong> De Córdoba a Mendoza, dos.</figcaption></figure><figure class="toma "><img src="img/estaciones.webp" width="720" height="1200" loading="lazy" alt="Mapa de Mar del Plata con las estaciones de servicio numeradas y la lista de las más cercanas."><figcaption><strong>Estaciones cerca</strong> Las tocás y vas.</figcaption></figure></div>
+  </div></li>
+  <li><div class="etapa">
+    <div class="texto"><h2>Sumás una parada</h2>
+    <p class="bajada">Al armar el viaje o ya en camino, sin cortar la navegación.</p></div>
+    <div class="fila"><figure class="toma "><img src="img/paradas.webp" width="720" height="1200" loading="lazy" alt="Ruta de Bariloche a San Martín de los Andes con una parada en Villa La Angostura."><figcaption><strong>Antes de salir</strong> Con el kilómetro y el tiempo hasta ahí.</figcaption></figure><figure class="toma "><img src="img/parada.webp" width="720" height="1200" loading="lazy" alt="Navegación en curso con el panel Agregar una parada y la nafta que hay por delante."><figcaption><strong>En viaje</strong> Primero, la nafta que tenés por delante.</figcaption></figure></div>
+  </div></li>
+  <li><div class="etapa conduce">
+    <div class="texto"><h2>Guardás el teléfono</h2>
+    <p class="bajada">Con la pantalla apagada, todo sigue en el tablero.</p>
+    <ul class="ajustes "><li><svg class="icono celeste" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.65 4.98l-5-1.75c-.42-.15-.88-.15-1.3-.01L4.36 4.56C3.55 4.84 3 5.6 3 6.46v11.85c0 1.41 1.41 2.37 2.72 1.86l2.93-1.14c.22-.09.47-.09.69-.01l5 1.75c.42.15.88.15 1.3.01l3.99-1.34c.81-.27 1.36-1.04 1.36-1.9V5.69c0-1.41-1.41-2.37-2.72-1.86l-2.93 1.14c-.22.08-.46.09-.69.01M15 18.89l-6-2.11V5.11l6 2.11z"/></svg><div><h3>Mapa en vivo o flechas de giro</h3><p>Según el estilo que tenga el tablero. Con el joystick acercás y alejás el mapa.</p></div></li><li><svg class="icono rosa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v8.55c-.94-.54-2.1-.75-3.33-.32-1.34.48-2.37 1.67-2.61 3.07a4.007 4.007 0 0 0 4.59 4.65c1.96-.31 3.35-2.11 3.35-4.1V7h2c1.1 0 2-.9 2-2s-.9-2-2-2h-2c-1.1 0-2 .9-2 2z"/></svg><div><h3>Canción y tapa</h3><p>Con Spotify y YouTube Music. El joystick pausa, cambia de tema y ajusta el volumen.</p></div></li><li><svg class="icono verde" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.88 5.05c3.18.4 5.67 2.89 6.07 6.07c.06.51.49.88.99.88c.04 0 .08 0 .12-.01c.55-.07.94-.57.87-1.12a8.98 8.98 0 0 0-7.81-7.81c-.55-.06-1.05.33-1.11.88c-.07.55.32 1.05.87 1.11m.38 2.11c-.53-.14-1.08.18-1.22.72s.18 1.08.72 1.22a3 3 0 0 1 2.15 2.15a1.003 1.003 0 0 0 1.22.72c.53-.14.85-.69.72-1.22a5.02 5.02 0 0 0-3.59-3.59m5.97 8.1l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.05 15.05 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.77H5.03c-1.13 0-2.07.94-2 2.07c.53 8.54 7.36 15.36 15.89 15.89c1.13.07 2.07-.87 2.07-2v-1.73c.01-1.01-.75-1.86-1.76-1.98"/></svg><div><h3>Quién te llama</h3><p>También tus listas de llamadas. Viene apagado, y se atiende con el teléfono.</p></div></li><li><svg class="icono rojo" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.46 10a1 1 0 0 0-.07 1a7.6 7.6 0 0 1 .52 1.81a8 8 0 0 1-.69 4.73a1 1 0 0 1-.89.53H5.68a1 1 0 0 1-.89-.54A8 8 0 0 1 13 6.06a7.7 7.7 0 0 1 2.11.56a1 1 0 0 0 1-.07a1 1 0 0 0-.17-1.76A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1a10 10 0 0 0 .55-8.89a1 1 0 0 0-1.75-.11"/><path d="M10.59 12.59a2 2 0 0 0 2.83 2.83l5.66-8.49z"/></svg><div><h3>Velocidad máxima</h3><p>El cartel del tramo por el que vas.</p></div></li><li><svg class="icono verde" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.67 4H14V3c0-.55-.45-1-1-1h-2c-.55 0-1 .45-1 1v1H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.34 22h7.32c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></svg><div><h3>Mejor optimizada</h3><p>Navega con la pantalla apagada y trabaja menos cuando estás parado. Gasta menos batería que la app oficial.</p></div></li><li><svg class="icono dorado" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.06 10.06c.51.51 1.32.56 1.87.1c4.67-3.84 11.45-3.84 16.13-.01c.56.46 1.38.42 1.89-.09c.59-.59.55-1.57-.1-2.1c-5.71-4.67-13.97-4.67-19.69 0c-.65.52-.7 1.5-.1 2.1m7.76 7.76l1.47 1.47c.39.39 1.02.39 1.41 0l1.47-1.47c.47-.47.37-1.28-.23-1.59a4.28 4.28 0 0 0-3.91 0c-.57.31-.68 1.12-.21 1.59m-3.73-3.73c.49.49 1.26.54 1.83.13a7.06 7.06 0 0 1 8.16 0c.57.4 1.34.36 1.83-.13l.01-.01c.6-.6.56-1.62-.13-2.11c-3.44-2.49-8.13-2.49-11.58 0c-.69.5-.73 1.51-.12 2.12"/></svg><div><h3>Conexión sola</h3><p>Lo vinculás una vez. Después se conecta al encender la moto y vuelve si se corta.</p></div></li></ul></div>
+    <div class="visores">
+    <figure class="visor"><img src="img/dash-radar.svg" width="960" height="600" loading="lazy" alt="Tablero con el aviso de radar a 190 metros, junto al lago Nahuel Huapi, y el cartel de máxima 60 marcado en rojo."><figcaption><strong>Radar adelante</strong> Cuánto falta y la máxima, también por voz. Si te pasás, el cartel se marca en rojo. Acá, en Bariloche.</figcaption></figure>
+    <figure class="visor"><img src="img/dash-semaforo.svg" width="960" height="600" loading="lazy" alt="Tablero con el aviso de semáforo con cámara a 90 metros, en la avenida del Libertador."><figcaption><strong>Semáforo con cámara</strong> Lo ves en el mapa y te avisa antes de llegar. Acá, en Buenos Aires.</figcaption></figure>
     </div>
-    <figcaption>Recreación del tablero de una Guerrilla 450 navegando por Mar del Plata.</figcaption>
-  </figure>
-
-  <ol class="referencias" aria-label="Qué muestra el tablero">
-    <li><strong>Próximo giro</strong> Cuánto falta y para dónde es el siguiente.</li>
-    <li><strong>Tu ruta</strong> El mapa avanza con vos.</li>
-    <li><strong>Llegada</strong> Los minutos que faltan y la hora.</li>
-    <li><strong>Velocidad máxima</strong> La de la calle por la que vas.</li>
-    <li><strong>Lluvia</strong> Cuántos kilómetros más dura.</li>
-  </ol>
+  </div></li>
+  <li class="fin"><h2>Llegaste</h2>
+  <p class="bajada">El recorrido queda guardado, con distancia, tiempo y consumo.</p></li>
+</ol>
 </section>
 
-<section class="telefono" id="funciones">
-  <h2>Antes de salir, armás el viaje en el teléfono</h2>
-  <div class="pantallas">
-    <figure>
-      <img src="img/buscar.webp" width="640" height="1422" loading="lazy" alt="Pantalla de búsqueda con resultados para Sierra de la Ventana.">
-      <figcaption><strong>Buscás el destino.</strong> Direcciones y lugares de todo el país, aunque no tengas señal. También podés compartir un lugar desde Google Maps o Waze.</figcaption>
-    </figure>
-    <figure>
-      <img src="img/ruta.webp" width="640" height="1422" loading="lazy" alt="Vista previa de una ruta de 564 km a Sierra de la Ventana, con dos paradas de nafta sugeridas.">
-      <figcaption><strong>Elegís la ruta.</strong> Más rápida, equilibrada, sin autopistas, explorar o más corta. Ves el clima del camino y dónde conviene cargar nafta.</figcaption>
-    </figure>
-    <figure>
-      <img src="img/mapas.webp" width="640" height="1422" loading="lazy" alt="Pantalla de mapas sin conexión con el mapa de Argentina descargado.">
-      <figcaption><strong>Llevás los mapas encima.</strong> Descargás la Argentina una sola vez, 1,4 GB, y no dependés de los datos móviles en la ruta.</figcaption>
-    </figure>
-  </div>
-  <p class="credito">Mapas: © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © <a href="https://openmaptiles.org/">OpenMapTiles</a>.</p>
-</section>
-
-<section class="ademas">
-  <h2>En marcha te acompaña</h2>
-  <dl>
-    <div><svg class="icono rojo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M20 4h-3.17l-1.24-1.35A1.99 1.99 0 0 0 14.12 2H9.88c-.56 0-1.1.24-1.48.65L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 13c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg><dt>Radares y cámaras de semáforo</dt><dd>Te avisa antes de llegar, por voz, en el teléfono y en el tablero.</dd></div>
-    <div><svg class="icono celeste" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25.71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z"/></svg><dt>Indicaciones por voz</dt><dd>En español o en inglés, para escucharlas en el intercomunicador.</dd></div>
-    <div><svg class="icono dorado" viewBox="0 0 24 24" aria-hidden="true"><path d="m19.77 7.23.01-.01-3.19-3.19a.754.754 0 0 0-1.06 0c-.29.29-.29.77 0 1.06l1.58 1.58c-1.05.4-1.76 1.47-1.58 2.71.16 1.1 1.1 1.99 2.2 2.11.47.05.88-.03 1.27-.2v7.21c0 .55-.45 1-1 1s-1-.45-1-1V14c0-1.1-.9-2-2-2h-1V5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v15c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-6.5h1.5v4.86c0 1.31.94 2.5 2.24 2.63a2.5 2.5 0 0 0 2.76-2.49V9c0-.69-.28-1.32-.73-1.77zM12 10H6V6c0-.55.45-1 1-1h4c.55 0 1 .45 1 1v4zm6 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/></svg><dt>Nafta</dt><dd>Lee la autonomía del tablero y te sugiere estaciones sobre la ruta.</dd></div>
-    <div><svg class="icono rosa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v8.55c-.94-.54-2.1-.75-3.33-.32-1.34.48-2.37 1.67-2.61 3.07a4.007 4.007 0 0 0 4.59 4.65c1.96-.31 3.35-2.11 3.35-4.1V7h2c1.1 0 2-.9 2-2s-.9-2-2-2h-2c-1.1 0-2 .9-2 2z"/></svg><dt>Música</dt><dd>Con el joystick de la moto pausás, cambiás de tema y ajustás el volumen.</dd></div>
-    <div><svg class="icono naranja" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15.18V7c0-2.21-1.79-4-4-4s-4 1.79-4 4v10c0 1.1-.9 2-2 2s-2-.9-2-2V8.82C8.16 8.4 9 7.3 9 6c0-1.66-1.34-3-3-3S3 4.34 3 6c0 1.3.84 2.4 2 2.82V17c0 2.21 1.79 4 4 4s4-1.79 4-4V7c0-1.1.9-2 2-2s2 .9 2 2v8.18A2.996 2.996 0 0 0 18 21c1.66 0 3-1.34 3-3 0-1.3-.84-2.4-2-2.82z"/></svg><dt>Viajes</dt><dd>Guarda cada recorrido con distancia, tiempo y consumo.</dd></div>
-    <div><svg class="icono gris" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.09 2.91C10.08.9 7.07.49 4.65 1.67L8.28 5.3c.39.39.39 1.02 0 1.41L6.69 8.3c-.39.4-1.02.4-1.41 0L1.65 4.67C.48 7.1.89 10.09 2.9 12.1a6.507 6.507 0 0 0 6.89 1.48l7.96 7.96a2.613 2.613 0 0 0 3.71 0 2.613 2.613 0 0 0 0-3.71L13.54 9.9c.92-2.34.44-5.1-1.45-6.99z"/></svg><dt>Garage</dt><dd>Anotás cargas de nafta y servicios de tu moto.</dd></div>
-  </dl>
+<section class="telefono">
+  <h2>Además</h2>
+  <dl class="fichas">
+<div><svg class="icono celeste" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.78 11.16l-1.42 1.42a7.3 7.3 0 0 1-1.79-2.94l1.94-.49c.32.89.77 1.5 1.27 2.01m.37-6.01l-2.8-2.8c-.2-.2-.51-.2-.71 0l-2.79 2.8a.5.5 0 0 0 .36.85h1.81c.02.81.08 1.54.19 2.17l1.94-.49C8.08 7.2 8.03 6.63 8.02 6H9.8a.5.5 0 0 0 .35-.85m10 0l-2.79-2.79c-.2-.2-.51-.2-.71 0l-2.79 2.79c-.32.31-.1.85.35.85h1.78c-.1 3.68-1.28 4.75-2.54 5.88c-.5.44-1.01.92-1.45 1.55c-.34-.49-.73-.88-1.13-1.24L9.46 13.6c.93.85 1.54 1.54 1.54 3.4v4c0 .55.45 1 1 1s1-.45 1-1v-4c0-2.02.71-2.66 1.79-3.63c1.38-1.24 3.08-2.78 3.2-7.37h1.8a.5.5 0 0 0 .36-.85"/></svg><dt>Cinco modos de ruta</dt><dd>Más rápida, equilibrada, sin autopistas, explorar o más corta. Podés evitar peajes y permitir ripio.</dd></div>
+<div><svg class="icono verde" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81c1.66 0 3-1.34 3-3s-1.34-3-3-3s-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65c0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92"/></svg><dt>Desde otras apps</dt><dd>Compartís un lugar desde Google Maps o Waze y se abre en Waydash.</dd></div>
+<div><svg class="icono celeste" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4c0 .55.45 1 1 1h3l3.29 3.29c.63.63 1.71.18 1.71-.71V6.41c0-.89-1.08-1.34-1.71-.71L7 9H4c-.55 0-1 .45-1 1zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 4.45v.2c0 .38.25.71.6.85C17.18 6.53 19 9.06 19 12s-1.82 5.47-4.4 6.5c-.36.14-.6.47-.6.85v.2c0 .63.63 1.07 1.21.85C18.6 19.11 21 15.84 21 12s-2.4-7.11-5.79-8.4c-.58-.23-1.21.22-1.21.85z"/></svg><dt>Indicaciones por voz</dt><dd>En español o en inglés, para escucharlas en el intercomunicador.</dd></div>
+<div><svg class="icono naranja" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15.18V7c0-2.21-1.79-4-4-4s-4 1.79-4 4v10c0 1.1-.9 2-2 2s-2-.9-2-2V8.82C8.16 8.4 9 7.3 9 6c0-1.66-1.34-3-3-3S3 4.34 3 6c0 1.3.84 2.4 2 2.82V17c0 2.21 1.79 4 4 4s4-1.79 4-4V7c0-1.1.9-2 2-2s2 .9 2 2v8.18A2.996 2.996 0 0 0 18 21c1.66 0 3-1.34 3-3 0-1.3-.84-2.4-2-2.82z"/></svg><dt>Viajes</dt><dd>Guarda cada recorrido con distancia, tiempo y consumo.</dd></div>
+<div><svg class="icono gris" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.09 2.91C10.08.9 7.07.49 4.65 1.67L8.28 5.3c.39.39.39 1.02 0 1.41L6.69 8.3c-.39.4-1.02.4-1.41 0L1.65 4.67C.48 7.1.89 10.09 2.9 12.1a6.507 6.507 0 0 0 6.89 1.48l7.96 7.96a2.613 2.613 0 0 0 3.71 0 2.613 2.613 0 0 0 0-3.71L13.54 9.9c.92-2.34.44-5.1-1.45-6.99z"/></svg><dt>Garage</dt><dd>Anotás cargas de nafta y servicios de tu moto.</dd></div>
+<div><svg class="icono dorado" viewBox="0 0 24 24" aria-hidden="true"><path d="m19.77 7.23.01-.01-3.19-3.19a.754.754 0 0 0-1.06 0c-.29.29-.29.77 0 1.06l1.58 1.58c-1.05.4-1.76 1.47-1.58 2.71.16 1.1 1.1 1.99 2.2 2.11.47.05.88-.03 1.27-.2v7.21c0 .55-.45 1-1 1s-1-.45-1-1V14c0-1.1-.9-2-2-2h-1V5c0-1.1-.9-2-2-2H6c-1.1 0-2 .9-2 2v15c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-6.5h1.5v4.86c0 1.31.94 2.5 2.24 2.63a2.5 2.5 0 0 0 2.76-2.49V9c0-.69-.28-1.32-.73-1.77zM12 10H6V6c0-.55.45-1 1-1h4c.55 0 1 .45 1 1v4zm6 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/></svg><dt>Medidor de nafta</dt><dd>La última autonomía del tablero, en el inicio de la app.</dd></div>
+</dl>
   <p class="aviso">Los radares, las velocidades y las rutas pueden estar incompletos o desactualizados. Mandan siempre los carteles y lo que ves en el camino.</p>
+  <p class="credito">Los tableros son recreaciones. Capturas de la app, con pronósticos del 31 de diciembre de 2026. Mapas: © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © <a href="https://openmaptiles.org/">OpenMapTiles</a>. Clima: <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
 </section>
 
 <section class="motos" id="motos">
-  <h2>¿Funciona con tu moto?</h2>
-  <table>
-    <tbody>
-      <tr><th scope="row">Guerrilla 450 (GRR 450)</th><td><svg class="icono verde" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM9.29 16.29 5.7 12.7a.996.996 0 1 1 1.41-1.41L10 14.17l6.88-6.88a.996.996 0 1 1 1.41 1.41l-7.59 7.59a.996.996 0 0 1-1.41 0z"/></svg><span><strong>Funciona.</strong> Probada en la calle, en uso diario.</span></td></tr>
-      <tr><th scope="row">Himalayan 450</th><td><svg class="icono verde" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM9.29 16.29 5.7 12.7a.996.996 0 1 1 1.41-1.41L10 14.17l6.88-6.88a.996.996 0 1 1 1.41 1.41l-7.59 7.59a.996.996 0 0 1-1.41 0z"/></svg><span><strong>Funciona.</strong> Conexión validada en el firmware 11.63.</span></td></tr>
-      <tr><th scope="row">Bear 650</th><td><svg class="icono ambar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92c-.5.51-.86.97-1.04 1.69-.08.32-.13.68-.13 1.14h-2v-.5a3.997 3.997 0 0 1 1.17-2.83l1.24-1.26c.46-.44.68-1.1.55-1.8a1.99 1.99 0 0 0-1.39-1.53c-1.11-.31-2.14.32-2.47 1.27-.12.37-.43.65-.82.65h-.3C8.4 9 8 8.44 8.16 7.88a4.008 4.008 0 0 1 3.23-2.83c1.52-.24 2.97.55 3.87 1.8 1.18 1.63.83 3.38-.19 4.4z"/></svg><span><strong>Debería funcionar.</strong> Falta confirmarlo. Si tenés una, <a href="mailto:waydash.contacto@gmail.com">contanos cómo te fue</a>.</span></td></tr>
-    </tbody>
-  </table>
+  <h2>Para las Royal Enfield con Tripper Dash</h2>
+  <ul class="puntos" aria-label="Motos con Tripper Dash"><li>Guerrilla 450</li><li>Himalayan 450</li><li>Bear 650</li></ul>
   <p>Necesitás un teléfono con Android 8 o posterior, de 64 bits, y 1,5 GB libres para los mapas. No hay versión para iPhone. Fuera de la Argentina, la búsqueda y las rutas necesitan internet.</p>
+  <p><a href="mailto:waydash.contacto@gmail.com">Contanos cómo te fue</a> con la tuya.</p>
 </section>
 
 <section class="instalar" id="instalar">
@@ -191,7 +182,6 @@
 </section>
 
 </main>
-
 <footer>
   <p>Proyecto independiente de Gabriel Galeano, sin relación con Royal Enfield. «Royal Enfield», «Tripper» y los nombres de las motos son marcas de sus dueños.</p>
   <p>Basada en <a href="https://github.com/dubey44/recon-dash">Recon Dash</a>, con licencia <a href="https://github.com/gabigaleano/waydash/blob/main/LICENSE">AGPL-3.0</a>. Se entrega sin garantía.</p>

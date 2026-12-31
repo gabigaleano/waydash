@@ -83,7 +83,7 @@ main > section { padding-block: clamp(2.25rem, 5vw, 3.75rem); }
 
 /* Opening */
 main > .portada { display: grid; gap: 2rem; padding-top: clamp(1rem, 3vw, 2rem); }
-.presentacion > * + * { margin-top: 1.35rem; }
+main .presentacion > * + * { margin-top: 1.35rem; }
 .presentacion > p { color: #c7c7cc; }
 .accion { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
 .ficha { color: var(--tenue); font-size: .95rem; line-height: 1.45; }
@@ -92,69 +92,18 @@ main > .portada { display: grid; gap: 2rem; padding-top: clamp(1rem, 3vw, 2rem);
 
 .tablero { margin: 0; }
 .dial { position: relative; width: min(100%, 33rem); margin-inline: auto; }
-.marca-dial, .referencias li::before {
-  display: grid;
-  place-items: center;
-  width: 1.65rem;
-  height: 1.65rem;
-  border-radius: 50%;
-  background: var(--dorado);
-  color: #000;
-  font-size: .95rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0;
-}
-.marca-dial { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #000; }
 .tablero figcaption { margin-top: 1rem; text-align: center; color: var(--tenue); font-size: .95rem; }
 
-.referencias { list-style: none; counter-reset: ref; margin: 0; padding: 0 1rem; background: var(--tarjeta); border-radius: var(--radio); }
-.referencias li { counter-increment: ref; position: relative; padding: .85rem 0 .85rem 2.6rem; color: var(--tenue); font-size: 1rem; line-height: 1.4; }
-.referencias li + li { border-top: 1px solid var(--linea); }
-.referencias li::before { content: counter(ref); position: absolute; left: 0; top: 1rem; }
-.referencias strong { display: block; color: var(--texto); }
+/* Dots for things that are all alike */
+.puntos { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin: 0; padding: 0; font-weight: 500; }
+.puntos li { display: flex; align-items: center; gap: .6rem; }
+.puntos li::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--texto); }
 
-/* Phone screens */
-.pantallas {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(70vw, 17rem);
-  gap: 1.25rem;
-  margin: 1.5rem calc(-1 * var(--borde)) 0;
-  padding: 0 var(--borde) .75rem;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 1rem;
-  scrollbar-color: var(--linea) transparent;
-}
-.pantallas figure { margin: 0; scroll-snap-align: start; }
-.pantallas img { border-radius: 1.75rem; border: 2px solid var(--linea); }
-.pantallas figcaption { margin-top: 1rem; color: var(--tenue); font-size: 1rem; line-height: 1.5; }
-.pantallas strong { display: block; color: var(--texto); font-size: 1.125rem; }
-.credito { margin-top: 1rem; color: var(--tenue); font-size: .9rem; }
-
-/* Tiles, like the ones on the home screen */
-.ademas dl { display: grid; gap: .75rem; margin: 1.5rem 0 .75rem; }
-.ademas dl div { background: var(--tarjeta); border-radius: var(--radio-ficha); padding: 1rem 1rem 1.1rem 4rem; position: relative; }
-.ademas .icono { position: absolute; left: 1.1rem; top: 1.1rem; width: 1.9rem; height: 1.9rem; }
-.ademas dt { font-size: 1.125rem; font-weight: 600; }
-.ademas dd { margin: .2rem 0 0; color: var(--tenue); font-size: 1rem; line-height: 1.45; }
-.aviso { max-width: none; background: #4a2e00; color: var(--ambar); border-radius: var(--radio); padding: .95rem 1.1rem; font-weight: 500; }
-
-/* Motorcycles, as a settings card */
-.motos table { display: block; margin: 1.5rem 0 1.25rem; padding: 0 1rem; background: var(--tarjeta); border-radius: var(--radio); }
-.motos tbody, .motos tr, .motos th, .motos td { display: block; }
-.motos tr { padding: .95rem 0; }
-.motos tr + tr { border-top: 1px solid var(--linea); }
-.motos th { text-align: left; font-size: 1.125rem; font-weight: 600; }
-.motos td { display: flex; gap: .6rem; padding: 0; margin-top: .3rem; color: var(--tenue); }
-.motos > p { color: #c7c7cc; }
-
-/* Install steps, along the blue route */
-.instalar .intro p { margin-top: .75rem; color: #c7c7cc; }
-.recorrido { list-style: none; counter-reset: paso; margin: 2.25rem 0 0; padding: 0; }
-.recorrido li { counter-increment: paso; position: relative; padding: 0 0 2.75rem 3.75rem; }
-.recorrido li::after {
+/* The trip and the install steps, along the blue route */
+.viaje, .recorrido { list-style: none; counter-reset: paso; margin: 0; padding: 0; }
+.viaje > li, .recorrido li { counter-increment: paso; position: relative; }
+.viaje > li { padding: 0 0 3.5rem 3.5rem; }
+.viaje > li::after, .recorrido li::after {
   content: "";
   position: absolute;
   left: 1.05rem;
@@ -163,13 +112,13 @@ main > .portada { display: grid; gap: 2rem; padding-top: clamp(1rem, 3vw, 2rem);
   width: .4rem;
   background: var(--ruta);
 }
-.recorrido li:first-child::after { top: 1rem; }
-.recorrido li::before {
+.viaje > li:first-child::after, .recorrido li:first-child::after { top: 1rem; }
+.viaje > li::before, .recorrido li::before {
   content: counter(paso);
   position: absolute;
   z-index: 1;
   left: 0;
-  top: -.45rem;
+  top: -.2rem;
   display: grid;
   place-items: center;
   width: 2.5rem;
@@ -182,14 +131,63 @@ main > .portada { display: grid; gap: 2rem; padding-top: clamp(1rem, 3vw, 2rem);
   font-weight: 700;
   line-height: 1;
 }
-.recorrido .llegada { padding-bottom: 0; }
-.recorrido .llegada::after { bottom: auto; height: 1rem; }
+.viaje > .fin, .recorrido .llegada { padding-bottom: 0; }
+.viaje > .fin::after, .recorrido .llegada::after { bottom: auto; height: 1rem; }
 /* The destination pin of the map */
-.recorrido .llegada::before {
-  content: "";
-  border: 0;
-  background: radial-gradient(circle, #fff 0 28%, #ea4335 30% 100%);
+.viaje > .fin::before, .recorrido .llegada::before { content: ""; width: 1rem; height: 1rem; border: .75rem solid #ea4335; background: #fff; box-sizing: content-box; }
+.bajada { margin-top: .75rem; color: #c7c7cc; }
+
+/* Phone screens: on a phone they slide sideways */
+.fila {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(68vw, 17rem);
+  gap: 1rem;
+  margin: 1.25rem calc(-1 * var(--borde)) 0 0;
+  padding: 0 var(--borde) .75rem 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-color: var(--linea) transparent;
 }
+.toma { margin: 0; scroll-snap-align: start; }
+.toma img { width: 100%; border-radius: 1.75rem; border: 2px solid var(--linea); }
+
+/* The dash, close up */
+.visor { margin: 1.5rem 0 0; }
+.visor img { width: 100%; border-radius: var(--radio); }
+.toma figcaption, .visor figcaption { margin-top: .8rem; color: var(--tenue); font-size: 1rem; line-height: 1.45; }
+.toma strong, .visor strong { display: block; color: var(--texto); font-size: 1.125rem; }
+
+/* What the dash shows, as a settings card */
+.ajustes { list-style: none; margin: 1.5rem 0 0; padding: 0 1rem; background: var(--tarjeta); border-radius: var(--radio); }
+.ajustes li { display: flex; gap: 1rem; padding: 1rem 0; }
+.ajustes li + li { border-top: 1px solid var(--linea); }
+.ajustes h3 { font-size: 1.125rem; }
+.ajustes p { margin-top: .2rem; color: var(--tenue); font-size: 1rem; line-height: 1.45; }
+
+.credito { margin-top: 1rem; color: var(--tenue); font-size: .9rem; }
+
+/* Tiles, like the ones on the home screen */
+.fichas { display: grid; gap: .75rem; margin: 1.5rem 0 .75rem; }
+.fichas div { background: var(--tarjeta); border-radius: var(--radio-ficha); padding: 1rem 1rem 1.1rem 4rem; position: relative; }
+.fichas .icono { position: absolute; left: 1.1rem; top: 1.1rem; width: 1.9rem; height: 1.9rem; }
+.fichas dt { font-size: 1.125rem; font-weight: 600; }
+.fichas dd { margin: .2rem 0 0; color: var(--tenue); font-size: 1rem; line-height: 1.45; }
+.aviso { max-width: none; background: #4a2e00; color: var(--ambar); border-radius: var(--radio); padding: .95rem 1.1rem; font-weight: 500; }
+
+/* Motorcycles, as a settings card */
+.motos .puntos { flex-direction: column; gap: 0; margin: 1.5rem 0 1.25rem; padding: 0 1rem; background: var(--tarjeta); border-radius: var(--radio); font-size: 1.125rem; font-weight: 600; }
+.motos .puntos li { padding: .95rem 0; }
+.motos .puntos li + li { border-top: 1px solid var(--linea); }
+.motos > p { color: #c7c7cc; }
+.motos > p + p { margin-top: .75rem; }
+
+/* Install steps */
+.instalar .intro p { margin-top: .75rem; color: #c7c7cc; }
+.recorrido { margin-top: 2.25rem; }
+.recorrido li { padding: 0 0 2.75rem 3.75rem; }
+.recorrido li::before { top: -.45rem; }
+.recorrido .llegada { padding-bottom: 0; }
 .recorrido li > * + * { margin-top: .9rem; }
 .recorrido p { color: #c7c7cc; }
 .recorrido [data-archivo] { white-space: nowrap; }
@@ -241,26 +239,38 @@ footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem
 footer li a { display: inline-block; padding-block: .5rem; }
 
 @media (max-width: 30rem) {
-  .barra nav a:first-child { display: none; }
+  .barra { gap: .5rem; }
+  .barra nav { padding: 0 .25rem; }
+  .barra nav a { padding: .65rem .5rem; font-size: .9rem; }
+  .marca { font-size: 1.2rem; }
   .descarga { width: 100%; }
-  .marca-dial { width: 1.3rem; height: 1.3rem; font-size: .8rem; }
+}
+
+@media (max-width: 22rem) {
+  .marca svg { display: none; }
+  .barra nav a { padding-inline: .35rem; font-size: .85rem; }
 }
 
 @media (min-width: 40rem) {
-  .ademas dl { grid-template-columns: 1fr 1fr; }
-  .motos tr { display: grid; grid-template-columns: 2fr 3fr; align-items: center; }
-  .motos td { margin: 0; }
+  .fichas { grid-template-columns: 1fr 1fr; }
 }
 
 @media (min-width: 60rem) {
-  main > .portada { grid-template-columns: 1fr minmax(0, 32rem); gap: 2rem 3.5rem; align-items: center; }
-  .referencias { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0; }
-  .referencias li { padding: 1rem 1rem 1.1rem 3.25rem; }
-  .referencias li::before { left: 1rem; }
-  .referencias li + li { border-top: 0; border-left: 1px solid var(--linea); }
-  .pantallas { grid-auto-columns: 1fr; gap: 3rem; overflow: visible; }
-  .pantallas img { max-width: 17rem; }
-  .ademas dl { grid-template-columns: repeat(3, 1fr); }
+  main > .portada { grid-template-columns: 1fr minmax(0, 34rem); gap: 2rem 3.5rem; align-items: center; }
+  .portada .dial { width: min(100%, 36rem); }
+  .trayecto { margin-top: 1.5rem; }
+  .viaje > li { padding: 0 0 5rem 5rem; }
+  .viaje .etapa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.75rem; align-items: start; }
+  .viaje .fila { grid-column: span 2; grid-auto-columns: 1fr; gap: 1.75rem; margin: 0; padding: 0; overflow: visible; }
+  .viaje .tres .texto { grid-column: span 2; }
+  .viaje .tres .visor { margin: 0; }
+  .viaje .tres .fila { grid-column: 1 / -1; }
+  .viaje .conduce { grid-template-columns: 1fr 1fr; gap: 2.5rem; }
+  .visores { display: grid; gap: 2rem; }
+  .visores .visor { margin: 0; }
+  .motos .puntos { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .motos .puntos li + li { border-top: 0; }
+  .fichas { grid-template-columns: repeat(3, 1fr); }
   .primera ol { grid-template-columns: repeat(3, 1fr); }
   .recorrido { max-width: 46rem; }
 }
