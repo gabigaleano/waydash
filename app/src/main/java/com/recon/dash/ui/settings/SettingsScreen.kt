@@ -1,5 +1,6 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.ui.common.AppDialog
 import com.recon.dash.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -201,6 +202,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xxs),
                 )
             }
+            var confirmForget by remember { mutableStateOf(false) }
             if (ssid.isNotBlank()) {
                 SettingsToggleRow(
                     title = stringResource(R.string.settings_autoconnect_title),
@@ -211,13 +213,31 @@ fun SettingsScreen(
                 SettingsRow(
                     title = stringResource(R.string.settings_forget_dash),
                     subtitle = stringResource(R.string.settings_forget_dash_subtitle),
-                    onClick = { dashViewModel.forgetDash() },
+                    onClick = { confirmForget = true },
+                )
+                if (confirmForget) AppDialog(
+                    title = stringResource(R.string.settings_forget_dash_title),
+                    body = stringResource(R.string.settings_forget_dash_body, ssid),
+                    confirm = stringResource(R.string.settings_forget_dash_confirm),
+                    dismiss = stringResource(R.string.common_cancel),
+                    onConfirm = { confirmForget = false; dashViewModel.forgetDash() },
+                    onDismiss = { confirmForget = false },
+                    danger = true,
                 )
             }
         }
         pendingPairing?.let { found ->
             Spacer(Modifier.height(Space.s))
             DashPairingCard(found, onPair = { dashViewModel.confirmPairing() }, onCancel = { dashViewModel.rejectPairing() })
+        }
+
+        Spacer(Modifier.height(Space.xl))
+
+        SectionHeader(stringResource(R.string.settings_section_on_dash))
+        Spacer(Modifier.height(Space.s))
+        SettingsCard {
+            SongSettings(viewModel)
+            CallSettings()
         }
 
         Spacer(Modifier.height(Space.xl))
@@ -405,11 +425,12 @@ private fun LanguageRow() {
 private fun slotLabel(slot: FavoriteSlot): String = slot.presetName()
 
 @Composable
-private fun SettingsToggleRow(
+internal fun SettingsToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
     onToggle: () -> Unit,
+    subtitleColor: Color = OnSurface.copy(alpha = 0.45f),
 ) {
     Row(
         modifier = Modifier
@@ -426,7 +447,7 @@ private fun SettingsToggleRow(
             )
             Text(
                 text = subtitle,
-                color = OnSurface.copy(alpha = 0.45f),
+                color = subtitleColor,
                 fontSize = TextSize.small,
             )
         }
@@ -442,7 +463,7 @@ private fun SettingsToggleRow(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun SectionHeader(text: String) {
     Text(
         text = text,
         color = OnSurface.copy(alpha = 0.5f),
@@ -452,7 +473,7 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()

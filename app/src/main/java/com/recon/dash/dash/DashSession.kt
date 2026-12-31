@@ -1,7 +1,9 @@
 package com.recon.dash.dash
 
+import com.recon.dash.calls.CallState
 import com.recon.dash.dash.protocol.DashCommands
 import com.recon.dash.dash.protocol.K1GPacket
+import com.recon.dash.media.SongCover
 import com.recon.dash.util.DebugLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,7 @@ class DashSession(
         private const val BURST_PAUSE   = 20L
         private const val PROJ_HB_MS     = 250L   // 4 Hz
         private const val ROUTE_CARD_MS  = 1_000L // 1 Hz keep-alive
+        private const val COVER_PAUSE_MS = 10L
         private const val HOSTNAME       = "Waydash"
         // Default/idle destination label + sentinel for "no active nav". Shown on the dash.
         private const val DEFAULT_NAME   = "Waydash"
@@ -52,7 +55,12 @@ class DashSession(
     @Volatile private var authConfirmed = false
     @Volatile private var authRetries = 0
 
+    /** How close the dash map is, moved with the joystick. */
+    val zoom = DashZoom()
+
     var onButton: ((Byte) -> Unit)? = null
+    /** The dash's phone screen asks for a list of people or to call one of them (09 01). */
+    var onPhoneScreen: ((ByteArray) -> Unit)? = null
     var onError:  ((String) -> Unit)? = null
     var onProtocolEvent: ((String) -> Unit)? = null
     var onTelemetry: ((TelemetryPacket) -> Unit)? = null
@@ -69,23 +77,45 @@ class DashSession(
     private var screenJob: Job? = null
     private var mediaInfoJob: Job? = null
 
-    @Volatile private var mediaTitle: String? = null
-    @Volatile private var mediaAlbum = ""
-    @Volatile private var mediaArtist = ""
-    @Volatile private var mediaPlaying = false
-    /** Bumped on every media change so the sender pushes it at once instead of waiting. */
-    @Volatile private var mediaRevision = 0
+    private data class Song(val title: String, val album: String, val artist: String, val cover: SongCover?)
 
-    fun updateNowPlaying(title: String?, album: String, artist: String, playing: Boolean = true) {
-        val t = title?.takeIf { it.isNotBlank() }
-        if (t != mediaTitle || playing != mediaPlaying || album != mediaAlbum || artist != mediaArtist) {
-            DebugLog.i(TAG) { "MEDIA → dash: ${t?.let { "'$it' / '$artist'" } ?: "none"} playing=$playing state=${_state.value}" }
-            mediaRevision++
+    /** In one piece, so the sender never mixes the title of a song with the cover of another. */
+    private data class Media(val song: Song, val playing: Boolean)
+
+    @Volatile private var media: Media? = null
+
+    fun updateNowPlaying(title: String?, album: String, artist: String, playing: Boolean = true, cover: SongCover? = null) {
+        val next = title?.takeIf { it.isNotBlank() }?.let { Media(Song(it, album, artist, cover), playing) }
+        if (next != media) {
+            DebugLog.i(TAG) {
+                "MEDIA → dash: ${next?.let { "'$title' / '$artist'" } ?: "none"} playing=$playing " +
+                    "cover=${cover?.jpeg?.size ?: 0}B state=${_state.value}"
+            }
         }
-        mediaTitle = t
-        mediaAlbum = album
-        mediaArtist = artist
-        mediaPlaying = playing
+        media = next
+    }
+
+    @Volatile private var callState = CallState.NONE
+
+    /** Shows a call, or takes it off with [CallState.NONE]. The name goes first, except when calling out. */
+    suspend fun showCall(state: CallState, name: String) = withContext(Dispatchers.IO) {
+        callState = state
+        val s = socket ?: return@withContext
+        val who = auth?.sessionKey?.takeIf { state != CallState.NONE }
+            ?.let { listOf(DashCommands.callName(DashText.encrypt(name, it))) }.orEmpty()
+        val what = DashCommands.callState(state.code)
+        (if (state == CallState.OUTGOING) what + who else who + what).forEach(s::send)
+    }
+
+    /** Fills one of the lists of the dash's phone screen; it waits for all of its places. */
+    suspend fun showPeople(list: Int, names: List<String>) = withContext(Dispatchers.IO) {
+        val key = auth?.sessionKey ?: return@withContext
+        val s = socket ?: return@withContext
+        DashCommands.callList(list, names.map { DashText.encrypt(it, key) }).forEach(s::send)
+    }
+
+    suspend fun showMissed(count: Int) = withContext(Dispatchers.IO) {
+        socket?.send(DashCommands.missedCalls(count))
     }
 
     // Live nav-info pushed to the dash bubble at ~1 Hz (set by NavEngine output).
@@ -178,6 +208,7 @@ class DashSession(
             // nav must open projection itself — otherwise only turn-by-turn is sent and the
             // map never appears. This runs the proven nav-entry sequence.
             navChromeEnabled && !wasNavigating -> launchScreenChange {
+                zoom.reset()
                 socket?.let { s ->
                     if (mode == DashMode.DIGITAL) enterNavMode(s) else enterAnalogueNavMode(s)
                 }
@@ -315,6 +346,7 @@ class DashSession(
         sock.send(DashCommands.navPlaceholder()); delay(10)
         sock.send(DashCommands.navStart()); delay(40)                 // z2, ONCE
         sock.send(DashCommands.routeCard(destinationName, projectionOn = true))
+        sock.send(DashCommands.zoomLimits(zoom.canZoomIn, zoom.canZoomOut))
         DebugLog.i(TAG) { "Nav mode kick sent" }
     }
 
@@ -402,10 +434,17 @@ class DashSession(
                 val msg = "JOYSTICK code=0x${(btn.toInt() and 0xFF).toString(16).uppercase()}"
                 DebugLog.i(TAG) { "$msg  full=${tlv.value.toHexFull()}" }
                 onProtocolEvent?.invoke(msg)
+                // Like the official app, before the ack.
+                if (mode == DashMode.DIGITAL && navChromeEnabled && zoom.onButton(btn.toInt())) {
+                    sock.send(DashCommands.zoomLimits(zoom.canZoomIn, zoom.canZoomOut))
+                    DebugLog.i(TAG) { "Dash map zoom: ${zoom.level}" }
+                }
                 sock.send(DashCommands.buttonAck(btn))
                 scope.launch(Dispatchers.Main) { onButton?.invoke(btn) }
                 continue
             }
+            // ── 09 01: phone screen, a list of people or a call to one of them ──
+            if (tlv.type == 0x09 && tlv.sub == 0x01) onPhoneScreen?.invoke(tlv.value)
             // ── 0F: vehicle-secure telemetry (AES-256-CBC under the session key,
             //    IV = first 16 bytes). This is the dash's instrument-cluster data
             //    (likely trip/odo/fuel/speed/temp). The better-dash reference only
@@ -465,7 +504,9 @@ class DashSession(
         heartbeatJob = scope.launch(Dispatchers.IO) {
             var n = 0
             while (isActive) {
-                runCatching { sock.send(DashCommands.heartbeat()) }
+                // While calling out the official app repeats "in a call", not its own state for it.
+                val call = callState.takeIf { it != CallState.OUTGOING } ?: CallState.ACTIVE
+                runCatching { sock.send(DashCommands.heartbeat(callState = call.code)) }
                 // Keep the dash clock correct — it only shows what the phone feeds it.
                 if (n++ % 30 == 0) runCatching { sock.send(DashCommands.timeSync()) }
                 delay(1_000)
@@ -519,30 +560,34 @@ class DashSession(
         }
     }
 
-    private var sentMediaRevision = -1
-    private var mediaTicks = 0
     private val MEDIA_REFRESH_TICKS = 5
 
     private fun launchMediaInfo() {
         mediaInfoJob?.cancel()
-        sentMediaRevision = -1   // fresh session: push the current track right away
         mediaInfoJob = scope.launch(Dispatchers.IO) {
+            var sent: Media? = null
+            var ticks = 0
             while (isActive && _state.value == DashState.STREAMING) {
-                // Same sequence as the official app: 05 17 → 05 0D → 05 58, then 05 17 + 05 19
-                // (play state). Pushed at once on change, refreshed every ~5 s otherwise.
-                val rev = mediaRevision
-                if (rev != sentMediaRevision || ++mediaTicks >= MEDIA_REFRESH_TICKS) {
-                    mediaTicks = 0
-                    sentMediaRevision = rev
-                    mediaTitle?.let { title ->
-                        runCatching {
-                            socket?.send(DashCommands.mediaSourceOn())
-                            socket?.send(DashCommands.nowPlaying(title, mediaAlbum, mediaArtist))
-                            socket?.send(DashCommands.mediaInfoValid())
-                            socket?.send(DashCommands.mediaSourceOn())
-                            socket?.send(DashCommands.mediaPlayState(mediaPlaying))
+                // Same sequence as the official app: 05 17 → 05 0D → 05 58 (→ 05 40, the cover), then
+                // 05 17 + 05 19 (play state). Pushed at once on change, refreshed every ~5 s otherwise.
+                val now = media
+                if (now != sent || ++ticks >= MEDIA_REFRESH_TICKS) {
+                    ticks = 0
+                    val s = socket
+                    if (now != null && s != null) {
+                        s.send(DashCommands.mediaSourceOn())
+                        // A song with its cover goes once: announcing it again would promise another cover.
+                        if (now.song != sent?.song || now.song.cover == null) {
+                            s.send(DashCommands.nowPlaying(now.song.title, now.song.album, now.song.artist))
+                            s.send(DashCommands.mediaHasCover(now.song.cover != null))
+                            now.song.cover?.let { cover ->
+                                for (piece in DashCommands.cover(cover.jpeg)) { s.send(piece); delay(COVER_PAUSE_MS) }
+                            }
+                            s.send(DashCommands.mediaSourceOn())
                         }
+                        s.send(DashCommands.mediaPlayState(now.playing))
                     }
+                    sent = now
                 }
                 delay(ROUTE_CARD_MS)
             }

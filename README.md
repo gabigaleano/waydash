@@ -23,7 +23,9 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 **Tablero**
 - **Mapa en vivo** (video H.264 por WiFi) cuando el tablero está en estilo digital, y **flechas de giro** cuando está en analógico; el estilo se detecta solo.
 - **Se conecta solo** al tablero vinculado y se reconecta si se pierde la señal. Avisa si el WiFi del teléfono está apagado o si el tablero dejó de responder.
-- **Música:** el tablero avisa cuando suena música en el teléfono, y el joystick pausa, cambia de tema y ajusta el volumen.
+- **Música:** el tablero avisa cuando suena música en el teléfono. Con Spotify y YouTube Music puede mostrar la canción y su tapa (se activa en Ajustes). El joystick pausa, cambia de tema y ajusta el volumen.
+- **Zoom con el joystick** sobre el mapa del tablero.
+- **Llamadas** (apagado de fábrica, se activa en Ajustes): el tablero muestra quién llama y permite llamar desde sus listas. Se atiende y se corta con el teléfono.
 
 **En el teléfono**
 - **Viajes:** cada recorrido con el tablero conectado o con navegación se guarda con distancia, tiempo y combustible consumido.
@@ -47,7 +49,7 @@ La versión 0.1.0 puede quedar bloqueada sin esa opción; usá la 0.1.1 o una po
 
 En desarrollo activo y en uso diario. Hoy el foco está en la fiabilidad de la navegación y de la conexión con el tablero.
 
-- Probado en una GRR 450 (Guerrilla 450) en Buenos Aires, Argentina. El protocolo del tablero también está validado en Himalayan 450 (firmware 11.63).
+- Probado en una GRR 450 (Guerrilla 450, firmware 13.10) en Buenos Aires, Argentina. El protocolo del tablero también está validado en Himalayan 450 (firmware 11.63).
 - Mapas sin conexión: Argentina. En el resto de los países hace falta conexión.
 - A veces el tablero deja de responder aunque su WiFi siga activo; la app lo avisa y se arregla apagando y encendiendo la moto.
 

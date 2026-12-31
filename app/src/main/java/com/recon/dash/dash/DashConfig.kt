@@ -64,6 +64,11 @@ class DashConfig private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_CONNECT, true)
         set(v) = prefs.edit().putBoolean(KEY_AUTO_CONNECT, v).apply()
 
+    /** Show the phone's calls on the dash and call from it. Off until the rider asks for it. */
+    var dashCalls: Boolean
+        get() = prefs.getBoolean(KEY_DASH_CALLS, false)
+        set(v) = prefs.edit().putBoolean(KEY_DASH_CALLS, v).apply()
+
     /**
      * Google Routes API monthly call counter for debug divergence capture. Stored as
      * "YYYY-MM:count"; reading in a new month resets to 0 so the free-tier budget rolls over
@@ -157,6 +162,7 @@ class DashConfig private constructor(context: Context) {
         private const val KEY_RED_CAMERA_ALERTS = "red_camera_alerts"
         private const val KEY_SPEED_CAMERA_ALERTS = "speed_camera_alerts"
         private const val KEY_AUTO_CONNECT = "auto_connect"
+        private const val KEY_DASH_CALLS = "dash_calls"
         private const val KEY_GROUTES_MONTH = "groutes_month_count"
         private const val KEY_GTRAFFIC_MONTH = "gtraffic_month_count"
         const val DEFAULT_PREFIX   = "RE_"

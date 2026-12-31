@@ -107,21 +107,55 @@ object DashCommands {
     const val BTN_07: Byte = 0x07
     const val BTN_09: Byte = 0x09
     const val BTN_0A: Byte = 0x0A
+    const val BTN_ZOOM_IN: Byte = 0x13
+    const val BTN_ZOOM_OUT: Byte = 0x14
+    const val BTN_RECENTER: Byte = 0x15
     const val BTN_22: Byte = 0x22
+
+    /** 06 0C: which of the "- +" the dash shows over the map still do something. */
+    fun zoomLimits(canZoomIn: Boolean, canZoomOut: Boolean) =
+        K1GPacket.build(K1GPacket.tlv(0x06, 0x0C, if (!canZoomIn) 0x20 else if (!canZoomOut) 0x10 else 0x30))
 
     // ── 1 Hz status heartbeat (0049, fixed temp) ──────────────────────────
     private val HB_0049 =
         ("0049000b00000000020100054b3147200006080001050610000139060300015506040001a2060f0001aa" +
          "0601000101054c000113052d00020000051b0001190521000132054d000132").hexToBytes()
 
-    /** d.run() heartbeat — on-wire temp byte = °C + 40. */
-    fun heartbeat(tempC: Int = 25): ByteArray {
+    /**
+     * d.run() heartbeat — on-wire temp byte = °C + 40. It repeats the state of the call (05 21):
+     * leaving "no call" there would take a call off the dash within the second.
+     */
+    fun heartbeat(tempC: Int = 25, callState: Int = NO_CALL): ByteArray {
         val pkt = HB_0049.copyOf()
-        val marker = byteArrayOf(0x06, 0x10, 0x00, 0x01)
-        val i = indexOf(pkt, marker)
-        if (i >= 0 && i + 4 < pkt.size) pkt[i + 4] = ((tempC + 40) and 0xFF).toByte()
+        fun patch(type: Int, sub: Int, value: Int) {
+            val i = indexOf(pkt, byteArrayOf(type.toByte(), sub.toByte(), 0x00, 0x01))
+            if (i >= 0 && i + 4 < pkt.size) pkt[i + 4] = (value and 0xFF).toByte()
+        }
+        patch(0x06, 0x10, tempC + 40)
+        patch(0x05, 0x21, callState)
         return pkt
     }
+
+    // ── Calls ─────────────────────────────────────────────────────────────
+    // As the official app sends them (10.1.29). Names are always encrypted: see DashText.
+    const val NO_CALL = 0x32
+
+    /** 05 21, and the 05 4D that always follows it. */
+    fun callState(state: Int): List<ByteArray> = listOf(
+        K1GPacket.build(K1GPacket.tlv(0x05, 0x21, state)),
+        K1GPacket.build(K1GPacket.tlv(0x05, 0x4D, NO_CALL)),
+    )
+
+    /** 05 22: who is on the other side of the call. */
+    fun callName(encrypted: ByteArray) = K1GPacket.build(K1GPacket.tlv(0x05, 0x22, encrypted))
+
+    /** 05 1C to 05 20, a name for each place of the list, then 05 23 with the list they belong to. */
+    fun callList(list: Int, encryptedNames: List<ByteArray>): List<ByteArray> =
+        encryptedNames.mapIndexed { i, name -> K1GPacket.build(K1GPacket.tlv(0x05, 0x1C + i, name)) } +
+            K1GPacket.build(K1GPacket.tlv(0x05, 0x23, list))
+
+    /** 06 0A: missed calls not looked at yet. */
+    fun missedCalls(count: Int) = K1GPacket.build(K1GPacket.tlv(0x06, 0x0A, (count shr 8) and 0xFF, count and 0xFF))
 
     // ── Route card (0x007E) ───────────────────────────────────────────────
     // Template captured from the real app: K1G header + TLV(05,01,title+NUL)
@@ -296,13 +330,33 @@ object DashCommands {
 
     // Media framing used by the official RE app around every 05 0D (its own packet log,
     // 2026-12-10). Without it the dash Music screen keeps saying "Iniciar contenido desde el
-    // teléfono": 05 17 55 = a media source is present, 05 58 55 = track info valid,
-    // 05 19 = playback state (55 playing, AA paused).
+    // teléfono": 05 17 55 = a media source is present, 05 58 = whether a cover follows (55) or the
+    // song has none (AA), 05 19 = playback state (55 playing, AA paused).
     fun mediaSourceOn(): ByteArray = K1GPacket.build(K1GPacket.tlv(0x05, 0x17, 0x55))
-    fun mediaInfoValid(valid: Boolean = true): ByteArray =
-        K1GPacket.build(K1GPacket.tlv(0x05, 0x58, if (valid) 0x55 else 0xAA))
+    fun mediaHasCover(cover: Boolean): ByteArray =
+        K1GPacket.build(K1GPacket.tlv(0x05, 0x58, if (cover) 0x55 else 0xAA))
     fun mediaPlayState(playing: Boolean): ByteArray =
         K1GPacket.build(K1GPacket.tlv(0x05, 0x19, if (playing) 0x55 else 0xAA))
+
+    private const val COVER_PIECE = 1000
+
+    /**
+     * 05 40: the cover, a small JPEG, in pieces. The first starts with 00 and the length of the whole
+     * picture; the rest with their number, the last one with FF. One that fits in the first piece is
+     * still closed by an empty FF.
+     */
+    fun cover(jpeg: ByteArray): List<ByteArray> {
+        val pieces = jpeg.asList().chunked(COVER_PIECE).map { it.toByteArray() }
+            .let { if (it.size == 1) it + ByteArray(0) else it }
+        return pieces.mapIndexed { i, piece ->
+            val head = when (i) {
+                0 -> byteArrayOf(0, (jpeg.size shr 8).toByte(), jpeg.size.toByte())
+                pieces.lastIndex -> byteArrayOf(0xFF.toByte())
+                else -> byteArrayOf(i.toByte())
+            }
+            K1GPacket.build(K1GPacket.tlv(0x05, 0x40, head + piece))
+        }
+    }
 
     private fun indexOf(haystack: ByteArray, needle: ByteArray, fromEnd: Boolean = false): Int {
         val range = if (fromEnd) (haystack.size - needle.size downTo 0) else (0..haystack.size - needle.size)

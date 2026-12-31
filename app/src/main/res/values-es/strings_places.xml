@@ -19,7 +19,8 @@
     <string name="places_edit_place">Editar lugar</string>
     <string name="places_name">Nombre</string>
     <string name="places_change_location">Cambiar ubicación</string>
-    <string name="places_tap_to_confirm">Toque para confirmar</string>
+    <string name="places_delete_body">Se quita de sus lugares guardados. No se puede deshacer.</string>
+    <string name="places_delete_title">¿Eliminar %1$s?</string>
     <string name="places_type">Tipo</string>
     <string name="places_type_name_hint">Nombre del tipo (ej.: Mecánico)</string>
     <string name="places_swap_note">\"%1$s\" es %2$s ahora; pasará a ser %3$s.</string>

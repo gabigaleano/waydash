@@ -15,6 +15,7 @@
     <string name="about_recon_dash_link">Recon Dash on GitHub</string>
     <string name="about_data_title">Data in the app</string>
     <string name="about_data_map">Map, routes, addresses, speed limits and petrol stations: © OpenStreetMap contributors, under the ODbL. Map schema: © OpenMapTiles, CC BY 4.0. Online map: OpenFreeMap.</string>
+    <string name="about_data_fuel">Petrol stations: Secretaría de Energía de la Nación, Argentina (CC BY), and Overture Maps Foundation (CDLA Permissive 2.0).</string>
     <string name="about_data_unverified">\"Unverified\" places: Overture Maps Foundation, with data from Meta, Microsoft, Uberall, OpenTravel Alliance and PinMeTo (CDLA Permissive 2.0) and from AllThePlaces (CC0).</string>
     <string name="about_data_weather">Weather: Open-Meteo.com, CC BY 4.0.</string>
     <string name="about_data_cameras">Cameras: OpenStreetMap, Buenos Aires City Government (CC BY 2.5 AR), Buenos Aires Province Ministry of Transport, Argentina\'s National Road Safety Agency (CC BY 4.0), the INTI register and our own survey.</string>

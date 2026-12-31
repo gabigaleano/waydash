@@ -39,6 +39,7 @@ El archivo [NOTICE](../NOTICE) tiene los avisos completos, las librerías que in
 | Datos | Fuente | Licencia |
 |---|---|---|
 | Mapa, rutas, direcciones, velocidades máximas, estaciones y parte de los radares | © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Marcas y direcciones de estaciones de servicio | Secretaría de Energía de la Nación: [Precios en surtidor, Res. 314/2016](https://datos.energia.gob.ar/dataset/precios-en-surtidor), confirmadas con [Overture Maps Foundation](https://overturemaps.org/) | Creative Commons Atribución (CC BY); CDLA Permissive 2.0 |
 | Lugares marcados "Sin verificar" en la búsqueda | [Overture Maps Foundation](https://overturemaps.org/), con datos de Meta, Microsoft, Uberall, OpenTravel Alliance, PinMeTo y AllThePlaces ([créditos de Overture](https://docs.overturemaps.org/attribution/)) | [CDLA Permissive 2.0](../LICENSES/CDLA-Permissive-2.0.txt); AllThePlaces, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es) |
 | Esquema del mapa | © [OpenMapTiles](https://openmaptiles.org/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Mapa en línea | [OpenFreeMap](https://openfreemap.org/) | Datos de OpenStreetMap |
@@ -67,7 +68,9 @@ Si la copia de seguridad de Android está activada, puede incluir datos de la ap
 
 ### Lo que va al tablero
 
-Por el WiFi de la moto se mandan el mapa, las indicaciones y si suena música. Las versiones de prueba también mandan el nombre de la canción.
+Por el WiFi de la moto se mandan el mapa, las indicaciones y si suena música. Si el usuario lo activa en Ajustes, también el título y el artista, leídos del widget de Spotify o YouTube Music, con la tapa del disco; no se guardan ni salen a internet.
+
+Si el usuario activa "Ver y hacer llamadas" en Ajustes, van también el nombre o el número de quien llama y, cuando se piden desde el tablero, hasta cinco nombres de cada lista: favoritos, recibidas, perdidas, realizadas y recientes. Los nombres viajan cifrados. Waydash los lee del teléfono en ese momento: no los guarda, no los anota en ningún registro ni los manda por internet.
 
 ### Lo que sale a internet
 
@@ -96,6 +99,7 @@ Además:
 | Ubicación, también en segundo plano | Navegar y grabar viajes con la pantalla apagada |
 | WiFi y dispositivos cercanos | Encontrar el tablero y conectarse |
 | Acceso a notificaciones, solo en las versiones de prueba | Android lo exige para saber qué canción suena. Waydash no lee el contenido de las notificaciones |
+| Teléfono, registro de llamadas y contactos, solo si se activa "Ver y hacer llamadas" | Mostrar en el tablero quién llama y las listas de contactos, y llamar al elegido. Waydash no los pide antes |
 | Mostrar notificaciones | Avisar que la navegación o la conexión con el tablero siguen activas |
 | Instalar aplicaciones | Instalar las versiones nuevas de Waydash que aceptes |
 

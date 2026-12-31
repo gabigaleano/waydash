@@ -32,6 +32,10 @@ import kotlin.math.sqrt
  * They are apart from `place` on purpose: only [searchExtra] reads them, so fuel stops, map picks,
  * shared places and ride names never use a place nobody checked.
  *
+ * What is known of the petrol stations, when the index has it (fix_fuel_stations.py):
+ *
+ *   fuel(place_id, brand, street, old_name)
+ *
  * Query grammar (Argentine style): "Calle 1234, Localidad" — the number and the ", area" part are
  * optional; "ypf lanus" (no comma) also works by trying trailing words as the area.
  */
@@ -67,7 +71,7 @@ object OfflineSearch {
         "diag" to "diagonal", "prof" to "profesor", "mons" to "monsenor", "fray" to "fray", "pbro" to "presbitero",
         "nro" to "", "n" to "", "no" to "", "calle" to "calle",
     )
-    private val STREET_TYPES = setOf("avenida", "calle", "bulevar", "pasaje", "diagonal", "camino", "costanera")
+    internal val STREET_TYPES = setOf("avenida", "calle", "bulevar", "pasaje", "diagonal", "camino", "costanera")
     private val ARTICLES = setOf("el", "la", "los", "las")
     private val LOCALITY_WEIGHT = mapOf("city" to 0, "town" to 1, "village" to 2, "suburb" to 3, "quarter" to 3,
         "neighbourhood" to 4, "hamlet" to 4)
@@ -153,10 +157,13 @@ object OfflineSearch {
 
     // ── Text normalization (must match build_search_index.normalize) ──────────────────────────
 
+    private val ACCENTS = Regex("\\p{Mn}+")
+    private val NOT_WORD = Regex("[^a-z0-9]+")
+
     fun normalize(s: String): String {
-        val noAccents = Normalizer.normalize(s, Normalizer.Form.NFKD).replace(Regex("\\p{Mn}+"), "")
+        val noAccents = Normalizer.normalize(s, Normalizer.Form.NFKD).replace(ACCENTS, "")
         return noAccents.lowercase()
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(NOT_WORD, " ")
             .split(' ')
             .filter { it.isNotEmpty() }
             .mapNotNull { w -> (ABBREV[w] ?: w).ifEmpty { null } }
@@ -215,7 +222,8 @@ object OfflineSearch {
 
     // ── Search ─────────────────────────────────────────────────────────────────────────────────
 
-    private data class Ranked(val tier: Int, val sub: Int, val distKm: Double, val result: SearchResult)
+    /** [stationId]: its row in `place` when it is a petrol station. */
+    private data class Ranked(val tier: Int, val sub: Int, val distKm: Double, val result: SearchResult, val stationId: Long? = null)
 
     suspend fun search(query: String, biasLat: Double?, biasLng: Double?, limit: Int = 8): List<SearchResult> =
         withContext(Dispatchers.IO) {
@@ -311,7 +319,7 @@ object OfflineSearch {
             ranked += Ranked(tier, sub, km, SearchResult(
                 name = name, address = address, location = GeoPoint(lat, lon),
                 type = if (kind == "l") cat else cat.substringAfter('='),
-            ))
+            ), stationId = id.takeIf { cat == "amenity=fuel" || cat == "shop=fuel" })
         }
 
         for (chunk in placeDocs.chunked(500)) {
@@ -388,8 +396,26 @@ object OfflineSearch {
         return ranked.sortedWith(compareBy<Ranked>({ it.tier }, { it.sub }, { it.distKm }))
             .distinctBy { Triple(it.result.name, it.result.address, cellKey(it.result.location)) }
             .take(limit)
-            .map { it.result }
+            .let { withStreets(d, it) }
     }
+
+    /** The results, with the street of the petrol stations among them. */
+    private fun withStreets(d: SQLiteDatabase, ranked: List<Ranked>): List<SearchResult> {
+        val ids = ranked.mapNotNull { it.stationId }
+        if (ids.isEmpty() || !hasFuelTable(d)) return ranked.map { it.result }
+        val streets = HashMap<Long, String>()
+        d.rawQuery("SELECT place_id, street FROM fuel WHERE street <> '' AND place_id IN (${ids.joinToString(",")})", null).use { c ->
+            while (c.moveToNext()) streets[c.getLong(0)] = c.getString(1)
+        }
+        return ranked.map { r ->
+            val street = r.stationId?.let { streets[it] }
+            if (street != null) r.result.copy(street = street) else r.result
+        }
+    }
+
+    /** Indexes built before the stations had their street and brand don't have the table. */
+    internal fun hasFuelTable(d: SQLiteDatabase): Boolean =
+        d.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fuel'", null).use { it.moveToFirst() }
 
     // ── Extra places (unverified) ─────────────────────────────────────────────────────────────
 

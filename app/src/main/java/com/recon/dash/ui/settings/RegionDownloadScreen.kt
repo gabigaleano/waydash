@@ -1,5 +1,6 @@
 package com.recon.dash.ui.settings
 
+import com.recon.dash.ui.common.AppDialog
 import com.recon.dash.R
 import androidx.compose.ui.res.stringResource
 import com.recon.dash.ui.theme.TextSize
@@ -231,12 +232,14 @@ private fun AssetCard(
             else -> TextButton(onClick = onDownload) { Text(stringResource(R.string.settings_maps_download), color = GoldAccent, fontSize = TextSize.small) }
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text(deleteTitle) },
-        text = { Text(deleteBody) },
-        confirmButton = { TextButton(onClick = { onDelete(); confirm = false }) { Text(stringResource(R.string.settings_maps_delete), color = Error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.settings_maps_cancel)) } },
+    if (confirm) AppDialog(
+        title = deleteTitle,
+        body = deleteBody,
+        confirm = stringResource(R.string.settings_maps_delete),
+        dismiss = stringResource(R.string.settings_maps_cancel),
+        onConfirm = { confirm = false; onDelete() },
+        onDismiss = { confirm = false },
+        danger = true,
     )
 }
 

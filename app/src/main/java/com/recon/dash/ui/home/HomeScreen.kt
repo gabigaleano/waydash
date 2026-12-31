@@ -1,5 +1,7 @@
 package com.recon.dash.ui.home
 
+import com.recon.dash.ui.common.AppMessages
+import com.recon.dash.ui.common.AppMessage
 import android.content.Intent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -103,11 +105,17 @@ fun HomeScreen(
                 connected = dashState == DashState.READY || dashState == DashState.STREAMING,
                 rangeKm = range?.km,
             )
+            val discardedText = stringResource(R.string.home_trip_discarded)
+            val undoText = stringResource(R.string.home_undo)
             savedTrip?.let { trip ->
                 ResumeTripCard(
                     trip = trip,
                     onResume = { viewModel.resumeTrip()?.let(onResumeTrip) },
-                    onDiscard = { viewModel.discardTrip() },
+                    onDiscard = {
+                        viewModel.discardTrip()?.let { gone ->
+                            AppMessages.show(AppMessage(discardedText, undoText) { viewModel.restoreTrip(gone) })
+                        }
+                    },
                 )
                 Spacer(Modifier.height(Space.m))
             }

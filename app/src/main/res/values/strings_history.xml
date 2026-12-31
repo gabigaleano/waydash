@@ -6,7 +6,8 @@
     <string name="history_total">Total</string>
     <string name="history_average">Average</string>
     <string name="history_rated">Rated</string>
-    <string name="history_empty">No rides recorded yet</string>
+    <string name="history_empty_body">Rides are saved on their own when you navigate or ride with the dash connected.</string>
+    <string name="history_empty_title">No rides yet</string>
     <string name="history_km_avg">%1$s km/h avg</string>
     <string name="history_km_max">%1$s km/h max</string>
     <string name="history_start_unknown">Start unknown</string>

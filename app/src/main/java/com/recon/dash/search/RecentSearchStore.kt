@@ -26,6 +26,7 @@ class RecentSearchStore(context: Context) {
                     location = GeoPoint(o.getDouble("lat"), o.getDouble("lng")),
                     type = o.optString("type"),
                     unverified = o.optBoolean("unverified"),
+                    street = o.optString("street").ifEmpty { null },
                 )
             }
         }.getOrDefault(emptyList())
@@ -46,6 +47,7 @@ class RecentSearchStore(context: Context) {
                 put("lng", r.location.lng)
                 put("type", r.type)
                 if (r.unverified) put("unverified", true)
+                if (r.street != null) put("street", r.street)
             })
         }
         prefs.edit().putString(KEY, arr.toString()).apply()

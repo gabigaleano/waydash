@@ -8,6 +8,9 @@
 #                          style_dark.json expect), built with Planetiler.
 #   - <region>-search.sqlite(.gz) : offline address / place search index (build_search_index.py)
 #                                   + speed limits table (build_speed_limits.py).
+#                                   Argentina: petrol stations fixed with the official list
+#                                   (fix_fuel_stations.py). OVERTURE_RELEASE=2026-12-16.0 also lets it
+#                                   correct flags; without it none is corrected.
 #   - manifest.json      : what the app downloads (make_manifest.py). URLs are relative.
 #
 # Run inside WSL Ubuntu (needs docker, osmium-tool, curl, python3-venv):
@@ -114,6 +117,22 @@ if [ ! -s "$WORK/out/$REGION-search.sqlite.gz" ]; then
     tr -d '\r' < "$SCRIPT_DIR/official_cameras.py" > "$WORK/official_cameras.py"
     "$PYVENV/bin/python" "$WORK/official_cameras.py" "$WORK/out/$REGION-search.sqlite" "$WORK/official-cameras" \
         "$SCRIPT_DIR/data/cinemometros.csv"
+    log "Fixing the petrol stations (Secretaría de Energía, Overture)…"
+    for f in fetch_fuel_prices.py fetch_overture_places.py fix_fuel_stations.py fuel_rules.py overture_rules.py; do
+      tr -d '\r' < "$SCRIPT_DIR/$f" > "$WORK/$f"
+    done
+    "$PYVENV/bin/python" "$WORK/fetch_fuel_prices.py" "$WORK/surtidor.csv"
+    OVERTURE="-"
+    if [ -n "${OVERTURE_RELEASE:-}" ]; then
+      OVERTURE="$WORK/overture-$OVERTURE_RELEASE.jsonl.gz"
+      [ -s "$OVERTURE" ] || "$PYVENV/bin/python" "$WORK/fetch_overture_places.py" \
+          "$WORK/out/$REGION-search.sqlite" "$OVERTURE_RELEASE" "$OVERTURE"
+    else
+      log "OVERTURE_RELEASE not set: no station flag will be corrected"
+    fi
+    osmium tags-filter -O -o "$WORK/fuel.osm.pbf" "$PBF" nwr/amenity=fuel nwr/shop=fuel w/highway
+    "$PYVENV/bin/python" "$WORK/fix_fuel_stations.py" "$WORK/out/$REGION-search.sqlite" "$WORK/fuel.osm.pbf" \
+        "$WORK/admin.osm.pbf" "$WORK/surtidor.csv" "$OVERTURE" "$WORK/out/fuel-report.csv"
   fi
   gzip -kf -6 "$WORK/out/$REGION-search.sqlite"
 fi

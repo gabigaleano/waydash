@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_title">Ver y hacer llamadas</string>
+    <string name="calls_subtitle">Quién llama y contactos</string>
+    <string name="calls_missing">Falta permitir: %1$s</string>
+    <string name="calls_permission_phone">Teléfono</string>
+    <string name="calls_permission_log">Registro de llamadas</string>
+    <string name="calls_permission_contacts">Contactos</string>
+    <!-- On the dash, up to 19 letters. -->
+    <string name="calls_unknown">Desconocido</string>
+    <string name="perm_calls_title">Llamadas y contactos</string>
+    <string name="perm_calls_desc">Mostrar quién llama y llamar desde el tablero</string>
+</resources>

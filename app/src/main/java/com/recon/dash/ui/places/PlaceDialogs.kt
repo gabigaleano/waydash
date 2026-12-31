@@ -1,5 +1,6 @@
 package com.recon.dash.ui.places
 
+import com.recon.dash.ui.common.AppDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -120,9 +121,9 @@ fun EditPlaceDialog(
                         Modifier.weight(1f, fill = false).padding(end = Space.s), onChangeLocation)
                     SmallAction(
                         Icons.Rounded.DeleteOutline,
-                        if (confirmDelete) stringResource(R.string.places_tap_to_confirm) else stringResource(R.string.common_delete),
+                        stringResource(R.string.common_delete),
                         TileRed,
-                    ) { if (confirmDelete) onDelete() else confirmDelete = true }
+                    ) { confirmDelete = true }
                 }
 
                 SectionLabel(stringResource(R.string.places_type))
@@ -199,6 +200,16 @@ fun EditPlaceDialog(
                 }
             }
         },
+    )
+    // On top of the editor, so cancelling keeps what was typed there.
+    if (confirmDelete) AppDialog(
+        title = stringResource(R.string.places_delete_title, place.slot.displayLabel(place.name)),
+        body = stringResource(R.string.places_delete_body),
+        confirm = stringResource(R.string.common_delete),
+        dismiss = stringResource(R.string.common_cancel),
+        onConfirm = { confirmDelete = false; onDelete() },
+        onDismiss = { confirmDelete = false },
+        danger = true,
     )
 }
 

@@ -73,7 +73,8 @@ class AboutScreenTest {
         showAbout()
         compose.onNodeWithText(text(R.string.about_pictures)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.about_license)).assertIsDisplayed()
-        compose.onNodeWithText("Overture Maps Foundation", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Overture Maps Foundation, ", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Secretaría de Energía", substring = true).assertIsDisplayed()
         // The last line is in sight, so the picture holds the whole page.
         assertTrue(compose.onNodeWithText(text(R.string.about_contact_link)).getUnclippedBoundsInRoot().bottom.value <= 2000f)
         save("acerca-de")

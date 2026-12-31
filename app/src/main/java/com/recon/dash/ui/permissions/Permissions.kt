@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.recon.dash.R
+import com.recon.dash.calls.PhoneCalls
 import com.recon.dash.media.MediaSessionListener
 
 /** What the rider has granted. The ones this Android version or this build does not ask for count as granted. */
@@ -28,7 +29,10 @@ internal data class GrantedPermissions(
     val bgLocation: Boolean,
     val listener: Boolean,
     val notifications: Boolean,
+    /** True unless the rider turned the calls on and some permission for them is missing. */
+    val calls: Boolean = true,
 ) {
+    /** Without the calls: they are a choice, not needed to ride. */
     val all get() = location && bgLocation && listener && notifications
 }
 
@@ -40,6 +44,7 @@ internal fun grantedPermissions(context: Context): GrantedPermissions {
         listener = MediaSessionListener.listener(context) == null ||
             context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context),
         notifications = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || has(Manifest.permission.POST_NOTIFICATIONS),
+        calls = PhoneCalls.get(context).let { !it.enabled.value || it.missingPermissions().isEmpty() },
     )
 }
 
@@ -72,6 +77,8 @@ internal fun openListenerSettings(context: Context) {
 internal fun permissionItems(granted: GrantedPermissions): List<PermissionItem> {
     val context = LocalContext.current
     val ask = rememberPermissionRequest()
+    val calls = remember { PhoneCalls.get(context) }
+    val callsOn by calls.enabled.collectAsState()
     return buildList {
         add(PermissionItem(
             title = stringResource(R.string.perm_location_title),
@@ -105,32 +112,42 @@ internal fun permissionItems(granted: GrantedPermissions): List<PermissionItem> 
                 action = { ask(listOf(Manifest.permission.POST_NOTIFICATIONS)) },
             ))
         }
+        // Only for who turned the calls on in Settings, where they are asked for: nobody else needs them.
+        if (callsOn) {
+            add(PermissionItem(
+                title = stringResource(R.string.perm_calls_title),
+                description = stringResource(R.string.perm_calls_desc),
+                granted = granted.calls,
+                action = { ask(calls.missingPermissions()) },
+            ))
+        }
     }
 }
 
 internal val LOCATION = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /**
- * Asks for permissions; the first of the list is the one that matters. After being turned down twice
+ * Asks for permissions; [onAnswer] comes with the ones still denied. After being turned down twice
  * Android stops showing the question, so the button would do nothing: then the app's page in the
  * system settings opens, the only place left to grant it.
  */
 @Composable
-private fun rememberPermissionRequest(): (List<String>) -> Unit {
+internal fun rememberPermissionRequest(onAnswer: (List<String>) -> Unit = {}): (List<String>) -> Unit {
     val context = LocalContext.current
-    var asked by rememberSaveable { mutableStateOf<String?>(null) }
-    var explainable by rememberSaveable { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    var explainable by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val name = asked
-        asked = null
+        val denied = result.filterValues { !it }.keys.toList()
         // True before or after the question means that Android showed it.
-        if (name != null && result[name] == false && !explainable && !context.canExplain(name)) openAppSettings(context)
+        if (asked && denied.isNotEmpty() && denied.none { it in explainable || context.canExplain(it) }) openAppSettings(context)
+        asked = false
+        onAnswer(denied)
     }
     return { names ->
-        asked = names.first()
-        explainable = context.canExplain(names.first())
+        asked = true
+        explainable = names.filter { context.canExplain(it) }
         launcher.launch(names.toTypedArray())
     }
 }

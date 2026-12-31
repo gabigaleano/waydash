@@ -19,7 +19,8 @@
     <string name="places_edit_place">Edit place</string>
     <string name="places_name">Name</string>
     <string name="places_change_location">Change location</string>
-    <string name="places_tap_to_confirm">Tap to confirm</string>
+    <string name="places_delete_body">It is removed from your saved places. This can\'t be undone.</string>
+    <string name="places_delete_title">Delete %1$s?</string>
     <string name="places_type">Type</string>
     <string name="places_type_name_hint">Type name (e.g. Mechanic)</string>
     <string name="places_swap_note">\"%1$s\" is %2$s now; it will become %3$s.</string>

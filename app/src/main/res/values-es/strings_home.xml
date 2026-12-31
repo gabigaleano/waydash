@@ -19,6 +19,8 @@
     <string name="home_resume_trip">Continuar viaje a %1$s</string>
     <string name="home_resume_no_stops">Sin paradas pendientes</string>
     <string name="home_resume_discard">Descartar este viaje</string>
+    <string name="home_trip_discarded">Viaje descartado</string>
+    <string name="home_undo">Deshacer</string>
     <plurals name="home_resume_stops">
         <item quantity="one">%1$d parada pendiente</item>
         <item quantity="other">%1$d paradas pendientes</item>

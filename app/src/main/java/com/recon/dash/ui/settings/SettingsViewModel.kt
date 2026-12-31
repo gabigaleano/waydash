@@ -11,6 +11,7 @@ import com.recon.dash.dash.nav.VoiceMode
 import com.recon.dash.data.FavoritePlace
 import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
+import com.recon.dash.media.SongWidgets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,16 @@ class SettingsViewModel @Inject constructor(
 
     private val _musicApp = MutableStateFlow(config.musicApp)
     val musicApp = _musicApp.asStateFlow()
+
+    val songWidgets = SongWidgets.get(context)
+    private val _songPlayers = MutableStateFlow(songWidgets.installed())
+    val songPlayers = _songPlayers.asStateFlow()
+
+    /** A player may have been installed or removed since Settings was opened. */
+    fun refreshSongPlayers() {
+        _songPlayers.value = songWidgets.installed()
+        songWidgets.refresh()
+    }
 
     private val _visibleSlots = MutableStateFlow(config.visibleCustomSlots)
     val visibleSlots = _visibleSlots.asStateFlow()

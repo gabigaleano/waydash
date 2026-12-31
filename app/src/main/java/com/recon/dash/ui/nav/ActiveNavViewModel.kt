@@ -24,7 +24,13 @@ import com.recon.dash.data.RideRecorder
 import com.recon.dash.fuel.FuelPlan
 import com.recon.dash.fuel.FuelRange
 import com.recon.dash.fuel.FuelStation
+import com.recon.dash.trip.StopCost
+import com.recon.dash.trip.StopsUnderWay
+import com.recon.dash.trip.TripBasis
 import com.recon.dash.trip.TripStop
+import com.recon.dash.ui.common.AppMessage
+import com.recon.dash.ui.common.AppMessages
+import com.recon.dash.ui.common.NoticeKind
 import com.recon.dash.fuel.FuelStations
 import com.recon.dash.fuel.OnlineFuelStations
 import com.recon.dash.fuel.RideFuel
@@ -40,18 +46,28 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** Route summary shown on arrival (mirrors the RE app's "Navigation Ended" card). */
+/** The trip just finished, from the start of the navigation. */
 data class RideSummary(
     val distanceMeters: Double,
     val durationSeconds: Long,
     val avgSpeedKmh: Double,
+    val maxSpeedKmh: Double,
     val fuelLitres: Double? = null,
 )
+
+/** At the destination: the summary, null if nothing was recorded on the way, and the way really ridden. */
+class Arrival(val summary: RideSummary?, val track: List<GeoPoint>)
 
 data class NavDisplayState(
     val etaText: String = "--",
@@ -62,11 +78,9 @@ data class NavDisplayState(
     /** The turn right after [turn], when there is no time to look twice. */
     val thenTurn: TurnView? = null,
     val destinationName: String = "",
-    /** The next place the rider chose to stop at on the way, null with none left. */
+    /** The next stop on the way and how far it is, null with none left. */
     val nextStopName: String? = null,
     val arrived: Boolean = false,
-    /** Populated once on arrival so the screen can show a route summary instead of going blank. */
-    val summary: RideSummary? = null,
     val offRoute: Boolean = false,
     /** Off-route confirmed and a new route is being computed — the card shows "Rerouting…". */
     val rerouting: Boolean = false,
@@ -96,6 +110,8 @@ class ActiveNavViewModel @Inject constructor(
     private val router: Router,
     private val tripStore: com.recon.dash.trip.TripStore,
     private val tripPlanPrefs: com.recon.dash.data.TripPlanPrefs,
+    private val rides: com.recon.dash.data.RideRecordDao,
+    favorites: com.recon.dash.data.FavoriteRepository,
 ) : ViewModel() {
 
     companion object {
@@ -134,6 +150,18 @@ class ActiveNavViewModel @Inject constructor(
         /** A stop of the rider's counts as reached this close, or once the route's point for it is behind. */
         private const val USER_STOP_REACHED_M = 150.0
         private const val USER_STOP_BEHIND_M = 30.0
+
+        private const val SIGNAL_CHECK_MS = 2_000L
+        /** Fuel stations offered as a stop: the next ones, few enough to read while riding. */
+        private const val FUEL_OFFERED = 3
+        /** Already beside it: too late to turn in. */
+        private const val FUEL_PASSED_M = 100.0
+        /** Two places nearer than this are the same stop. */
+        private const val SAME_STOP_M = 30.0
+        /** Times a trip with a changed stop is worked out again because something else changed meanwhile. */
+        private const val CHANGE_TRIES = 5
+        /** The offline map ends before the destination: the route is only the way to its border. */
+        private const val SOURCE_OFF_GRAPH = "valhalla_offgraph"
     }
 
     private val _navState = MutableStateFlow(NavDisplayState())
@@ -178,6 +206,7 @@ class ActiveNavViewModel @Inject constructor(
     private var fusedCallback: LocationCallback? = null
 
     private val destName = savedStateHandle.get<String>("destName") ?: ""
+    val destinationName get() = destName
     private val destLat = savedStateHandle.get<String>("destLat")?.toDoubleOrNull() ?: 0.0
     private val destLng = savedStateHandle.get<String>("destLng")?.toDoubleOrNull() ?: 0.0
 
@@ -199,6 +228,38 @@ class ActiveNavViewModel @Inject constructor(
     private var statsAtStart = com.recon.dash.data.RideStats()
     private var joinedRideAtMs: Long? = null
 
+    // Above init: what it starts already writes to these.
+    private val gpsWatch = GpsWatch()
+    private val dashWatch = DashWatch()
+    private var watchJob: Job? = null
+    private val trace = TripTrace()
+
+    private val _gps = MutableStateFlow(GpsSignal.OK)
+    val gps = _gps.asStateFlow()
+
+    /** The dash was connected on this trip and is not any more. */
+    private val _dashLost = MutableStateFlow(false)
+    val dashLost = _dashLost.asStateFlow()
+
+    private val _routeTrouble = MutableStateFlow(RouteTrouble.NONE)
+    val routeTrouble = _routeTrouble.asStateFlow()
+
+    /** Set once, on reaching the destination. */
+    private val _arrival = MutableStateFlow<Arrival?>(null)
+    val arrival = _arrival.asStateFlow()
+
+    private val _rideSaved = MutableStateFlow<RideSaved?>(null)
+    val rideSaved = _rideSaved.asStateFlow()
+
+    /** The rider's saved places, Home first. */
+    val savedPlaces = favorites.observeAll().map { all -> all.sortedBy { it.slot.ordinal } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private var castAsked = false
+
+    /** True only the first time: coming back from search must not undo what the rider did with the dash. */
+    fun takeAutoCast(): Boolean = !castAsked.also { castAsked = true }
+
     init {
         _navState.value = NavDisplayState(destinationName = destName)
         // The map opens here, not at the destination, while the route is worked out.
@@ -210,6 +271,9 @@ class ActiveNavViewModel @Inject constructor(
     private fun observeDashStatus() {
         viewModelScope.launch {
             com.recon.dash.dash.DashConnectionState.state.collect { state ->
+                val up = com.recon.dash.dash.DashConnectionState.isConnected
+                dashWatch.onState(up, android.os.SystemClock.elapsedRealtime())
+                if (up) _dashLost.value = false
                 _dashStatus.value = when (state) {
                     com.recon.dash.dash.DashState.STREAMING,
                     com.recon.dash.dash.DashState.READY -> "Streaming"
@@ -223,14 +287,15 @@ class ActiveNavViewModel @Inject constructor(
     private fun isBatterySaverOn(): Boolean =
         (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
 
-    private fun tripSummary(): RideSummary {
+    private fun tripSummary(): RideSummary? {
+        val startedAtMs = trace.startedAtMs ?: return null
         val s = rideRecorder.stats.value
-        val meters = s.distanceMeters - statsAtStart.distanceMeters
-        val seconds = joinedRideAtMs?.let { (System.currentTimeMillis() - it) / 1000 } ?: s.durationSeconds
+        val seconds = (System.currentTimeMillis() - startedAtMs) / 1000
         return RideSummary(
-            distanceMeters = meters,
+            distanceMeters = trace.meters,
             durationSeconds = seconds,
-            avgSpeedKmh = if (seconds > 0) meters / seconds * 3.6 else 0.0,
+            avgSpeedKmh = if (seconds > 0) trace.meters / seconds * 3.6 else 0.0,
+            maxSpeedKmh = trace.maxKmh,
             fuelLitres = if (joinedRideAtMs == null) s.fuelLitres
                 else s.fuelLitres?.let { now -> statsAtStart.fuelLitres?.let { (now - it).coerceAtLeast(0.0) } },
         )
@@ -269,17 +334,40 @@ class ActiveNavViewModel @Inject constructor(
             }
 
             val origin = com.recon.dash.util.LocationHelper.getLastKnown(context)
-            if (planned != null && (origin == null || GeoPoint.distMeters(origin, planned.from) <= PLANNED_START_M)) {
-                computeRoute(planned.from, planned = planned)
-            } else if (origin != null) {
-                computeRoute(origin)
-            } else {
-                DebugLog.w(TAG) { "No GPS fix yet" }
+            rerouteInFlight = true
+            try {
+                if (planned != null && (origin == null || GeoPoint.distMeters(origin, planned.from) <= PLANNED_START_M)) {
+                    computeRoute(planned.from, planned = planned)
+                } else if (origin != null) {
+                    computeRoute(origin)
+                } else {
+                    DebugLog.w(TAG) { "No GPS fix yet" }
+                    _routeTrouble.value = RouteTrouble.WAITING_GPS   // the first fix gets it going
+                }
+            } finally {
+                rerouteInFlight = false
             }
 
             startLocationUpdates()
+            startSignalWatch()
             startDivergenceTicker()
             startTrafficTicker()
+        }
+    }
+
+    /** By time and not by fix: what is watched for is the fixes not coming. */
+    private fun startSignalWatch() {
+        gpsWatch.start(android.os.SystemClock.elapsedRealtime())
+        watchJob?.cancel()
+        watchJob = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(SIGNAL_CHECK_MS)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val before = _gps.value
+                _gps.value = gpsWatch.check(now)
+                if (_gps.value != before) com.recon.dash.util.NavLog.event("gps_signal", _gps.value.name)
+                _dashLost.value = dashWatch.lost(now)
+            }
         }
     }
 
@@ -418,9 +506,14 @@ class ActiveNavViewModel @Inject constructor(
             suspend fun publish(all: List<FuelStation>) {
                 val onRoute = FuelPlan.stationsAlong(r, all)
                 val atStops = FuelPlan.stationsAlong(r, stops)
-                if (route?.routeId == r.routeId) stations = Stations(r.routeId, onRoute, atStops)
+                if (route?.routeId == r.routeId) {
+                    stations = Stations(r.routeId, onRoute, atStops)
+                    withContext(Dispatchers.Main) { refreshPanel() }
+                }
             }
             val offline = FuelPlan.merge(FuelStations.all(), OnlineFuelStations.known)
+            val named = FuelStations.known().mapNotNull { s -> s.shortStreet?.let { s.station.location to it } }.toMap()
+            withContext(Dispatchers.Main) { streets = named }
             publish(offline)
             // Once per trip: a reroute keeps what was found, even without signal.
             if (online && !fetchedOnline) {
@@ -449,16 +542,22 @@ class ActiveNavViewModel @Inject constructor(
             if (d <= STOP_REACHED_M) {
                 stopClosestM = Double.MAX_VALUE
                 navSessionManager.removeStop(TripStop.fuel(stop))
+                tellStopReached(stopName(stop))
                 fuelQuietUntilMs = now + FUEL_QUIET_MS   // the range only catches up after filling up
                 showFuel(null, null)
                 return
             }
             if (stopClosestM < STOP_NEAR_M && d > stopClosestM + STOP_SKIPPED_M) {
-                removeFuelStop()                         // rode past it: stop sending the rider back
+                // Rode past it: stop sending the rider back.
+                stopClosestM = Double.MAX_VALUE
+                navSessionManager.removeStop(TripStop.fuel(stop))
+                showFuel(null, null)
+                recomputeRoute()
                 return
             }
         }
         if (progress.arrived) return showFuel(null, null)
+        if (addingFuel) return   // the card says so
         if (progress.offRoute || progress.offRouteSuspect) return
         val r = route ?: return
         val s = stations?.takeIf { it.routeId == r.routeId } ?: return
@@ -565,6 +664,7 @@ class ActiveNavViewModel @Inject constructor(
     }
 
     private fun stopName(s: FuelStation?) = s?.name?.ifBlank { null } ?: context.getString(R.string.nav_fuel_station)
+    private fun stopName(s: TripStop) = s.name.ifBlank { context.getString(R.string.nav_fuel_station) }
     private fun spokenKm(m: Double): String =
         Math.round(m / 1000).coerceAtLeast(1).toInt().let { context.resources.getQuantityString(R.plurals.nav_spoken_km, it, it) }
 
@@ -596,27 +696,412 @@ class ActiveNavViewModel @Inject constructor(
         val words = context.getString(R.string.nav_say_stop_reached, next.name)
         com.recon.dash.util.NavLog.event("stop_reached", next.name)
         voiceManager?.announceFuel(words)
+        tellStopReached(next.name)
     }
+
+    /** Where the last fix that counted was. */
+    private var seenAt: GeoPoint? = null
+
+    /** The signal came back further on: the stops gone by meanwhile, or the next reroute turns the rider back to them. */
+    private fun dropPassedUnseen(rawPos: GeoPoint) {
+        val before = seenAt
+        seenAt = rawPos
+        val r = route ?: return
+        val stops = navSessionManager.stops.value
+        if (before == null || stops.isEmpty()) return
+        val passed = StopsUnderWay.passedUnseen(r, stops.map { it.location }, before, rawPos)
+        if (passed == 0) return
+        stops.take(passed).forEach {
+            navSessionManager.removeStop(it)
+            com.recon.dash.util.NavLog.event("stop_unseen", it.name)
+        }
+        userStopAlong = null
+        stopClosestM = Double.MAX_VALUE
+        AppMessages.show(context.getString(R.string.nav_stop_unseen, stopName(stops[passed - 1])), NoticeKind.INFO)
+    }
+
+    private fun tellStopReached(name: String) {
+        val next = navSessionManager.stops.value.firstOrNull()?.let(::stopName) ?: destName
+        AppMessages.show(context.getString(R.string.nav_stop_reached, name, next), NoticeKind.GOOD)
+    }
+
+    // ── Changing the stops with the trip under way ──
+    // The list and the route change together and only once the new route is known: until then, and if
+    // there is none, the trip goes on as it was.
+
+    private sealed class StopChange {
+        abstract val stop: TripStop
+        /** [before]: the list it was taken out of, to put it back in its place. */
+        class Add(override val stop: TripStop, val before: List<TripStop>? = null) : StopChange()
+        class Remove(override val stop: TripStop) : StopChange()
+    }
+
+    /** The trip with a stop more or less, worked out and not yet followed. */
+    private class Candidate(
+        val basis: TripBasis, val stops: List<TripStop>, val found: Found, val from: GeoPoint,
+        val cost: StopCost, val arrivalText: String, val mayHaveToll: Boolean,
+    )
+
+    private sealed class Changed {
+        class Done(val now: Candidate) : Changed()
+        /** Not what the rider was shown any more: they have to say yes again. */
+        class Dearer(val now: Candidate) : Changed()
+        data object NoWay : Changed()
+    }
+
+    /** One change at a time. */
+    private val changing = Mutex()
+    private val _changingStops = MutableStateFlow(false)
+    val changingStops = _changingStops.asStateFlow()
+
+    private fun basis() = TripBasis(route?.routeId, navSessionManager.stops.value)
+
+    private fun traveledMeters(r: Route): Double =
+        navSessionManager.progress.value?.let { r.totalMeters - it.remainingMeters } ?: 0.0
+
+    /** Works out the trip with [change] from where the rider is, touching nothing. Null when there is no way. */
+    private suspend fun candidate(change: StopChange): Candidate? {
+        repeat(CHANGE_TRIES) {
+            while (rerouteInFlight) kotlinx.coroutines.delay(100)
+            val from = lastRawPos ?: com.recon.dash.util.LocationHelper.getLastKnown(context) ?: return null
+            val basis = basis()
+            val r = route
+            val traveled = r?.let(::traveledMeters) ?: 0.0
+            // The same clock for both: the router's times, and then the traffic on top.
+            val leftS = r?.let { navSessionManager.offlineEtaSeconds }
+            val shownS = navSessionManager.progress.value?.etaSeconds ?: 0.0
+            val traffic = if (leftS != null && leftS > 0 && shownS > 0) shownS / leftS else 1.0
+            var behind = false
+            val stops = when (change) {
+                is StopChange.Remove -> basis.stops - change.stop
+                is StopChange.Add -> withContext(Dispatchers.Default) {
+                    behind = r != null && StopsUnderWay.isBehind(r, traveled, from, change.stop.location)
+                    if (change.before != null) StopsUnderWay.restored(change.before, basis.stops, change.stop)
+                    else StopsUnderWay.placed(r, traveled, basis.stops, change.stop, behind)
+                }
+            }
+            val found = findRoute(from, stops.map { it.location }, lastHeading, isReroute = true) ?: return null
+            // Only as far as the map goes, when the route being followed does get there.
+            if (found.source == SOURCE_OFF_GRAPH && r != null && routeSource != SOURCE_OFF_GRAPH) return null
+            if (basis() == basis) {
+                val meters = if (change is StopChange.Remove) 0.0 else withContext(Dispatchers.Default) {
+                    StopsOnRoute.locateInOrder(found.route, stops.takeWhile { it != change.stop }.map { it.location } + change.stop.location)
+                        .last().alongMeters
+                }
+                val seconds = found.route.totalSeconds * traffic
+                return Candidate(
+                    basis, stops, found, from,
+                    StopCost(leftS?.let { StopsUnderWay.extraMinutes(seconds, it * traffic) }, meters, behind),
+                    com.recon.dash.ui.dashEta(context, seconds).second,
+                    !tollTold && ChosenRoute.mayHaveUnwantedToll(found.route, options),
+                )
+            }
+        }
+        return null
+    }
+
+    /**
+     * Makes [change] for good, with what was [prepared] for it if that still holds from here, or else
+     * worked out again. [shown] is what the rider agreed to.
+     */
+    private suspend fun change(change: StopChange, prepared: Candidate? = null, shown: StopCost? = null): Changed =
+        changing.withLock {
+            _changingStops.value = true
+            try {
+                var ready = prepared?.takeIf { isStillGood(it) }
+                var done: Changed? = null
+                var tries = 0
+                while (done == null) {
+                    val next = ready ?: candidate(change)
+                    ready = null
+                    done = when {
+                        next == null || arrivedHandled -> Changed.NoWay
+                        shown != null && StopsUnderWay.dearer(shown, next.cost) -> Changed.Dearer(next)
+                        // Nothing waits between this check and the swap, so nothing gets in between.
+                        !rerouteInFlight && basis() == next.basis -> { follow(next); Changed.Done(next) }
+                        ++tries >= CHANGE_TRIES -> Changed.NoWay
+                        else -> null
+                    }
+                }
+                done
+            } finally {
+                _changingStops.value = false
+            }
+        }
+
+    private suspend fun isStillGood(c: Candidate): Boolean {
+        val rider = lastRawPos ?: return false
+        val now = basis()
+        return withContext(Dispatchers.Default) {
+            StopsUnderWay.stillGood(c.basis, now, c.found.route, c.stops.map { it.location }, rider)
+        }
+    }
+
+    private fun follow(c: Candidate) {
+        val fuelBefore = navSessionManager.fuelStops.value.firstOrNull()
+        navSessionManager.setStops(c.stops)
+        if (navSessionManager.fuelStops.value.firstOrNull() != fuelBefore) stopClosestM = Double.MAX_VALUE
+        lastRerouteAtMs = System.currentTimeMillis()
+        applyRoute(c.found, c.from, tellToll = false)
+    }
+
+    /** Makes [change] at once and says so, with the way to take it back if [undoable]. */
+    private fun changeNow(change: StopChange, undoable: Boolean = true, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val before = navSessionManager.stops.value
+                val adding = change is StopChange.Add
+                // An undo tapped after the stop was reached, or a second tap: nothing left to do.
+                if (arrivedHandled || adding == (change.stop in before)) return@launch
+                if (route == null && !adding) {
+                    // No route to lose, and this stop may be why.
+                    navSessionManager.removeStop(change.stop)
+                    retryRoute()
+                    return@launch
+                }
+                when (val result = change(change)) {
+                    is Changed.Done -> tellChanged(change, result.now, before, undoable)
+                    else -> if (!arrivedHandled) AppMessages.show(
+                        context.getString(if (adding) R.string.nav_stop_no_way else R.string.nav_stop_not_removed), NoticeKind.WARNING,
+                    )
+                }
+            } finally {
+                onDone()
+            }
+        }
+    }
+
+    private var undoMessage: AppMessage? = null
+
+    private fun tellChanged(change: StopChange, now: Candidate, before: List<TripStop>, undoable: Boolean) {
+        val said = if (change is StopChange.Add) context.getString(R.string.nav_stop_added, now.arrivalText)
+            else context.getString(R.string.nav_stop_removed)
+        // One message at a time: this one must not be lost to the one about the toll.
+        val text = if (now.mayHaveToll) "$said. ${context.getString(R.string.route_toll_warning)}" else said
+        val undo = if (change is StopChange.Add) StopChange.Remove(change.stop) else StopChange.Add(change.stop, before)
+        val message = if (undoable) AppMessage(text, context.getString(R.string.nav_undo), NoticeKind.GOOD) { changeNow(undo, undoable = false) }
+            else AppMessage(text, kind = NoticeKind.GOOD)
+        undoMessage = message
+        AppMessages.show(message)
+    }
+
+    private var addingFuel = false
 
     fun addFuelStop(station: FuelStation) {
-        stopClosestM = Double.MAX_VALUE
-        val stop = TripStop.fuel(station)
-        val others = navSessionManager.stops.value.filter { it != stop }
-        // In route order among the rider's own stops; without a route, it is the next one.
-        val r = route
-        navSessionManager.setStops(
-            if (r != null) com.recon.dash.dash.nav.StopsOnRoute.insert(r, others, stop) { it.location }
-            else listOf(stop) + others
-        )
-        showFuel(FuelCard(context.getString(R.string.nav_fuel_adding_stop), station, isStop = true), null)
-        recomputeRoute()
+        if (addingFuel) return
+        addingFuel = true
+        showFuel(FuelCard(context.getString(R.string.nav_fuel_adding_stop), null), null)
+        changeNow(StopChange.Add(TripStop.fuel(station))) {
+            addingFuel = false
+            showFuel(null, null)   // the next fix says what there is to say
+        }
     }
 
-    /** Drops the next fuel stop; the ones after it, and the rider's own stops, stay. */
-    fun removeFuelStop() {
-        stopClosestM = Double.MAX_VALUE
-        navSessionManager.stops.value.firstOrNull { it.isFuel }?.let { navSessionManager.removeStop(it) }
-        showFuel(null, null)
+    fun removeStop(stop: TripStop) = changeNow(StopChange.Remove(stop))
+
+    // ── The panel to add a stop, or see the ones ahead ──
+
+    /** Outlives the screen, which goes away while the rider searches. */
+    private val _stopPanel = MutableStateFlow<StopPanel?>(null)
+    val stopPanel = _stopPanel.asStateFlow()
+
+    private val _fuelAhead = MutableStateFlow<List<FuelAhead>?>(null)
+    val fuelAhead = _fuelAhead.asStateFlow()
+
+    private val _stopsAhead = MutableStateFlow<List<StopAhead>>(emptyList())
+    val stopsAhead = _stopsAhead.asStateFlow()
+
+    private var pickJob: Job? = null
+    private var acceptJob: Job? = null
+    /** What [StopPanel.Confirm] shows. */
+    private var prepared: Candidate? = null
+
+    fun openPanel(panel: StopPanel) {
+        if (arrivedHandled) return
+        leavePick()
+        if (panel == StopPanel.Pick) _fuelAhead.value = null
+        _stopPanel.value = panel
+        refreshPanel()
+    }
+
+    fun closePanel() {
+        leavePick()
+        _stopPanel.value = null
+    }
+
+    /** One step back in the panel; false if it was not open. */
+    fun panelBack(): Boolean {
+        val panel = _stopPanel.value ?: return false
+        if (panel is StopPanel.Confirm || panel == StopPanel.Saved) openPanel(StopPanel.Pick) else closePanel()
+        return true
+    }
+
+    /** Whatever was being worked out for a place no longer matters. Before the swap, nothing is lost. */
+    private fun leavePick() {
+        pickJob?.cancel()
+        acceptJob?.cancel()
+        prepared = null
+    }
+
+    /** A place chosen in search or on the map (see encodeStopPick). */
+    fun onStopPicked(encoded: String) {
+        val (_, stop) = com.recon.dash.ui.route.decodeStopPick(encoded) ?: return
+        chooseStop(stop)
+    }
+
+    fun chooseFuel(number: Int) {
+        _fuelAhead.value?.getOrNull(number - 1)?.let { chooseStop(TripStop.fuel(it.station), number) }
+    }
+
+    /** Shows what [stop] would cost; [number] is the one on its pin. */
+    fun chooseStop(stop: TripStop, number: Int = 1) {
+        if (arrivedHandled) return
+        val stops = navSessionManager.stops.value
+        val refusal = when {
+            stops.any { GeoPoint.distMeters(it.location, stop.location) < SAME_STOP_M } -> context.getString(R.string.nav_stop_already)
+            !stop.isFuel && stops.count { !it.isFuel } >= TripStop.MAX_USER_STOPS ->
+                context.getString(R.string.route_stop_limit, TripStop.MAX_USER_STOPS)
+            else -> null
+        }
+        if (refusal != null) {
+            AppMessages.show(refusal, NoticeKind.WARNING)
+            return openPanel(StopPanel.Trip)
+        }
+        leavePick()
+        _stopPanel.value = StopPanel.Confirm(stop, stopName(stop), number)
+        workOut()
+    }
+
+    private fun workOut() {
+        val asked = _stopPanel.value as? StopPanel.Confirm ?: return
+        prepared = null
+        _stopPanel.value = asked.copy(check = StopCheck.Working)
+        pickJob?.cancel()
+        pickJob = viewModelScope.launch {
+            showCandidate(asked, candidate(StopChange.Add(asked.stop)))
+        }
+    }
+
+    private fun showCandidate(asked: StopPanel.Confirm, c: Candidate?) {
+        prepared = c
+        _stopPanel.value = asked.copy(
+            adding = false,
+            check = if (c == null) StopCheck.NoWay else StopCheck.Known(
+                c.cost, c.cost.extraMinutes?.takeIf { it > 0 }?.let { formatEta(it * 60.0) }, c.arrivalText,
+                formatDistance(c.cost.metersToStop), c.mayHaveToll,
+            ),
+        )
+    }
+
+    /** Adds the place shown, at the price shown. */
+    fun acceptStop() {
+        val panel = _stopPanel.value as? StopPanel.Confirm ?: return
+        val shown = panel.check as? StopCheck.Known ?: return
+        if (panel.adding) return
+        pickJob?.cancel()
+        _stopPanel.value = panel.copy(adding = true)
+        acceptJob = viewModelScope.launch {
+            val before = navSessionManager.stops.value
+            val add = StopChange.Add(panel.stop)
+            when (val result = change(add, prepared, shown.cost)) {
+                is Changed.Done -> {
+                    prepared = null
+                    _stopPanel.value = null
+                    tellChanged(add, result.now, before, undoable = true)
+                }
+                is Changed.Dearer -> showCandidate(panel, result.now)
+                Changed.NoWay -> if (!arrivedHandled) {
+                    showCandidate(panel, null)
+                    AppMessages.show(context.getString(R.string.nav_stop_no_way), NoticeKind.WARNING)
+                }
+            }
+        }
+    }
+
+    /** Where each stop is along the route, worked out off the main thread once per route and list. */
+    private class Located(val basis: TripBasis, val alongs: List<Double>)
+    private var located: Located? = null
+    private var locateJob: Job? = null
+
+    private fun alongs(r: Route): List<Double>? {
+        val now = basis()
+        if (now.stops.isEmpty()) return emptyList()
+        located?.takeIf { it.basis == now }?.let { return it.alongs }
+        if (locateJob?.isActive != true) locateJob = viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) { StopsOnRoute.locateInOrder(r, now.stops.map { it.location }) }
+            located = Located(now, found.map { it.alongMeters })
+        }
+        return null
+    }
+
+    /** "Shell, 1.8 km": the next stop of any kind, for the turn card. */
+    private fun nextStopLine(): String? {
+        val next = navSessionManager.stops.value.firstOrNull() ?: return null
+        val r = route ?: return stopName(next)
+        val meters = alongs(r)?.firstOrNull()?.let { it - traveledMeters(r) }?.takeIf { it > 0 } ?: return stopName(next)
+        return "${stopName(next)}, ${formatDistance(meters)}"
+    }
+
+    /** Brings the distances in the open panel up to date. */
+    private fun refreshPanel() {
+        when (_stopPanel.value) {
+            StopPanel.Pick -> refreshFuelAhead()
+            StopPanel.Trip -> refreshStopsAhead()
+            else -> {}
+        }
+    }
+
+    /** Of the stations whose street is known: several of the same brand are told apart by it. */
+    private var streets: Map<GeoPoint, String> = emptyMap()
+
+    private fun refreshFuelAhead() {
+        val r = route ?: return
+        val s = stations?.takeIf { it.routeId == r.routeId } ?: return
+        val traveled = traveledMeters(r)
+        val listed = _fuelAhead.value
+        _fuelAhead.value = if (listed.isNullOrEmpty()) {
+            val stops = navSessionManager.fuelStops.value
+            s.onRoute.filter { it.alongMeters > traveled + FUEL_PASSED_M && it.station !in stops }.take(FUEL_OFFERED)
+                .map { FuelAhead(it.station, stopName(it.station), formatDistance(it.alongMeters - traveled), streets[it.station.location].orEmpty()) }
+        } else {
+            // The same ones for as long as the panel is open: a row must not move away from under the finger.
+            listed.map { row ->
+                val meters = s.onRoute.firstOrNull { it.station == row.station }?.let { it.alongMeters - traveled }
+                row.copy(distance = when {
+                    meters == null -> ""
+                    meters > 0 -> formatDistance(meters)
+                    else -> context.getString(R.string.nav_stop_behind)
+                })
+            }
+        }
+    }
+
+    private fun refreshStopsAhead() {
+        val r = route
+        val stops = navSessionManager.stops.value
+        val alongs = r?.let(::alongs)
+        val traveled = r?.let(::traveledMeters) ?: 0.0
+        val progress = navSessionManager.progress.value
+        _stopsAhead.value = stops.mapIndexed { i, stop ->
+            val along = alongs?.getOrNull(i)?.takeIf { it > traveled }
+            // The share of the time left that goes until there, so the traffic counts too.
+            val left = r?.remainingSecondsAt(traveled)?.takeIf { it > 0 }
+            val seconds = if (along == null || left == null || progress == null) null
+                else r.remainingSecondsAt(along)?.let { (left - it) / left * progress.etaSeconds }
+            StopAhead(stop, stopName(stop), listOfNotNull(
+                along?.let { formatDistance(it - traveled) },
+                seconds?.let { com.recon.dash.ui.dashEta(context, it).second },
+            ).joinToString(" · "))
+        }
+    }
+
+    // ── Working out the route ──
+
+    /** The rider asks for the route that could not be worked out. */
+    fun retryRoute() {
+        if (rerouteInFlight || arrivedHandled) return
+        _routeTrouble.value = RouteTrouble.NONE
+        _navState.value = _navState.value.copy(rerouting = true)
         recomputeRoute()
     }
 
@@ -624,7 +1109,14 @@ class ActiveNavViewModel @Inject constructor(
     private fun recomputeRoute() {
         viewModelScope.launch {
             while (rerouteInFlight) kotlinx.coroutines.delay(100)
-            val from = lastRawPos ?: com.recon.dash.util.LocationHelper.getLastKnown(context) ?: return@launch
+            val from = lastRawPos ?: com.recon.dash.util.LocationHelper.getLastKnown(context)
+            if (from == null) {
+                if (route == null) {
+                    _navState.value = NavDisplayState(destinationName = destName, nextStopName = nextStopLine())
+                    _routeTrouble.value = RouteTrouble.WAITING_GPS
+                }
+                return@launch
+            }
             rerouteInFlight = true
             lastRerouteAtMs = System.currentTimeMillis()
             try { computeRoute(from, isReroute = true, heading = lastHeading) } finally { rerouteInFlight = false }
@@ -637,19 +1129,68 @@ class ActiveNavViewModel @Inject constructor(
     private fun ageMs(fix: Location): Long =
         (android.os.SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos) / 1_000_000
 
+    /** A route and what worked it out. */
+    private class Found(val route: Route, val source: String)
+
+    /** What worked out the route being followed. */
+    private var routeSource = ""
+
     /** [planned]: follow this one instead of asking the router. [leftRoute]: the rider went another way. */
     private suspend fun computeRoute(
         from: GeoPoint, isReroute: Boolean = false, heading: Float? = null, planned: NavSessionManager.PlannedRoute? = null,
         leftRoute: Boolean = false,
     ) {
+        val stops = navSessionManager.stops.value
+        val found = if (planned != null) Found(planned.route, if (planned.online) "osrm" else "valhalla")
+            else findRoute(from, stops.map { it.location }, heading, isReroute, leftRoute)
+        if (found == null) {
+            if (stops.any { it.isFuel }) {
+                // No way through the stations: better the route without them than none. The rider's own
+                // stops are never dropped behind their back.
+                navSessionManager.setStops(navSessionManager.stops.value.filterNot { it.isFuel })
+                AppMessages.show(context.getString(R.string.nav_fuel_stops_failed), NoticeKind.WARNING)
+                return computeRoute(from, isReroute, heading, leftRoute = leftRoute)
+            }
+            return onNoRoute()
+        }
+        // A stop reached meanwhile: this route goes back to it.
+        if (planned == null && navSessionManager.stops.value != stops && !arrivedHandled) {
+            return computeRoute(lastRawPos ?: from, isReroute, lastHeading, leftRoute = leftRoute)
+        }
+        // The preview already said it of the planned route.
+        applyRoute(found, from, tellToll = planned == null)
+    }
+
+    /** Neither offline nor online. The route being followed, if there is one, stays. */
+    private fun onNoRoute() {
+        if (arrivedHandled) return
+        if (route == null) {
+            _routeTrouble.value = RouteTrouble.NO_ROUTE
+            _navState.value = NavDisplayState(
+                etaText = "--",
+                remainingText = context.getString(R.string.nav_route_unavailable),
+                destinationName = destName,
+                nextStopName = nextStopLine(),
+            )
+        } else {
+            _routeTrouble.value = RouteTrouble.OLD_ROUTE
+            _navState.value = _navState.value.copy(rerouting = false)
+        }
+    }
+
+    /**
+     * The way from [from] through [stops] to the destination as the rider asked for it, or null.
+     * It only looks: the trip stays as it is until [applyRoute].
+     */
+    private suspend fun findRoute(
+        from: GeoPoint, stops: List<GeoPoint>, heading: Float?, isReroute: Boolean, leftRoute: Boolean = false,
+    ): Found? {
         val to = GeoPoint(destLat, destLng)
-        val stops = navSessionManager.stops.value.map { it.location }
         val via = stops.map { com.recon.dash.dash.nav.Via(it) }
         // Track which engine actually produced the route (was a static "valhalla/osrm" string that
         // told us nothing — so we could never tell from logs whether a ride was offline or online).
-        var actualSource = if (planned?.online == true) "osrm" else "valhalla"
-        var result = if (planned != null) RouterResult.Success(planned.route)
-            else router.route(from, to, options, fromHeading = heading, via = via)
+        var actualSource = "valhalla"
+        var result = router.route(from, to, options, fromHeading = heading, via = via)
         if (result is RouterResult.Failure) {
             val why = (result as RouterResult.Failure).error
             DebugLog.w(TAG) { "Offline (valhalla) route failed, trying online: $why" }
@@ -658,24 +1199,14 @@ class ActiveNavViewModel @Inject constructor(
             result = com.recon.dash.dash.nav.OnlineRouter.route(context, from, to, options, heading, via)
             // Outside the offline region with no network: the offline route to the border beats nothing.
             if (result is RouterResult.Failure && why is com.recon.dash.dash.nav.RouterError.OffGraph && why.usableOffline) {
-                actualSource = "valhalla_offgraph"
+                actualSource = SOURCE_OFF_GRAPH
                 result = why.offline
             }
-        }
-        if (result is RouterResult.Failure && navSessionManager.stops.value.any { it.isFuel }) {
-            // No way through the stations: better the route without them than none. The rider's own
-            // stops are never dropped behind their back.
-            navSessionManager.setStops(navSessionManager.stops.value.filterNot { it.isFuel })
-            android.widget.Toast.makeText(context, context.getString(R.string.nav_fuel_stops_failed), android.widget.Toast.LENGTH_LONG).show()
-            return computeRoute(from, isReroute, heading, leftRoute = leftRoute)
-        }
-        if (result is RouterResult.Failure && stops.isNotEmpty()) {
-            android.widget.Toast.makeText(context, context.getString(R.string.nav_stops_failed), android.widget.Toast.LENGTH_LONG).show()
         }
         // Turns not taken, one after another: the rider is choosing another way than the one picked before.
         val keepChosen = chosen != null && !(leftRoute && straightOn.ignored > 0)
         val usual = (result as? RouterResult.Success)?.route
-        if (planned == null && chosen != null && keepChosen && result is RouterResult.Success) {
+        if (chosen != null && keepChosen && result is RouterResult.Success) {
             val first = result.route
             val found = listOf(first) + result.alternatives
             result = RouterResult.Success(withContext(Dispatchers.Default) {
@@ -700,54 +1231,62 @@ class ActiveNavViewModel @Inject constructor(
                 result = RouterResult.Success(pick)
             }
         }
-        when (result) {
-            is RouterResult.Success -> {
-                route = result.route
-                _routeGeometry.value = result.route.geometry
-                val mayHaveToll = com.recon.dash.dash.nav.ChosenRoute.mayHaveUnwantedToll(result.route, options)
-                // The preview already said it of the planned route.
-                if (mayHaveToll && !tollTold && planned == null) {
-                    android.widget.Toast.makeText(context, context.getString(R.string.route_toll_warning), android.widget.Toast.LENGTH_LONG).show()
-                }
-                tollTold = mayHaveToll
-                loadSpeedLimits(result.route, online = actualSource == "osrm")
-                loadStations(result.route, online = actualSource == "osrm")
-                voiceManager = VoiceManager.get(context)
-                voiceManager?.resetTrip()
-                // Reroute swaps the route (and resets the progress cursor) WITHOUT re-emitting the
-                // "nav started" event; only the initial route starts navigation.
-                if (isReroute) {
-                    navSessionManager.updateRoute(result.route)
-                    // This fraction is only recomputed at the NEXT GPS fix (~1s away): until then
-                    // the whole new route is "ahead", nothing traveled yet.
-                    _traveledFraction.value = 0f
-                } else navSessionManager.startNavigation(result.route, destName)
-                val r = result.route
-                val firstManeuver = r.maneuvers.firstOrNull { it.type != com.recon.dash.dash.nav.ManeuverType.DEPART }
-                _navState.value = NavDisplayState(
-                    etaText = formatEta(r.totalSeconds),
-                    remainingText = formatDistance(r.totalMeters),
-                    arrivalText = com.recon.dash.ui.dashEta(context, r.totalSeconds).second,
-                    turn = firstManeuver?.let {
-                        turnView(context, it, it.cumulativeMeters, formatDistance(it.cumulativeMeters), "", destName)
-                    },
-                    destinationName = destName,
-                )
-                com.recon.dash.util.NavLog.route(actualSource, r.totalMeters, r.maneuvers.size, reroute = isReroute)
-                DebugLog.i(TAG) { "Route computed via $actualSource — ${r.totalMeters.toInt()}m, ${r.maneuvers.size} maneuvers" }
-                // Debug-only: capture how this on-device route diverges from Google's, for offline
-                // costing analysis. Runs off the nav path and never blocks routing.
-                captureDivergence(r, from, if (isReroute) "reroute" else "plan")
-            }
+        return when (result) {
+            is RouterResult.Success -> Found(result.route, actualSource)
             is RouterResult.Failure -> {
-                _navState.value = NavDisplayState(
-                    etaText = "--",
-                    remainingText = context.getString(R.string.nav_route_unavailable),
-                    destinationName = destName,
-                )
                 DebugLog.w(TAG) { "Route failed (offline + online): ${result.error}" }
+                null
             }
         }
+    }
+
+    /** Follows [found] from now on. It never waits, so a change of stops goes in together with its route. */
+    private fun applyRoute(found: Found, from: GeoPoint, tellToll: Boolean) {
+        if (arrivedHandled) return   // worked out too late: the summary is on screen
+        val r = found.route
+        val isFirst = route == null
+        route = r
+        routeSource = found.source
+        _routeTrouble.value = RouteTrouble.NONE
+        _routeGeometry.value = r.geometry
+        val mayHaveToll = ChosenRoute.mayHaveUnwantedToll(r, options)
+        if (mayHaveToll && !tollTold && tellToll) {
+            AppMessages.show(context.getString(R.string.route_toll_warning), NoticeKind.WARNING)
+        }
+        tollTold = mayHaveToll
+        loadSpeedLimits(r, online = found.source == "osrm")
+        loadStations(r, online = found.source == "osrm")
+        voiceManager = VoiceManager.get(context)
+        voiceManager?.resetTrip()
+        // Reroute swaps the route (and resets the progress cursor) WITHOUT re-emitting the
+        // "nav started" event; only the first route starts navigation.
+        if (isFirst) navSessionManager.startNavigation(r, destName)
+        else {
+            navSessionManager.updateRoute(r)
+            // This fraction is only recomputed at the NEXT GPS fix (~1s away): until then
+            // the whole new route is "ahead", nothing traveled yet.
+            _traveledFraction.value = 0f
+        }
+        val firstManeuver = r.maneuvers.firstOrNull { it.type != com.recon.dash.dash.nav.ManeuverType.DEPART }
+        _navState.value = NavDisplayState(
+            etaText = formatEta(r.totalSeconds),
+            remainingText = formatDistance(r.totalMeters),
+            arrivalText = com.recon.dash.ui.dashEta(context, r.totalSeconds).second,
+            turn = firstManeuver?.let {
+                turnView(context, it, it.cumulativeMeters, formatDistance(it.cumulativeMeters), "", destName)
+            },
+            destinationName = destName,
+            nextStopName = nextStopLine(),
+            batterySaverOn = isBatterySaverOn(),
+        )
+        com.recon.dash.util.NavLog.route(found.source, r.totalMeters, r.maneuvers.size, reroute = !isFirst)
+        DebugLog.i(TAG) { "Route computed via ${found.source} — ${r.totalMeters.toInt()}m, ${r.maneuvers.size} maneuvers" }
+        // Debug-only: capture how this on-device route diverges from Google's, for offline
+        // costing analysis. Runs off the nav path and never blocks routing.
+        captureDivergence(r, from, if (isFirst) "plan" else "reroute")
+        refreshPanel()
+        // The minutes on show were for the route left behind.
+        (_stopPanel.value as? StopPanel.Confirm)?.takeIf { !it.adding }?.let { workOut() }
     }
 
     private fun startLocationUpdates() {
@@ -830,10 +1369,25 @@ class ActiveNavViewModel @Inject constructor(
     private fun onLocationUpdate(location: Location) {
         rideTracker.onNavFix(this, location)
 
-        if (route == null) return
         val rawPos = GeoPoint(location.latitude, location.longitude)
         val speed = location.speed
         val accuracy = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
+        val age = ageMs(location)
+        val fresh = age <= com.recon.dash.dash.nav.StartCheck.FRESH_MS
+        // After the tracker has had it: the ride begins with this very fix.
+        if (rideRecorder.isRecording.value) trace.add(rawPos, speed, accuracy, age, System.currentTimeMillis())
+        // Navigation seeds itself with the last known position, which can be hours old.
+        if (fresh) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            gpsWatch.onFix(now, accuracy, speed)
+            _gps.value = gpsWatch.check(now)
+        }
+
+        if (route == null) {
+            lastRawPos = rawPos
+            if (_routeTrouble.value == RouteTrouble.WAITING_GPS) retryRoute()
+            return
+        }
 
         // Log the provider + inter-fix gap so we can SEE the location-pipeline health (was invisible:
         // we could only infer network-fix poisoning + starved fix rate from accuracy values).
@@ -908,13 +1462,17 @@ class ActiveNavViewModel @Inject constructor(
             thenTurn = thenView(context, progress.nextManeuver, progress.secondManeuver, progress.distanceToManeuverM,
                 progress.currentStreet, destName),
             destinationName = destName,
-            nextStopName = navSessionManager.stops.value.firstOrNull { !it.isFuel }?.name,
-            arrived = progress.arrived,
+            nextStopName = nextStopLine(),
+            arrived = progress.arrived && fresh,
             offRoute = progress.offRoute,
             rerouting = progress.offRoute || rerouteInFlight,
             batterySaverOn = isBatterySaverOn(),
             currentSpeedKmh = if (speedKmh >= 3f) Math.round(speedKmh) else null,
         )
+
+        // Where the phone was a while ago shows a map to start with, and proves nothing else: the last place
+        // known is often the destination itself (home), and the ride ended there before it began.
+        if (!fresh) return
 
         // Stay quiet about the OLD route's turns while the rider is off it (suspected or
         // confirmed) — the next instruction they hear should be from the new route.
@@ -927,10 +1485,16 @@ class ActiveNavViewModel @Inject constructor(
         }
 
         lastHeading = headingForRouting(location)
+        dropPassedUnseen(rawPos)
         updateUserStop(progress, rawPos)
         updateCamera(progress)
         updateFuel(progress, rawPos, speed)
         updateWeather(progress)
+        refreshPanel()
+        // Back on the route that could not be replaced.
+        if (_routeTrouble.value == RouteTrouble.OLD_ROUTE && !progress.offRoute && !progress.offRouteSuspect &&
+            progress.snapDistanceM <= REROUTE_ACCURACY_GATE_M
+        ) _routeTrouble.value = RouteTrouble.NONE
 
         if (progress.arrived && !arrivedHandled) {
             // Reached the destination — end navigation once, save the ride, and let the screen
@@ -993,8 +1557,15 @@ class ActiveNavViewModel @Inject constructor(
      * dismisses via End Navigation; only then do we pop back (see [stopNavigation]).
      */
     private fun onArrival() {
-        _navState.value = _navState.value.copy(arrived = true, summary = tripSummary())
+        val arrivedAtMs = System.currentTimeMillis()
+        val recordedMeters = rideRecorder.stats.value.distanceMeters   // before the tracker may close the ride
+        closePanel()
+        _routeTrouble.value = RouteTrouble.NONE
+        undoMessage?.let(AppMessages::dismiss)
+        _navState.value = _navState.value.copy(arrived = true)
+        _arrival.value = Arrival(tripSummary(), trace.points)
         tripStore.clear()   // nothing left to continue
+        watchJob?.cancel()
 
         stopLocationUpdates()
         // Release nav's hold on the keep-alive service (only actually stops it if the dash also
@@ -1009,9 +1580,22 @@ class ActiveNavViewModel @Inject constructor(
         trafficTickJob = null
         voiceManager?.resetTrip()
         rideTracker.navEnded(this)
+        watchRideSaved(arrivedAtMs, recordedMeters)
         // Deliberately DO NOT call navSessionManager.stopNavigation() here — keeping the nav session
         // alive holds the route geometry + destination on-screen so the arrival view isn't blank.
         // stopNavigation() runs when the rider taps End Navigation (dismisses the arrival screen).
+    }
+
+    /** Without the dash the ride is saved right now; with it, a while after the bike is off. */
+    private fun watchRideSaved(arrivedAtMs: Long, meters: Double) {
+        viewModelScope.launch {
+            combine(rides.observeRecent(3), rideRecorder.isRecording, com.recon.dash.dash.DashConnectionState.state) { last, recording, _ ->
+                rideSaved(
+                    last.map { RideSpan(it.id, it.startTime, it.endTime) }, trace.startedAtMs, arrivedAtMs, meters,
+                    recording, dashUp = com.recon.dash.dash.DashConnectionState.isConnected,
+                )
+            }.collect { _rideSaved.value = it }
+        }
     }
 
     // ── Live-traffic ETA (Google Routes, budgeted; route stays Valhalla's) ──
@@ -1104,6 +1688,7 @@ class ActiveNavViewModel @Inject constructor(
             else -> {
                 rerouteInFlight = true
                 lastRerouteAtMs = now
+                pickJob?.cancel()   // the router takes one request at a time, and this one is urgent
                 com.recon.dash.util.NavLog.reroute(fired = true, reason = "offRoute hdg=${heading?.toInt()}")
                 voiceManager?.announceRerouting()
                 straightOn.onReroute(now, heading)
@@ -1112,6 +1697,9 @@ class ActiveNavViewModel @Inject constructor(
                         computeRoute(from, isReroute = true, heading = heading, leftRoute = true)
                     } finally {
                         rerouteInFlight = false
+                        // With a new route it is being worked out again already; without one, not.
+                        val asked = _stopPanel.value as? StopPanel.Confirm
+                        if (asked?.check == StopCheck.Working && pickJob?.isActive != true) workOut()
                     }
                 }
             }
@@ -1147,6 +1735,7 @@ class ActiveNavViewModel @Inject constructor(
         divergenceTickJob = null
         trafficTickJob?.cancel()
         trafficTickJob = null
+        undoMessage?.let(AppMessages::dismiss)
         stopLocationUpdates()
         // Release nav's hold on the keep-alive service (only actually stops it if the dash also
         // no longer needs it — see KeepAliveReasons).
