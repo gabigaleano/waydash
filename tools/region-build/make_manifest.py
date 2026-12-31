@@ -51,22 +51,28 @@ OFFICIAL_CAMERAS = ("Cámaras: GCBA (BA Data, CC BY 2.5 AR), Ministerio de Trans
 OVERTURE = "Lugares sin verificar: Overture Maps Foundation (CDLA Permissive 2.0 y CC0)"
 
 
+FUEL = ("Estaciones de servicio: Secretaría de Energía de la Nación (CC BY) y Overture Maps Foundation "
+        "(CDLA Permissive 2.0)")
+
+
 def attribution(region_id, search_raw):
     credits = ["© OpenStreetMap contributors, © OpenMapTiles"]
     if region_id == "argentina":
         credits.append(OFFICIAL_CAMERAS)
-    if has_overture_places(search_raw):
+    if has_meta(search_raw, "fuel_version"):
+        credits.append(FUEL)
+    if has_meta(search_raw, "extra_version"):
         credits.append(OVERTURE)
     return "; ".join(credits)
 
 
-def has_overture_places(search_raw):
-    """Whether add_extra_places.py ran on the search index."""
+def has_meta(search_raw, key):
+    """Whether the step that leaves that key ran on the search index."""
     if not os.path.exists(search_raw):
         return False
     db = sqlite3.connect(search_raw)
     try:
-        return db.execute("SELECT 1 FROM meta WHERE key='extra_version'").fetchone() is not None
+        return db.execute("SELECT 1 FROM meta WHERE key=?", (key,)).fetchone() is not None
     finally:
         db.close()
 

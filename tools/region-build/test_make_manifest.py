@@ -3,7 +3,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from make_manifest import OFFICIAL_CAMERAS, OVERTURE, attribution
+from make_manifest import FUEL, OFFICIAL_CAMERAS, OVERTURE, attribution
 
 
 class AttributionTest(unittest.TestCase):
@@ -15,6 +15,10 @@ class AttributionTest(unittest.TestCase):
             db.commit()
             self.assertEqual("© OpenStreetMap contributors, © OpenMapTiles; " + OFFICIAL_CAMERAS,
                              attribution("argentina", path))
+            db.execute("INSERT INTO meta VALUES('fuel_version', '1')")
+            db.commit()
+            self.assertTrue(attribution("uruguay", path).endswith("; " + FUEL))
+            db.execute("DELETE FROM meta")
             db.execute("INSERT INTO meta VALUES('extra_version', '1')")
             db.commit()
             db.close()

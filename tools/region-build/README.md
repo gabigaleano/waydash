@@ -8,6 +8,32 @@ Los comandos son para Ubuntu en WSL, todos en la misma terminal. Para subir hace
 
 `bash build_region.sh` descarga los datos de OpenStreetMap y genera los tres archivos y el manifiesto. El encabezado del script explica qué necesita y qué opciones tiene. No agrega los lugares de Overture: eso va aparte.
 
+## Estaciones de servicio
+
+`fix_fuel_stations.py` arregla las estaciones de un archivo de búsqueda ya armado. `build_region.sh` lo corre solo para Argentina.
+
+- Agrega las que OpenStreetMap no tiene con nombre (se muestran con la marca, o como "Estación de servicio"). Las de solo GNC llevan "GNC" en el nombre, y la app no las ofrece como parada.
+- Corrige la bandera **solo** si la Secretaría de Energía ([Precios en surtidor](https://datos.energia.gob.ar/dataset/precios-en-surtidor), CC BY) y Overture coinciden contra OpenStreetMap, con un precio de hasta 2 años y posterior a la última edición en OSM (las reglas están en `fuel_rules.py`). El resto queda en `fuel-report.csv` para revisar.
+- Busca cada estación también por marca, nombre anterior y calle, y agrega la tabla `fuel(place_id, brand, street, old_name)`, que las apps viejas ignoran.
+
+### Refresco mensual
+
+Cambia solo la búsqueda. En la terminal de la sección de Overture, con su paso 1 hecho (baja lo publicado):
+
+```bash
+curl -fL -o argentina.osm.pbf https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
+osmium tags-filter -O -o fuel.osm.pbf argentina.osm.pbf nwr/amenity=fuel nwr/shop=fuel w/highway
+osmium tags-filter -O -o admin.osm.pbf argentina.osm.pbf r/boundary=administrative
+"$PY" "$TOOLS/fetch_fuel_prices.py" surtidor.csv
+"$PY" "$TOOLS/fetch_overture_places.py" argentina-search.sqlite 2026-12-16.0 overture.jsonl.gz
+cp argentina-search.sqlite anterior.sqlite
+"$PY" "$TOOLS/fix_fuel_stations.py" argentina-search.sqlite fuel.osm.pbf admin.osm.pbf surtidor.csv overture.jsonl.gz fuel-report.csv
+"$PY" "$TOOLS/check_fuel_stations.py" anterior.sqlite argentina-search.sqlite
+gzip -6 -c argentina-search.sqlite > "argentina-search-$V.sqlite.gz"
+```
+
+Si el archivo publicado ya estaba arreglado, el chequeo puede marcar estaciones que desaparecieron de OpenStreetMap, o el caso de prueba si OSM ya lo corrigió: mirar antes de publicar. Después, los pasos 3 a 6 de la sección de Overture. El crédito se suma solo al manifiesto, y `CDLA-Permissive-2.0.txt` tiene que estar publicado aunque no vayan los lugares sin verificar.
+
 ## Publicar la búsqueda con los lugares de Overture
 
 Son los comercios que no están en OpenStreetMap. La app los muestra al final de los resultados, como "Sin verificar", porque cerca de uno de cada cuatro puede estar cerrado o mal ubicado.
