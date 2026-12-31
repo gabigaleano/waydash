@@ -10,10 +10,13 @@ import com.recon.dash.data.FavoriteRepository
 import com.recon.dash.data.FavoriteSlot
 import com.recon.dash.media.MediaSessionListener
 import com.recon.dash.media.NowPlaying
+import com.recon.dash.fuel.FuelLevel
+import com.recon.dash.fuel.RangeReading
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,8 +57,11 @@ class HomeViewModel @Inject constructor(
         tripStore.save(t.destName, t.destination, t.stops, t.options, t.chosenShape, t.chosenByRider)
     }
 
-    /** The rider's bike and its headlight glow, decoded off the main thread. */
-    val bikeImages = bikeArt.look
+    /** The bike to show, or null for a home without one. Known at once, unlike its picture: the layout never jumps. */
+    val bikeOnHome = bikeArt.onHome
+
+    /** Its picture and its headlight glow, decoded off the main thread. */
+    val bikeImages = bikeArt.onHome
         .map { look ->
             look?.let {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -72,6 +78,20 @@ class HomeViewModel @Inject constructor(
 
     /** Last range the dash reported; null until it has sent one. */
     val range = com.recon.dash.fuel.FuelRange.last
+
+    /** Percent of the tank left, for the gauge; null when it is not known for sure. */
+    val fuelPercent = combine(range, bikeArt.kmPerPercent) { r, slope -> FuelLevel.percent(r, slope) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, FuelLevel.percent(range.value, bikeArt.kmPerPercent.value))
+
+    /** The reading to adjust the gauge with; null unless the dash is on, to look at it, and a bike is chosen. */
+    val fuelToAdjust = combine(range, bikeArt.chosen, dashState) { r, bike, dash ->
+        val on = dash == DashState.READY || dash == DashState.STREAMING
+        r.takeIf { on && bike != null && FuelLevel.canAdjust(it) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The rider says the dash shows [percent] while it sent [reading]. */
+    fun adjustFuel(reading: RangeReading, percent: Int) =
+        bikeArt.setKmPerPercent(FuelLevel.kmPerPercent(reading, percent))
 
     private companion object {
         const val HERE_RADIUS_M = 200.0

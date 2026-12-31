@@ -3,6 +3,7 @@ package com.recon.dash.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.recon.dash.fuel.FuelLevel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,9 +32,9 @@ data class BikeLook(val model: BikeModel, val color: BikeColor) {
 }
 
 /**
- * The rider's bike: shown on the home screen, and its tank turns the dash's
- * fuel percentages into litres. [look] falls back to the first bike so the home is never empty;
- * [chosen] stays null until the rider picks one, so fuel is never measured against a guessed tank.
+ * The rider's bike: its tank turns the dash's fuel percentages into litres, and the home screen
+ * shows it if the rider asks for it. [look] falls back to the first bike; [chosen] stays null until
+ * the rider picks one, so fuel is never measured against a guessed tank.
  */
 @Singleton
 class BikeArtStore @Inject constructor(@ApplicationContext private val context: Context) {
@@ -62,10 +63,41 @@ class BikeArtStore @Inject constructor(@ApplicationContext private val context: 
     private val _chosen = MutableStateFlow(_look.value.takeIf { prefs.contains(KEY_MODEL) })
     val chosen = _chosen.asStateFlow()
 
+    private val _showOnHome = MutableStateFlow(prefs.getBoolean(KEY_ON_HOME, false))
+    /** Off until the rider turns it on. */
+    val showOnHome = _showOnHome.asStateFlow()
+
+    private val _onHome = MutableStateFlow(_chosen.value.takeIf { _showOnHome.value })
+    /** The bike for the home screen; null when it goes without one. Never a bike the rider didn't pick. */
+    val onHome = _onHome.asStateFlow()
+
+    private val _kmPerPercent = MutableStateFlow(readKmPerPercent(_chosen.value))
+    /** Km of range per percent of the chosen bike's tank, for its fuel gauge; null until adjusted. See [FuelLevel]. */
+    val kmPerPercent = _kmPerPercent.asStateFlow()
+
+    fun setKmPerPercent(value: Double) {
+        val model = _chosen.value?.model ?: return
+        prefs.edit().putFloat(KEY_KM_PER_PERCENT + model.id, value.toFloat()).apply()
+        _kmPerPercent.value = value
+    }
+
+    private fun readKmPerPercent(look: BikeLook?): Double? {
+        val id = look?.model?.id ?: return null
+        return prefs.getFloat(KEY_KM_PER_PERCENT + id, 0f).takeIf { it > 0f }?.toDouble() ?: FuelLevel.defaultFor(id)
+    }
+
+    fun setShowOnHome(show: Boolean) {
+        prefs.edit().putBoolean(KEY_ON_HOME, show).apply()
+        _showOnHome.value = show
+        _onHome.value = _chosen.value.takeIf { show }
+    }
+
     fun choose(look: BikeLook) {
         prefs.edit().putString(KEY_MODEL, look.model.id).putString(KEY_COLOR, look.color.id).apply()
         _look.value = look
         _chosen.value = look
+        _onHome.value = look.takeIf { _showOnHome.value }
+        _kmPerPercent.value = readKmPerPercent(look)
     }
 
     /**
@@ -102,5 +134,7 @@ class BikeArtStore @Inject constructor(@ApplicationContext private val context: 
     private companion object {
         const val KEY_MODEL = "model"
         const val KEY_COLOR = "color"
+        const val KEY_ON_HOME = "on_home"
+        const val KEY_KM_PER_PERCENT = "km_per_percent_"
     }
 }

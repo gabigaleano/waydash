@@ -63,7 +63,10 @@
 
     <string name="settings_back">Atrás</string>
     <string name="settings_my_bike">Mi moto</string>
-    <string name="settings_bike_picker_hint">Se muestra en el inicio y en el tablero. Su tanque convierte el indicador de nafta del tablero en litros.</string>
+    <string name="settings_bike_picker_hint">Con su tanque, la nafta del tablero se muestra en litros.</string>
+    <string name="settings_bike_on_home">Mostrar en el inicio</string>
+    <string name="settings_bike_on_home_subtitle">Con la autonomía al lado</string>
+    <string name="settings_bike_on_home_missing">Falta elegir la moto</string>
 
     <string name="settings_maps_title">Mapas sin conexión</string>
     <string name="settings_maps_region_default">Región</string>

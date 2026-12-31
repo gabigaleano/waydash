@@ -28,6 +28,7 @@ Navegación para moto inspirada en CarPlay, pensada para el **tablero Tripper de
 - **Llamadas** (apagado de fábrica, se activa en Ajustes): el tablero muestra quién llama y permite llamar desde sus listas. Se atiende y se corta con el teléfono.
 
 **En el teléfono**
+- **Inicio:** la autonomía y el medidor de nafta del tablero, con tu moto si querés verla ahí.
 - **Viajes:** cada recorrido con el tablero conectado o con navegación se guarda con distancia, tiempo y combustible consumido.
 - **Garaje:** tu moto, cargas de combustible, servicios y odómetro estimado.
 - **Lugares guardados** (casa, trabajo y otros) con accesos directos en la pantalla de inicio.

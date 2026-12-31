@@ -64,7 +64,10 @@
     <!-- Bike picker -->
     <string name="settings_back">Back</string>
     <string name="settings_my_bike">My bike</string>
-    <string name="settings_bike_picker_hint">Shown on the home screen and dash. Its tank turns the dash\'s fuel gauge into litres.</string>
+    <string name="settings_bike_picker_hint">With its tank, the dash\'s fuel shows in litres.</string>
+    <string name="settings_bike_on_home">Show on the home screen</string>
+    <string name="settings_bike_on_home_subtitle">With the range beside it</string>
+    <string name="settings_bike_on_home_missing">Choose your bike below</string>
 
     <!-- Offline maps -->
     <string name="settings_maps_title">Offline Maps</string>

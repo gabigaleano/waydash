@@ -14,6 +14,9 @@
     <string name="home_dash_disconnected">Dash disconnected</string>
     <string name="home_range">Range</string>
     <string name="home_last_range">Last range</string>
+    <string name="home_fuel_level">Fuel: %1$d%%</string>
+    <string name="home_fuel_adjust">Set up gauge</string>
+    <string name="home_fuel_pick">Pick what the dash shows</string>
     <string name="home_search_destination">Search destination</string>
     <string name="home_open_map">Open map</string>
     <string name="home_resume_trip">Continue trip to %1$s</string>
