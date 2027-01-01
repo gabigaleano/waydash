@@ -11,6 +11,7 @@ import com.recon.dash.dash.map.MapRenderer
 import com.recon.dash.dash.protocol.DashCommands
 import com.recon.dash.dash.map.TileProvider
 import com.recon.dash.dash.nav.Route
+import com.recon.dash.dash.nav.VoiceManager
 import com.recon.dash.dash.video.DashEncoder
 import com.recon.dash.dash.video.NalProcessor
 import com.recon.dash.dash.video.RtpPacketizer
@@ -36,6 +37,7 @@ class DashViewModel @Inject constructor(
     private val navSessionManager: NavSessionManager,
     private val regionManager: com.recon.dash.data.RegionManager,
     private val rideRecorder: com.recon.dash.data.RideRecorder,
+    private val rideTracker: com.recon.dash.data.RideTracker,
 ) : ViewModel() {
 
     init {
@@ -260,6 +262,8 @@ class DashViewModel @Inject constructor(
     private var linkLost = false
     private var recoverUntil = 0L
     private var lostAt = 0L
+    private var navStartedAt: Long? = null
+    private var lossNoticeJob: Job? = null
     private val hangWatch = com.recon.dash.dash.DashHangWatch()
 
     private fun updateHang(change: com.recon.dash.dash.DashHangWatch.() -> Unit) {
@@ -289,7 +293,12 @@ class DashViewModel @Inject constructor(
                 updateWifiNotice()
             }
         }
-        viewModelScope.launch { navSessionManager.isNavigating.collect { updateWifiNotice() } }
+        viewModelScope.launch {
+            navSessionManager.isNavigating.collect { navigating ->
+                navStartedAt = if (navigating) SystemClock.elapsedRealtime() else null
+                updateWifiNotice()
+            }
+        }
     }
 
     /** A navigation is running, or the dash was lost in the middle of a ride. */
@@ -305,6 +314,29 @@ class DashViewModel @Inject constructor(
     private fun updateWifiNotice() {
         if (!wifiOn.value && mayAutoConnect() && tripNeedsDash()) WifiRadio.showOffNotice(context)
         else WifiRadio.hideOffNotice(context)
+        sayWhenDashIsMissed()
+    }
+
+    private fun dashMissed() = mayAutoConnect() && tripNeedsDash() && (linkLost || !wifiOn.value)
+
+    /** Tells the rider aloud, as the phone is in a pocket: see [DashLossNotice]. */
+    private fun sayWhenDashIsMissed() {
+        if (lossNoticeJob?.isActive == true || !dashMissed()) return
+        lossNoticeJob = viewModelScope.launch {
+            val notice = DashLossNotice()
+            while (dashMissed()) {
+                val say = notice.tick(
+                    SystemClock.elapsedRealtime(), lostAt.takeIf { linkLost }, !wifiOn.value, navStartedAt, rideTracker.ridingNow(),
+                )
+                if (say != null) {
+                    appendLog("Said aloud: $say")
+                    VoiceManager.get(context).announceDash(
+                        context.getString(if (say == DashLossNotice.Notice.WIFI_OFF) R.string.voice_wifi_off else R.string.voice_dash_lost),
+                    )
+                }
+                delay(DashLossNotice.TICK_MS)
+            }
+        }
     }
 
     /**

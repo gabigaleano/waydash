@@ -28,4 +28,6 @@
     <string name="voice_continue">continue straight</string>
     <string name="voice_km">%1$s kilometers</string>
     <string name="voice_m">%1$d meters</string>
+    <string name="voice_dash_lost">The dash was disconnected</string>
+    <string name="voice_wifi_off">The phone\'s WiFi is off. Turn it on to use the dash</string>
 </resources>

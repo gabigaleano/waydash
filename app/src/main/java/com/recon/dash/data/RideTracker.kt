@@ -41,6 +41,7 @@ class RideTracker @Inject constructor(
         private const val TICK_MS = 5_000L
         private const val MAX_FIX_AGE_MS = 10_000L
         private const val MAX_ACCURACY_M = 50f
+        private const val RIDING_FIX_AGE_MS = 5_000L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -48,6 +49,10 @@ class RideTracker @Inject constructor(
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(context) }
     private var ownGps: LocationCallback? = null
     private var ticker: Job? = null
+    private var ridingSeenAt: Long? = null
+
+    /** The last position, if recent, was at riding speed. */
+    fun ridingNow(): Boolean = ridingSeenAt?.let { now() - it < RIDING_FIX_AGE_MS } == true
 
     private var navOwner: Any? = null
     private var destination: Pair<String, GeoPoint>? = null
@@ -98,6 +103,7 @@ class RideTracker @Inject constructor(
         if (now() - location.elapsedRealtimeNanos / 1_000_000 > MAX_FIX_AGE_MS) return
         val accuracy = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
         if (accuracy > MAX_ACCURACY_M) return
+        ridingSeenAt = if (RideGate.riding(location.speed, accuracy)) now() else null
 
         if (!recorder.isRecording.value && gate.begins(now(), location.speed, accuracy)) {
             // Held until the ride is saved: the dash may drop its own hold before that.
