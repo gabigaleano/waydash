@@ -27,4 +27,6 @@
     <string name="voice_continue">siga derecho</string>
     <string name="voice_km">%1$s kilómetros</string>
     <string name="voice_m">%1$d metros</string>
+    <string name="voice_dash_lost">Se desconectó el tablero</string>
+    <string name="voice_wifi_off">El wifi del teléfono está apagado. Enciéndalo para usar el tablero</string>
 </resources>

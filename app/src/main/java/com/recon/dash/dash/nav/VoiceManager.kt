@@ -52,6 +52,9 @@ class VoiceManager private constructor(context: Context) {
     // ── TTS engine (lazy; created only when FULL is actually used) ──────────────
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
+    @Volatile private var ttsFailed = false
+    /** Said as soon as the engine is ready. */
+    @Volatile private var waiting: String? = null
     private var tone: ToneGenerator? = null
 
     private fun ensureTts() {
@@ -59,7 +62,8 @@ class VoiceManager private constructor(context: Context) {
         tts = TextToSpeech(app) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) matchLanguage()
-            else DebugLog.w(TAG) { "TextToSpeech init failed: $status" }
+            else { ttsFailed = true; DebugLog.w(TAG) { "TextToSpeech init failed: $status" } }
+            waiting?.let { waiting = null; announceDash(it) }
         }
     }
 
@@ -167,6 +171,14 @@ class VoiceManager private constructor(context: Context) {
         if (_mode.value == VoiceMode.FULL) announceQueued(text, ToneGenerator.TONE_PROP_BEEP2)
     }
 
+    /** The dash was lost, or can't be reached. It may be the first thing said, so it waits for the engine. */
+    fun announceDash(text: String) {
+        if (_mode.value == VoiceMode.FULL && !ttsReady && !ttsFailed) {
+            waiting = text
+            ensureTts()
+        } else announceQueued(text, ToneGenerator.TONE_PROP_NACK)
+    }
+
     private fun announceQueued(text: String, beep: Int) {
         when (_mode.value) {
             VoiceMode.OFF -> Unit
@@ -187,7 +199,7 @@ class VoiceManager private constructor(context: Context) {
 
     fun shutdown() {
         runCatching { tts?.stop(); tts?.shutdown() }
-        tts = null; ttsReady = false
+        tts = null; ttsReady = false; ttsFailed = false; waiting = null
         runCatching { tone?.release() }; tone = null
     }
 

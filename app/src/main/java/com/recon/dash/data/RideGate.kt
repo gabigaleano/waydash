@@ -13,6 +13,9 @@ class RideGate {
         const val GRACE_MS = 120_000L
         private const val START_SPEED_MPS = 3f       // ~11 km/h: riding, not walking
         private const val START_ACCURACY_M = 35f
+
+        fun riding(speedMps: Float, accuracyM: Float): Boolean =
+            speedMps >= START_SPEED_MPS && accuracyM <= START_ACCURACY_M
     }
 
     var navigating = false
@@ -43,7 +46,7 @@ class RideGate {
     }
 
     fun begins(now: Long, speedMps: Float, accuracyM: Float): Boolean =
-        alive(now) && speedMps >= START_SPEED_MPS && accuracyM <= START_ACCURACY_M
+        alive(now) && riding(speedMps, accuracyM)
 
     fun over(now: Long): Boolean = !alive(now) && lastDashAt.let { it == null || now - it >= GRACE_MS }
 }
