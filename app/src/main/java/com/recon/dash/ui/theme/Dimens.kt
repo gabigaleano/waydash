@@ -21,7 +21,9 @@ object TextSize {
     val headline = 20.sp
     /** Big figures: speed, odometer, "Navigation Ended". */
     val display = 24.sp
-    /** The range figure on the home screen. */
+    /** The range figure beside the bike, on the home screen. */
+    val range = 26.sp
+    /** The distance to the turn, while navigating. */
     val hero = 28.sp
 }
 

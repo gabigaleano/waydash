@@ -317,12 +317,12 @@ private fun FuelGauge(percent: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.LocalGasStation, null, tint = OnSurface, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.LocalGasStation, null, tint = OnSurface, modifier = Modifier.size(17.dp))
         for (full in FuelLevel.bars(percent)) {
             Box(
                 Modifier
                     .weight(1f)
-                    .height(6.dp)
+                    .height(5.5.dp)
                     .clip(RoundedCornerShape(Radius.hairline))
                     .background(OnSurfaceDim.copy(alpha = 0.35f)),
             ) {
@@ -333,7 +333,7 @@ private fun FuelGauge(percent: Int, modifier: Modifier = Modifier) {
 }
 
 /** The gauge under the range: about as wide as the number, so the bike keeps its room. */
-private val FUEL_UNDER_RANGE = 112.dp
+private val FUEL_UNDER_RANGE = 104.dp
 
 /** The bike on black, always in colour: with the phone on the bike, the screen is hardly seen once connected. Its light tells the dash is. */
 @Composable
@@ -346,15 +346,16 @@ private fun BikeHero(
 ) {
     val on by animateFloatAsState(if (connected) 1f else 0f, tween(900), label = "bikeLight")
     // Range on the left, the bike beside it: on a narrow phone the bike shrinks instead of overlapping.
-    Row(Modifier.fillMaxWidth().height(158.dp)) {
+    Row(Modifier.fillMaxWidth().height(158.dp), verticalAlignment = Alignment.CenterVertically) {
         if (rangeKm != null) {
-            Column(Modifier.padding(top = Space.ml, end = Space.s)) {
-                Text("$rangeKm km", color = OnSurface, fontSize = TextSize.hero, fontWeight = FontWeight.SemiBold)
+            // The room above the big figure makes it look low: the space below evens it out.
+            Column(Modifier.padding(end = Space.s, bottom = Space.xs)) {
+                Text("$rangeKm km", color = OnSurface, fontSize = TextSize.range, fontWeight = FontWeight.SemiBold)
                 // With the bike off this is the last value the dash sent.
                 Text(
                     stringResource(if (connected) R.string.home_range else R.string.home_last_range),
                     color = OnSurfaceDim,
-                    fontSize = TextSize.small,
+                    fontSize = TextSize.caption,
                 )
                 FuelSlot(fuelPercent, onAdjust, Modifier.padding(top = Space.sm).width(FUEL_UNDER_RANGE))
             }
