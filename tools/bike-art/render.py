@@ -1,5 +1,5 @@
-"""Builds the bike artwork from bikes.json: per model and colour a home image, per model a headlight
-layer, and a dash wallpaper (526x300 dome) for each colour. Frames are cached in cache/ (git-ignored).
+"""Builds the bike artwork from bikes.json: per model and colour a home image, and per model a
+headlight layer. Frames are cached in cache/ (git-ignored).
 Images are Royal Enfield's (royalenfieldar.com 360 views): private use only.
 Usage: python tools/bike-art/render.py   (needs Pillow and curl)"""
 import json, pathlib, subprocess
@@ -7,9 +7,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = pathlib.Path(__file__).resolve().parent
 MAIN = HERE.parents[1] / "app/src/main"
-CACHE, BIKES, WALL = HERE / "cache", MAIN / "assets/bikes", MAIN / "assets/wallpapers"
+CACHE, BIKES = HERE / "cache", MAIN / "assets/bikes"
 LED = (225, 236, 255)  # cool white LED
 HERO_W, HERO_H = 1230, 785
+BIKE_W = 895  # widest a bike gets: a longer one shrinks, so all of them take the same place
 
 def halo(size, centre, rx, ry, colour, strength):
     """Soft elliptical glow, fading to nothing at its edge."""
@@ -33,32 +34,40 @@ def headlight(size, lamp):
 def hero_box(bike, lamp):
     """Bike plus room for the glow ahead of it, at the home image's aspect ratio."""
     x0, y0, x1, y1 = bike.getchannel("A").point(lambda a: 255 if a > 200 else 0).getbbox()
+    length = x1 - x0
     x0, y0, x1, y1 = x0 - 10, y0 - 10, max(x1, lamp[0] + lamp[2]) + 150, y1 + 10
-    want = (y1 - y0) * HERO_W / HERO_H
-    if want > x1 - x0:
-        x0 -= int(want - (x1 - x0))
-    else:
-        grow = ((x1 - x0) * HERO_H / HERO_W - (y1 - y0)) / 2
-        y0, y1 = int(y0 - grow), int(y1 + grow)
-    return x0, y0, x1, y1
+    w = max(x1 - x0, (y1 - y0) * HERO_W / HERO_H, length * HERO_W / BIKE_W)
+    grow = (w * HERO_H / HERO_W - (y1 - y0)) / 2
+    return x1 - int(w), int(y0 - grow), x1, int(y1 + grow)
 
-def wallpaper(bike, light, path):
-    """Dash idle screen: the bike lit, inside the same dome as the bundled wallpapers."""
-    W, H = 1578, 900
-    x0, y0, x1, y1 = bike.getchannel("A").point(lambda a: 255 if a > 200 else 0).getbbox()
-    cx = (x0 + x1) // 2
-    scene = halo(bike.size, (cx, (y0 + y1) // 2), 900, 520, (110, 110, 120), .45)
-    scene.alpha_composite(halo(bike.size, (cx, y1 - 10), 640, 60, LED, .5))
-    scene.alpha_composite(bike)
-    scene.alpha_composite(light)
-    k = 700 / (y1 - y0)
-    scene = scene.resize((int(scene.width * k), int(scene.height * k)), Image.LANCZOS)
-    dx, dy = W // 2 - int(cx * k), 810 - int(y1 * k)
-    out = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-    out.alpha_composite(scene.crop((-dx, -dy, -dx + W, -dy + H)))
-    dome = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(dome).ellipse((0, 0, W, W), fill=255)
-    Image.composite(out, Image.new("RGBA", (W, H), (0, 0, 0, 255)), dome).convert("RGB").save(path, quality=90)
+def hull(points):
+    """Convex outline of a cloud of points."""
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) <= (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]):
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    points = sorted(points)
+    return half(points) + half(points[::-1])
+
+def without_floor(bike, floor):
+    """Blackens the shadow on the floor: in some views it is grey, a slanted band on the app's black.
+    floor = [top, [x0, x1] of each tyre]: what is inside a tyre's outline stays as it is."""
+    top, *tyres = floor
+    out, px = bike.copy(), bike.load()
+    lit = lambda x, y: max(px[x, y][:3]) * px[x, y][3] > 34 * 255
+    keep = Image.new("L", bike.size, 0)
+    for x0, x1 in tyres:
+        ImageDraw.Draw(keep).polygon(hull([(x, y) for x in range(x0, x1) for y in range(top, bike.height) if lit(x, y)]), fill=255)
+    inside, to = keep.load(), out.load()
+    for x in range(out.width):
+        for y in range(out.height - 1, top, -1):
+            if inside[x, y] or lit(x, y):
+                break
+            to[x, y] = (0, 0, 0, px[x, y][3])
+    return out
 
 def frame(url, name):
     f = CACHE / name
@@ -75,12 +84,13 @@ def main():
         box = light = None
         for cid, cname, url in m["colors"]:
             bike = frame(url, f"{m['id']}_{cid}{pathlib.Path(url).suffix}")
+            if "floor" in m:
+                bike = without_floor(bike, m["floor"])
             if box is None:
                 box = hero_box(bike, m["lamp"])
                 light = headlight(bike.size, m["lamp"])
                 light.crop(box).resize((HERO_W, HERO_H), Image.LANCZOS).save(BIKES / f"{m['id']}_light.webp", quality=88)
             bike.crop(box).resize((HERO_W, HERO_H), Image.LANCZOS).save(BIKES / f"{m['id']}_{cid}.webp", quality=88)
-            wallpaper(bike, light, WALL / f"bike_{m['id']}_{cid}.jpg")
         catalogue.append({"id": m["id"], "name": m["name"], "tankLitres": m["tankLitres"],
                           "ratedLitresPer100Km": m["ratedLitresPer100Km"], "colors": [{"id": c[0], "name": c[1]} for c in m["colors"]]})
     (BIKES / "bikes.json").write_text(json.dumps(catalogue, indent=1, ensure_ascii=False), encoding="utf8")

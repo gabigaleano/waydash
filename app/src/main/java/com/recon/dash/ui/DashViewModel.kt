@@ -14,6 +14,7 @@ import com.recon.dash.dash.nav.Route
 import com.recon.dash.dash.video.DashEncoder
 import com.recon.dash.dash.video.NalProcessor
 import com.recon.dash.dash.video.RtpPacketizer
+import com.recon.dash.media.DashMusicButtons
 import com.recon.dash.media.MediaSessionListener
 import com.recon.dash.util.DebugLog
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -455,6 +456,8 @@ class DashViewModel @Inject constructor(
         bridge?.stopCallForwarding()
         bridge?.stopNavigation()
         bridge = null
+        // Before the foreground service stops: after that Android may refuse it the sound.
+        musicButtons.end()
         MediaSessionListener.stop()
         renderJob?.cancel(); renderJob = null
         stateCollectJob?.cancel(); stateCollectJob = null
@@ -706,6 +709,8 @@ class DashViewModel @Inject constructor(
     }
 
 
+    private val musicButtons by lazy { DashMusicButtons.create(context) }
+
     /**
      * Dash joystick → phone media control. Codes mapped from the official RE app's own log
      * (2026-12-10): it reacts to 05 with play/pause (then sends 05 19 AA/55), 09 next track,
@@ -715,14 +720,10 @@ class DashViewModel @Inject constructor(
      */
     private fun handleDashMediaButton(code: Int) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        fun key(k: Int) {
-            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, k))
-            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, k))
-        }
         when (code) {
-            0x05 -> key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-            0x09 -> key(android.view.KeyEvent.KEYCODE_MEDIA_NEXT)
-            0x0A -> key(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            0x05 -> viewModelScope.launch { musicButtons.playPause() }
+            0x09 -> viewModelScope.launch { musicButtons.next() }
+            0x0A -> viewModelScope.launch { musicButtons.previous() }
             // Volume: the Music screen sends 06 (up) / 07 (down) — seen on the 22:58 ride, where
             // 03/04 never arrived; 03/04 come from the Phone screen during a call. "Suggested
             // stream" lets Android pick the active one (call volume in a call, music otherwise).
