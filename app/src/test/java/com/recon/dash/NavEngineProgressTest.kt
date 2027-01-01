@@ -74,9 +74,11 @@ class NavEngineProgressTest {
         // Route heads east (bearing ~90°).
         val route = routeOf(GeoPoint(17.40, 78.32), GeoPoint(17.40, 78.33), GeoPoint(17.40, 78.34))
         val eng = NavEngine(route, tick)
-        // Rider ~80m north of the line (roundabout arc) but heading EAST (~90°), fast.
+        // Rider ~80m north of the line (roundabout arc) but heading EAST (~90°), fast: 5 s of it,
+        // 75 m. Longer than that it is a parallel street (the routers draw roundabouts in full now).
+        repeat(3) { eng.update(GeoPoint(17.40, 78.3240 + it * 0.00014), speedMps = 15f, accuracyM = 5f, bearingDeg = 90f) }
         var off = false
-        repeat(10) { off = eng.update(GeoPoint(17.4007, 78.325), speedMps = 15f, accuracyM = 5f, bearingDeg = 90f).offRoute }
+        repeat(6) { off = off || eng.update(GeoPoint(17.4007, 78.3245 + it * 0.00014), speedMps = 15f, accuracyM = 5f, bearingDeg = 90f).offRoute }
         assertFalse("heading along the route must not trip off-route despite big snap distance", off)
     }
 

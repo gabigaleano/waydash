@@ -10,8 +10,9 @@ import kotlin.math.max
  * Reliability design (vs. the old stateless global-nearest-point matcher):
  *  - Monotonic progress cursor + bounded forward search window, so it can't mis-snap onto a
  *    parallel carriageway or an earlier pass on a loop/out-and-back route.
- *  - Off-route is TIME-based (Google-style): the rider must look off-route continuously for
- *    [OFF_ROUTE_CONFIRM_MS] (and at least [OFF_ROUTE_MIN_FIXES] fixes) with a reliable fix. While
+ *  - Off-route is TIME-based (Google-style): the rider must be going away from the route for
+ *    [LEAVING_CONFIRM_MS], or beside it for [PARALLEL_CONFIRM_MS] (and at least
+ *    [OFF_ROUTE_MIN_FIXES] fixes), with a reliable fix. While
  *    merely suspected ([Progress.offRouteSuspect]) the old route stays up; rejoining clears it
  *    silently. Counting time, not fixes, keeps detection latency stable when the fix rate drops.
  *  - Exposes [Progress.puckOnRoute]: whether the rider marker should ride the route line or show
@@ -60,20 +61,27 @@ class NavEngine(
         private const val ARRIVE_STOPPED_DIRECT_M = 60.0
         private const val ARRIVE_STOPPED_ROUTE_M = 250.0
         private const val ARRIVE_STOPPED_MS = 10_000L
+        // With a turn still to take it is most likely a red light (2026-12-31 ride: "arrived" after
+        // 11 s at one, 14 m from the last turn). Longer than a light, for who parks before the corner.
+        private const val ARRIVE_BEFORE_TURN_MS = 120_000L
         private const val DEFAULT_SPEED_MPS = 11.0    // ~40 km/h fallback when GPS speed is 0
-        // Off-route distance threshold, TIERED by speed (Google's approach): sparse route
-        // polylines + curves/roundabouts produce large transient snap errors (we saw 70-140m on
-        // roundabouts that were NOT actually off-route), so the city threshold must be generous.
-        private const val OFF_ROUTE_M_SLOW = 50.0     // <30 km/h (city, roundabouts)
-        private const val OFF_ROUTE_M_URBAN = 70.0    // 30-60 km/h
-        private const val OFF_ROUTE_M_HIGHWAY = 90.0  // >60 km/h
-        private const val OFF_ROUTE_CONFIRM_MS = 3_000L // off + wrong heading (or very far) this long → off-route
-        // Off but heading the SAME way as the route = a parallel street one block over (Buenos Aires
-        // blocks put it ~85-100 m away, under the old "2x threshold" rule, so it NEVER rerouted —
-        // 2026-12-08 drive: 2+ min on Los Patos parallel to Dardo Rocha at snap≈85 m). Needs longer
-        // than a wrong turn (GPS lag on curves, wide roundabouts) but must still fire within a block.
-        private const val PARALLEL_CONFIRM_MS = 8_000L
-        private const val OFF_ROUTE_MIN_FIXES = 3       // …and at least this many off fixes (no confirm across a GPS gap)
+        // Off-route, two cases. The margins come from replaying the 46 reroutes of the 29 Dec - 1 Jan
+        // rides: with 50/70/90 m by speed they took 10 s and 93 m (median), and up to 37 s on a
+        // street 60 m from the route, under the 70 m of 30-60 km/h. With these, 5 s and 49 m, and
+        // no reroute for nothing in 2.5 h but one from the search window (see [snapInWindow]), fixed since.
+        // 1. Going away from the route, or not advancing along it: a turn taken, or one not taken.
+        private const val LEAVING_M = 30.0
+        private const val LEAVING_M_SLOW = 50.0       // car parks, petrol stations
+        private const val LEAVING_SLOW_KMH = 15f
+        private const val LEAVING_M_HIGHWAY = 50.0    // >60 km/h: a second more, no side streets
+        private const val LEAVING_CONFIRM_MS = 1_800L // three fixes at 1 Hz, whose gaps fall short of 1 s
+        private const val VERY_FAR_M = 100.0          // as good as going away, whatever the heading
+        // 2. Beside the route, same way: a parallel street. Short blocks put it 50-60 m away. Takes
+        // longer: GPS lag on curves and wide roundabouts look the same for a few seconds.
+        private const val PARALLEL_M = 45.0
+        private const val PARALLEL_M_HIGHWAY = 60.0   // >60 km/h: wide roads, and their service lanes
+        private const val PARALLEL_CONFIRM_MS = 6_000L
+        private const val OFF_ROUTE_MIN_FIXES = 3     // in either case (no confirm across a GPS gap)
         // Marker (puck) snapping, with hysteresis so it doesn't flicker between line and raw GPS.
         private const val PUCK_LEAVE_M = 20.0         // leave the line beyond this (or the fix accuracy, capped)
         private const val PUCK_RETURN_M = 12.0        // rejoin the line within this
@@ -87,10 +95,16 @@ class NavEngine(
         // still 128m off). Require this many CONSECUTIVE good-accuracy fixes before trusting the
         // value enough to vote off-route — so a just-recovered accuracy can't trigger a reroute.
         private const val ACCURACY_SETTLE_FIXES = 3
-        // Heading gate: only count as off-route if the rider's heading also DISAGREES with the
-        // route direction. On a roundabout you're far from the chord but still heading along it —
-        // heading agreement means "still on route" even at a big snap distance (cheap map-matching).
+        // Heading gate: on a roundabout you're far from the chord but still heading along it, so
+        // heading agreement asks for more distance and time (cheap map-matching).
         private const val HEADING_AGREE_DEG = 60.0
+        // The same 60°, seen in the progress: metres gained along the route per metre ridden. The
+        // heading misses a turn not taken, since the nearest point stays at the end of the old street.
+        private const val MIN_PROGRESS = 0.5
+        private const val MIN_STEP_M = 2.0
+        // Nor can the progress be more than this many times the metres ridden: past a turn not taken,
+        // the route round the block may come closer than the corner left behind.
+        private const val MAX_PROGRESS = 3.0
         private const val FWD_WINDOW_M = 500.0        // forward search window ahead of the cursor
         private const val BACK_SEGMENTS = 1           // allow small backward correction for jitter
         private const val RELOCATE_M = 150.0          // re-acquire globally only when truly lost
@@ -101,9 +115,10 @@ class NavEngine(
     private var cursor = 0                 // last snapped segment start index (monotonic-ish)
     private var lastCum = 0.0              // last accepted traveled distance (forward-bias anchor)
     private var goodAccuracyStreak = 0     // consecutive fixes with accuracy under the gate
-    private var offSinceMs = -1L           // start of the current continuous off-route suspicion (-1 = none)
-    private var offFixes = 0               // fixes in the current suspicion
-    private var strongOff = false          // current suspicion saw a wrong heading / very-far fix
+    private val leaving = Suspicion(LEAVING_CONFIRM_MS)
+    private val parallel = Suspicion(PARALLEL_CONFIRM_MS)
+    private var lastPos: GeoPoint? = null
+    private var lastSnapCum = 0.0
     private var puckOnRoute = true
     private var stoppedSinceMs = -1L       // start of the current standstill (-1 = moving)
     private var acquired = false           // false until the first successful snap
@@ -148,18 +163,8 @@ class NavEngine(
         val traveled = lastCum
         val remaining = (route.totalMeters - traveled).coerceAtLeast(0.0)
 
-        // 3. Off-route: speed-tiered distance threshold + heading agreement + accuracy gate +
-        //    time-based confirmation. Mirrors Google's principles (a big snap distance alone is
-        //    NOT off-route — roundabouts/curves cause that; a wrong HEADING is the real signal).
+        // 3. Off-route: distance + heading and progress + accuracy gate + time-based confirmation.
         val speedKmh = speedMps * 3.6f
-        val distThreshold = max(
-            when {
-                speedKmh > 60f -> OFF_ROUTE_M_HIGHWAY
-                speedKmh > 30f -> OFF_ROUTE_M_URBAN
-                else -> OFF_ROUTE_M_SLOW
-            },
-            accuracyM * 1.5,
-        )
         // Accuracy-recovery debounce: a fix is trustworthy only after N consecutive good-accuracy
         // fixes, so a value that JUST recovered from a spike (344m→25m) can't vote yet.
         if (accuracyM in 0f..ACCURACY_GATE_M.toFloat()) goodAccuracyStreak++ else goodAccuracyStreak = 0
@@ -170,24 +175,29 @@ class NavEngine(
         // Heading disagrees with the route direction? (Only trust heading when actually moving.)
         val headingDisagrees = bearingDeg != null && speedMps > 2.0f &&
             angleDiff(bearingDeg.toDouble(), best.bearing) > HEADING_AGREE_DEG
-        // Suspect when MOVING AND far AND reliable. A wrong heading (or very far = 2x threshold)
-        // confirms fast; far-but-parallel (heading agrees) confirms after PARALLEL_CONFIRM_MS.
-        val farEnough = best.dist > distThreshold
-        val veryFar = best.dist > distThreshold * 2
+        val step = lastPos?.let { GeoPoint.distMeters(it, pos) } ?: 0.0
+        val gained = best.cum - lastSnapCum
+        val notAdvancing = speedMps > 2.0f && step > MIN_STEP_M &&
+            (gained < step * MIN_PROGRESS || gained > step * MAX_PROGRESS)
+        lastPos = pos
+        lastSnapCum = best.cum
         val now = clock()
-        if (moving && fixReliable && farEnough) {
-            if (offSinceMs < 0) offSinceMs = now
-            offFixes++
-            if (headingDisagrees || veryFar || bearingDeg == null) strongOff = true
-        } else {
-            offSinceMs = -1L
-            offFixes = 0
-            strongOff = false
-        }
-        val confirmMs = if (strongOff) OFF_ROUTE_CONFIRM_MS else PARALLEL_CONFIRM_MS
-        val offRoute = offSinceMs >= 0 && offFixes >= OFF_ROUTE_MIN_FIXES &&
-            now - offSinceMs >= confirmMs
-        val offRouteSuspect = offSinceMs >= 0 && !offRoute
+        val votes = moving && fixReliable
+        fun beyond(metres: Double) = best.dist > max(metres, accuracyM * 1.5)
+        leaving.update(
+            now,
+            votes && (beyond(VERY_FAR_M) || (headingDisagrees || notAdvancing) &&
+                beyond(
+                    when {
+                        speedKmh > 60f -> LEAVING_M_HIGHWAY
+                        speedKmh < LEAVING_SLOW_KMH -> LEAVING_M_SLOW
+                        else -> LEAVING_M
+                    },
+                )),
+        )
+        parallel.update(now, votes && beyond(if (speedKmh > 60f) PARALLEL_M_HIGHWAY else PARALLEL_M))
+        val offRoute = leaving.confirmed || parallel.confirmed
+        val offRouteSuspect = (leaving.fixes > 0 || parallel.fixes > 0) && !offRoute
 
         // 3b. Marker placement. Unreliable fixes keep the previous state (a noisy raw point would
         //     jump around more than the snapped one). Heading disagreement pulls the marker off the
@@ -224,8 +234,11 @@ class NavEngine(
         //    near the end could fake).
         val destDist = route.destination?.let { GeoPoint.distMeters(pos, it) } ?: Double.MAX_VALUE
         if (moving) stoppedSinceMs = -1L else if (stoppedSinceMs < 0) stoppedSinceMs = now
-        val parked = stoppedSinceMs >= 0 && now - stoppedSinceMs >= ARRIVE_STOPPED_MS
-        val arrived = (remaining <= ARRIVE_M && destDist <= ARRIVE_DIRECT_M) ||
+        val turnAhead = next != null && next.type != ManeuverType.ARRIVE && next.type != ManeuverType.CONTINUE
+        val parked = stoppedSinceMs >= 0 &&
+            now - stoppedSinceMs >= if (turnAhead) ARRIVE_BEFORE_TURN_MS else ARRIVE_STOPPED_MS
+        val onRoute = best.dist <= LEAVING_M   // the end may also be near from another street
+        val arrived = (remaining <= ARRIVE_M && destDist <= ARRIVE_DIRECT_M && !turnAhead && onRoute) ||
             (parked && remaining <= ARRIVE_STOPPED_ROUTE_M && destDist <= ARRIVE_STOPPED_DIRECT_M)
 
         // ETA from the router's own time model (speed limits, road class, turn costs) for the
@@ -240,7 +253,7 @@ class NavEngine(
 
         // NavSessionManager emits the user-facing NAVFIX line; here we keep only the internal
         // matcher detail (cursor + off-route vote count) that isn't in the snapshot.
-        DebugLog.d(TAG) { "match cur=$cursor offFixes=$offFixes strong=$strongOff offMs=${if (offSinceMs < 0) 0 else now - offSinceMs} puck=${if (puckOnRoute) "route" else "raw"} reacq=${best.index}" }
+        DebugLog.d(TAG) { "match cur=$cursor leaving=${leaving.fixes} parallel=${parallel.fixes} puck=${if (puckOnRoute) "route" else "raw"} reacq=${best.index}" }
 
         return Progress(
             snapped = best.snap,
@@ -275,6 +288,21 @@ class NavEngine(
         return traveled to ahead
     }
 
+    /** Something that must hold fix after fix for [confirmMs] before it counts. */
+    private class Suspicion(private val confirmMs: Long) {
+        private var sinceMs = 0L
+        var fixes = 0
+            private set
+        var confirmed = false
+            private set
+
+        fun update(now: Long, holds: Boolean) {
+            if (fixes == 0) sinceMs = now
+            fixes = if (holds) fixes + 1 else 0
+            confirmed = fixes >= OFF_ROUTE_MIN_FIXES && now - sinceMs >= confirmMs
+        }
+    }
+
     /** Smallest absolute difference between two bearings, in [0,180]. */
     private fun angleDiff(a: Double, b: Double): Double {
         val d = kotlin.math.abs((a - b) % 360.0)
@@ -296,7 +324,9 @@ class NavEngine(
         var best: Snap? = null
         var bestScore = Double.MAX_VALUE
         var i = lo
-        val startCum = cum[lo]
+        // From the rider, not from the start of the segment: on a motorway a single one may be longer
+        // than the window, and the next was never looked at.
+        val windowEnd = max(lastCum, cum[lo]) + FWD_WINDOW_M
         while (i < geom.size - 1) {
             val s = snapSegment(pos, i)
             // Forward-continuity bias: a candidate that lies BEHIND our current progress (beyond
@@ -305,7 +335,7 @@ class NavEngine(
             val backward = if (s.cum < lastCum - JITTER_BACK_M) BACKWARD_PENALTY else 0.0
             val score = s.dist + backward
             if (best == null || score < bestScore) { best = s; bestScore = score }
-            if (cum[i] - startCum > FWD_WINDOW_M) break
+            if (cum[i] > windowEnd) break
             i++
         }
         return best ?: snapSegment(pos, lo.coerceAtMost(geom.size - 2))
